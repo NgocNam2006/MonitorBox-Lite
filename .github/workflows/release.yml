@@ -30,12 +30,14 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           go build -trimpath -ldflags="-s -w -X main.version=${{ github.ref_name }}" -o dist/monitorbox-agent-windows-amd64.exe ./cmd/agent
           Copy-Item config.example.json dist/config.example.json
+          Copy-Item ..\HUONG-DAN-SU-DUNG.txt dist/HUONG-DAN-SU-DUNG.txt
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows
           path: |
             agent-windows/dist/monitorbox-agent-windows-amd64.exe
             agent-windows/dist/config.example.json
+            agent-windows/dist/HUONG-DAN-SU-DUNG.txt
 
   build-android:
     runs-on: ubuntu-latest

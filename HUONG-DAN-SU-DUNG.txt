@@ -1,0 +1,124 @@
+====================================================================
+              MONITORBOX LITE - HUONG DAN SU DUNG & KET NOI
+====================================================================
+
+MonitorBox Lite bien dien thoai Android thanh man hinh phu & bang
+dieu khien gon nhe cho may tinh Windows, ket noi truc tiep qua
+Tailscale.
+
+Trang phat hanh (Releases):
+https://github.com/NgocNam2006/MonitorBox-Lite/releases
+
+--------------------------------------------------------------------
+BUOC 1: CHUAN BI TAILSCALE (CA PC VA ANDROID)
+--------------------------------------------------------------------
+1. Cai Tailscale tren may tinh Windows va dien thoai Android.
+2. Dang nhap CUNG 1 TAI KHOAN Tailscale tren ca 2 thiet bi va bat
+   ket noi (Connected).
+   * Nho Tailscale, dien thoai co the ket noi PC moi luc qua Wi-Fi
+     hay 4G/5G ma khong can cap USB hay mo port router.
+
+--------------------------------------------------------------------
+BUOC 2: CHAY WINDOWS AGENT TREN MAY TINH
+--------------------------------------------------------------------
+1. Tai file monitorbox-agent-windows-amd64.exe va dat vao mot thu
+   muc rieng (vi du: C:\MonitorBox-Lite\).
+2. Chay file monitorbox-agent-windows-amd64.exe:
+   - Neu Windows SmartScreen hien canh bao "Windows protected your
+     PC", bam: More info -> Run anyway.
+   - Neu Windows Firewall hoi quyen truy cap mang, bam: Allow access
+     (mo cong TCP 5353 cho Tailscale).
+3. Lan dau chay, Agent se tu tao file config.json kem api_token ngau
+   nhien.
+4. Mo trinh duyet tren may tinh va truy cap:
+   http://127.0.0.1:5353/pair
+   -> Trang nay hien thi ma QR ghep noi, Tailscale URL, API Token va
+      trinh chinh sua Control Deck.
+
+--------------------------------------------------------------------
+BUOC 3: CAI DAT & KET NOI TREN DIEN THOAI ANDROID
+--------------------------------------------------------------------
+1. Cai dat file MonitorBox-Lite-vX.Y.Z.apk len dien thoai Android.
+2. Mo ung dung MonitorBox Lite.
+3. Cham vao thanh trang thai tren cung hoac bieu tuong banh rang (goc
+   tren ben phai).
+4. CACH NHANH NHAT (QUET MA QR):
+   - Bam "Quet ma QR ghep noi nhanh" -> cap quyen Camera -> quet ma
+     QR tren trang http://127.0.0.1:5353/pair cua may tinh.
+   - Ung dung se tu dien URL + Token, luu lai va ket noi ngay.
+5. CACH NHAP TAY:
+   - Tailscale URL: http://100.x.y.z:5353 (lay tu trang /pair)
+   - API Token: sao chep tu trang /pair
+   - Bam "Luu & Ket noi".
+
+Khi cham tron goc tren trai chuyen sang mau xanh la ("Da ket noi
+Tailscale"), cac chi so PC va Control Deck se cap nhat real-time.
+
+--------------------------------------------------------------------
+BUOC 4: BAT NHAN DIEN NHAC TREN DIEN THOAI ANDROID
+--------------------------------------------------------------------
+1. Tren the MEDIA trong app Android, neu chua cap quyen, bam nut
+   "Cap quyen" trong khung mau vang.
+2. Android se mo trang Quyen truy cap thong bao (Notification access).
+3. Tim "MonitorBox Lite Media Reader" -> gat BAT (Allow) -> quay lai
+   app.
+4. Chon nguon phat ngay goc tren the Media:
+   - Auto (khuyen dung): Tu uu tien thiet bi nao dang phat nhac
+     (Spotify, YouTube Music, Zing MP3... tren dien thoai hoac PC).
+   - PC: Chi hien thi & dieu khien nhac / am luong Windows.
+   - Dien thoai: Chi hien thi & dieu khien nhac / am luong Android.
+
+--------------------------------------------------------------------
+BUOC 5: DOI KHU VUC THOI TIET TRUC TIEP
+--------------------------------------------------------------------
+1. Tren the Dong ho & Thoi tiet, cham truc tiep vao ten thanh pho
+   mau xanh (mac dinh la Ha Noi).
+2. Go ten tinh/thanh pho muon xem (ho tro tieng Viet va tieng Anh,
+   vi du: Da Nang, Ho Chi Minh, Can Tho, Tokyo...) -> bam "Tim".
+3. Cham vao ket qua de doi ngay lap tuc. App tu luu khu vuc moi va
+   cap nhat moi 15 phut (van chay doc lap khi tat PC).
+
+--------------------------------------------------------------------
+BUOC 6: CHINH SUA CONTROL DECK NGAY TREN PC
+--------------------------------------------------------------------
+1. Mo http://127.0.0.1:5353/pair tren trinh duyet PC.
+2. Tai muc "2. Chinh sua Control Deck":
+   - Bam "+ Them nut" de tao nut moi, chon mau sac va loai hanh dong:
+     * app       : mo ung dung (vd: taskmgr.exe, wt.exe, notepad.exe)
+     * url       : mo trang web (vd: https://www.youtube.com)
+     * media_key : play_pause, next, prev, mute, vol_up, vol_down
+     * lock      : khoa man hinh Windows
+3. Bam "Luu & Dong bo xuong dien thoai" -> cac nut moi cap nhat ngay
+   lap tuc tren dien thoai khong can khoi dong lai app.
+
+--------------------------------------------------------------------
+BUOC 7: GUI THONG BAO & WEBHOOK TU POWERSHELL / SCRIPT
+--------------------------------------------------------------------
+1. Gui thong bao noi xuong dien thoai:
+   Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5353/api/notify" `
+     -Headers @{ Authorization = "Bearer <API_TOKEN>" } `
+     -ContentType "application/json" `
+     -Body '{"title":"Build xong","message":"Hoan thanh!","level":"info","durationSec":8}'
+   (level ho tro: info, warn, error)
+
+2. Day gia tri trang thai len the Webhook:
+   Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5353/api/push/server" `
+     -Headers @{ Authorization = "Bearer <API_TOKEN>" } `
+     -ContentType "application/json" `
+     -Body '{"label":"Backup","value":"OK","color":"#22c55e"}'
+
+--------------------------------------------------------------------
+XU LY NHANH SU CO
+--------------------------------------------------------------------
+- Dien thoai bao "Mat ket noi":
+  * Kiem tra Tailscale dang bat tren ca PC va Android.
+  * Mo cong TCP 5353 tren Windows Firewall (PowerShell Administrator):
+    New-NetFirewallRule -DisplayName "MonitorBox Lite" -Direction Inbound -Protocol TCP -LocalPort 5353 -Action Allow
+
+- Bao "Sai API Token (401)":
+  * Mo lai http://127.0.0.1:5353/pair tren PC va quet lai ma QR.
+
+- Phat nhac tren dien thoai nhung the Media chua hien:
+  * Kiem tra da bat "MonitorBox Lite Media Reader" trong Notification
+    access (Buoc 4) va dang de che do Auto hoac Dien thoai.
+====================================================================
