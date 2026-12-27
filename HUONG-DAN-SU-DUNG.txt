@@ -1,125 +1,136 @@
 ====================================================================
-              MONITORBOX LITE - HUONG DAN SU DUNG & KET NOI
+         MONITORBOX LITE v0.1.1 - HƯỚNG DẪN SỬ DỤNG & KẾT NỐI
 ====================================================================
 
-MonitorBox Lite bien dien thoai Android thanh man hinh phu & bang
-dieu khien gon nhe cho may tinh Windows, ket noi truc tiep qua
+MonitorBox Lite biến điện thoại Android thành màn hình phụ & bảng
+điều khiển gọn nhẹ cho máy tính Windows, kết nối trực tiếp qua
 Tailscale.
 
-Trang phat hanh (Releases):
+Trang tải bản mới nhất (Releases):
 https://github.com/NgocNam2006/MonitorBox-Lite/releases
 
 --------------------------------------------------------------------
-BUOC 1: CHUAN BI TAILSCALE (CA PC VA ANDROID)
+BƯỚC 1: CHUẨN BỊ TAILSCALE (CẢ PC VÀ ANDROID)
 --------------------------------------------------------------------
-1. Cai Tailscale tren may tinh Windows va dien thoai Android.
-2. Dang nhap CUNG 1 TAI KHOAN Tailscale tren ca 2 thiet bi va bat
-   ket noi (Connected).
-   * Nho Tailscale, dien thoai co the ket noi PC moi luc qua Wi-Fi
-     hay 4G/5G ma khong can cap USB hay mo port router.
+1. Cài đặt Tailscale trên máy tính Windows và điện thoại Android.
+2. Đăng nhập CÙNG 1 TÀI KHOẢN Tailscale trên cả 2 thiết bị và bật
+   kết nối (Connected).
+   * Nhờ Tailscale, điện thoại kết nối thẳng tới PC qua Wi-Fi hoặc
+     4G/5G mọi lúc mọi nơi mà không cần cáp USB hay mở port router.
 
 --------------------------------------------------------------------
-BUOC 2: CHAY WINDOWS DESKTOP APP TREN MAY TINH
+BƯỚC 2: CHẠY ỨNG DỤNG DESKTOP TRÊN WINDOWS
 --------------------------------------------------------------------
-1. Tai file monitorbox-agent-windows-amd64.exe va dat vao mot thu
-   muc rieng (vi du: C:\MonitorBox-Lite\).
-2. Nhan dup de chay monitorbox-agent-windows-amd64.exe:
-   - Khong hien cua so CMD den; ung dung tu mo cua so Desktop App
-     day du 4 tab (Tong quan & QR, Control Deck, Webhook, Cai dat)
-     va hien bieu tuong chay ngam o khay he thong (System Tray).
-   - Neu Windows SmartScreen hien canh bao "Windows protected your
-     PC", bam: More info -> Run anyway.
-   - Neu Windows Firewall hoi quyen truy cap mang, bam: Allow access
-     (mo cong TCP 5353 cho Tailscale).
-3. Neu dong cua so app, MonitorBox Lite van chay ngam o khay he thong
-   (goc dong ho Windows). Click vao bieu tuong tray hoac mo lai
-   http://127.0.0.1:5353/ de hien lai giao dien; chuot phai -> Thoat
-   de tat han.
+1. Tải file monitorbox-agent-windows-amd64.exe và đặt vào một thư
+   mục riêng (ví dụ: C:\MonitorBox-Lite\).
+2. Nhấn đúp để mở monitorbox-agent-windows-amd64.exe:
+   - Ứng dụng chạy dạng Windows Desktop App (KHÔNG mở cửa sổ CMD
+     đen), tự động mở giao diện điều khiển 4 tab và xuất hiện biểu
+     tượng ở khay hệ thống (System Tray góc đồng hồ Windows).
+   - Nếu Windows SmartScreen hiện cảnh báo "Windows protected your
+     PC", bấm: More info -> Run anyway.
+   - Nếu Windows Firewall hỏi quyền truy cập mạng, bấm: Allow access
+     (mở cổng TCP 5353 cho Tailscale).
+3. Đóng cửa sổ giao diện vẫn giữ app chạy ngầm ở System Tray.
+   - Click biểu tượng ở System Tray (hoặc mở http://127.0.0.1:5353/)
+     để mở lại giao diện bất cứ lúc nào.
+   - Chuột phải biểu tượng System Tray -> "Thoát MonitorBox Lite"
+     (hoặc bấm nút Thoát ở góc dưới bên trái giao diện) để tắt hẳn.
 
 --------------------------------------------------------------------
-BUOC 3: CAI DAT & KET NOI TREN DIEN THOAI ANDROID
+BƯỚC 3: CÀI ĐẶT & KẾT NỐI TRÊN ĐIỆN THOẠI ANDROID
 --------------------------------------------------------------------
-1. Cai dat file MonitorBox-Lite-vX.Y.Z.apk len dien thoai Android.
-2. Mo ung dung MonitorBox Lite.
-3. Cham vao thanh trang thai tren cung hoac bieu tuong banh rang (goc
-   tren ben phai).
-4. CACH NHANH NHAT (QUET MA QR):
-   - Bam "Quet ma QR ghep noi nhanh" -> cap quyen Camera -> quet ma
-     QR tren trang http://127.0.0.1:5353/pair cua may tinh.
-   - Ung dung se tu dien URL + Token, luu lai va ket noi ngay.
-5. CACH NHAP TAY:
-   - Tailscale URL: http://100.x.y.z:5353 (lay tu trang /pair)
-   - API Token: sao chep tu trang /pair
-   - Bam "Luu & Ket noi".
+1. Tải và cài đặt file MonitorBox-Lite-v0.1.1.apk lên Android.
+2. Mở ứng dụng MonitorBox Lite trên điện thoại.
+3. Chạm vào thanh trạng thái trên cùng hoặc biểu tượng bánh răng
+   (góc trên bên phải).
+4. CÁCH NHANH NHẤT (QUÉT MÃ QR):
+   - Trên Windows App, vào tab "Tổng quan & Kết nối" (mặc định).
+     Nếu bạn mới bật Tailscale sau khi mở app, bấm nút "Làm mới IP
+     Tailscale" (hoặc nhập tay IP Tailscale / MagicDNS) để mã QR
+     tự cập nhật.
+   - Trên Android, bấm "Quét mã QR ghép nối nhanh" -> cấp quyền
+     Camera -> hướng camera vào mã QR trên màn hình PC.
+   - App tự lưu URL + Token và kết nối ngay lập tức.
+5. CÁCH NHẬP TAY:
+   - Sao chép Tailscale URL (vd: http://100.x.y.z:5353) và API Token
+     từ tab "Tổng quan & Kết nối" trên Windows App -> nhập vào app
+     Android -> bấm "Lưu & Kết nối".
 
-Khi cham tron goc tren trai chuyen sang mau xanh la ("Da ket noi
-Tailscale"), cac chi so PC va Control Deck se cap nhat real-time.
-
---------------------------------------------------------------------
-BUOC 4: BAT NHAN DIEN NHAC TREN DIEN THOAI ANDROID
---------------------------------------------------------------------
-1. Tren the MEDIA trong app Android, neu chua cap quyen, bam nut
-   "Cap quyen" trong khung mau vang.
-2. Android se mo trang Quyen truy cap thong bao (Notification access).
-3. Tim "MonitorBox Lite Media Reader" -> gat BAT (Allow) -> quay lai
-   app.
-4. Chon nguon phat ngay goc tren the Media:
-   - Auto (khuyen dung): Tu uu tien thiet bi nao dang phat nhac
-     (Spotify, YouTube Music, Zing MP3... tren dien thoai hoac PC).
-   - PC: Chi hien thi & dieu khien nhac / am luong Windows.
-   - Dien thoai: Chi hien thi & dieu khien nhac / am luong Android.
+Khi chấm tròn góc trên trái điện thoại chuyển màu xanh lá ("Đã kết
+nối Tailscale"), thông số PC và Control Deck sẽ đồng bộ real-time.
 
 --------------------------------------------------------------------
-BUOC 5: DOI KHU VUC THOI TIET TRUC TIEP
+BƯỚC 4: BẬT NHẬN DIỆN NHẠC TRÊN ĐIỆN THOẠI ANDROID
 --------------------------------------------------------------------
-1. Tren the Dong ho & Thoi tiet, cham truc tiep vao ten thanh pho
-   mau xanh (mac dinh la Ha Noi).
-2. Go ten tinh/thanh pho muon xem (ho tro tieng Viet va tieng Anh,
-   vi du: Da Nang, Ho Chi Minh, Can Tho, Tokyo...) -> bam "Tim".
-3. Cham vao ket qua de doi ngay lap tuc. App tu luu khu vuc moi va
-   cap nhat moi 15 phut (van chay doc lap khi tat PC).
+1. Trên thẻ MEDIA trong app Android, nếu chưa cấp quyền, bấm nút
+   "Cấp quyền" trong khung màu vàng.
+2. Android mở trang Quyền truy cập thông báo (Notification access).
+3. Tìm "MonitorBox Lite Media Reader" -> gạt BẬT (Allow) -> quay lại
+   ứng dụng.
+4. Chọn nguồn phát ngay ở góc trên thẻ Media:
+   - Auto (khuyên dùng): Tự ưu tiên thiết bị đang phát nhạc
+     (Spotify, YouTube Music, Zing MP3... trên điện thoại hoặc PC).
+   - PC: Chỉ hiển thị & điều khiển nhạc + âm lượng Windows.
+   - Điện thoại: Chỉ hiển thị & điều khiển nhạc + âm lượng Android.
 
 --------------------------------------------------------------------
-BUOC 6: CHINH SUA CONTROL DECK NGAY TREN PC
+BƯỚC 5: ĐỔI KHU VỰC THỜI TIẾT TRỰC TIẾP TRÊN ĐIỆN THOẠI
 --------------------------------------------------------------------
-1. Mo http://127.0.0.1:5353/pair tren trinh duyet PC.
-2. Tai muc "2. Chinh sua Control Deck":
-   - Bam "+ Them nut" de tao nut moi, chon mau sac va loai hanh dong:
-     * app       : mo ung dung (vd: taskmgr.exe, wt.exe, notepad.exe)
-     * url       : mo trang web (vd: https://www.youtube.com)
-     * media_key : play_pause, next, prev, mute, vol_up, vol_down
-     * lock      : khoa man hinh Windows
-3. Bam "Luu & Dong bo xuong dien thoai" -> cac nut moi cap nhat ngay
-   lap tuc tren dien thoai khong can khoi dong lai app.
+1. Trên thẻ Đồng hồ & Thời tiết, chạm trực tiếp vào tên thành phố
+   màu xanh (mặc định là Hà Nội).
+2. Gõ tên tỉnh/thành phố muốn xem (hỗ trợ tiếng Việt có dấu, không
+   dấu và tiếng Anh: Hà Nội, Đà Nẵng, TP.HCM, Tokyo...) -> bấm "Tìm".
+3. Chạm vào địa điểm trong danh sách để đổi ngay lập tức. App tự lưu
+   khu vực mới và tự cập nhật mỗi 15 phút (hoạt động kể cả khi PC tắt).
 
 --------------------------------------------------------------------
-BUOC 7: GUI THONG BAO & WEBHOOK TU POWERSHELL / SCRIPT
+BƯỚC 6: TÙY BIẾN CONTROL DECK, WEBHOOK & CÀI ĐẶT TRÊN WINDOWS APP
 --------------------------------------------------------------------
-1. Gui thong bao noi xuong dien thoai:
-   Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5353/api/notify" `
-     -Headers @{ Authorization = "Bearer <API_TOKEN>" } `
-     -ContentType "application/json" `
-     -Body '{"title":"Build xong","message":"Hoan thanh!","level":"info","durationSec":8}'
-   (level ho tro: info, warn, error)
+Trong cửa sổ MonitorBox Lite trên Windows gồm 4 tab đầy đủ:
 
-2. Day gia tri trang thai len the Webhook:
-   Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5353/api/push/server" `
-     -Headers @{ Authorization = "Bearer <API_TOKEN>" } `
-     -ContentType "application/json" `
-     -Body '{"label":"Backup","value":"OK","color":"#22c55e"}'
+1. Tab "Tổng quan & Kết nối":
+   - Xem trực tiếp CPU, GPU, RAM, Ổ cứng, tốc độ mạng và số thiết bị
+     Android đang kết nối.
+   - Quét QR ghép nối, làm mới IP Tailscale, copy hoặc xoay (đổi)
+     API Token mới.
+
+2. Tab "Control Deck":
+   - Bấm "+ Thêm nút mới", đặt tên, chọn màu và loại hành động:
+     * Mở App    : taskmgr.exe, wt.exe, notepad.exe, calc.exe...
+     * Mở URL    : https://www.youtube.com ...
+     * Phím Media: play_pause, next, prev, mute, vol_up, vol_down
+     * Khóa PC   : khóa màn hình Windows ngay lập tức
+   - Bấm nút "▶" để chạy thử nút ngay trên PC.
+   - Bấm "Lưu & Đồng bộ xuống điện thoại" -> nút mới xuất hiện ngay
+     trên điện thoại không cần khởi động lại app.
+
+3. Tab "Webhook & Thông báo":
+   - Gửi thử thông báo nổi (Info / Warning / Error) và Push Value
+     ngay trong giao diện app để kiểm tra hiển thị trên điện thoại.
+   - Có sẵn câu lệnh PowerShell mẫu đã điền sẵn API Token của bạn.
+
+4. Tab "Cài đặt hệ thống":
+   - Bật/tắt "Khởi động cùng Windows" (tự chạy ngầm ở System Tray
+     khi bật máy).
+   - Đổi cổng lắng nghe (mặc định :5353) và tần suất cập nhật (ms).
 
 --------------------------------------------------------------------
-XU LY NHANH SU CO
+XỬ LÝ NHANH SỰ CỐ THƯỜNG GẶP
 --------------------------------------------------------------------
-- Dien thoai bao "Mat ket noi":
-  * Kiem tra Tailscale dang bat tren ca PC va Android.
-  * Mo cong TCP 5353 tren Windows Firewall (PowerShell Administrator):
+- Điện thoại báo "Mất kết nối":
+  * Kiểm tra Tailscale đang bật (Connected) trên cả PC và Android.
+  * Mở cổng TCP 5353 trên Windows Firewall (PowerShell Administrator):
     New-NetFirewallRule -DisplayName "MonitorBox Lite" -Direction Inbound -Protocol TCP -LocalPort 5353 -Action Allow
 
-- Bao "Sai API Token (401)":
-  * Mo lai http://127.0.0.1:5353/pair tren PC va quet lai ma QR.
+- Chưa phát hiện IP Tailscale trên Windows App:
+  * Bật ứng dụng Tailscale trên Windows rồi bấm nút "Làm mới IP
+    Tailscale" ở tab Tổng quan & Kết nối.
 
-- Phat nhac tren dien thoai nhung the Media chua hien:
-  * Kiem tra da bat "MonitorBox Lite Media Reader" trong Notification
-    access (Buoc 4) va dang de che do Auto hoac Dien thoai.
+- Báo "Sai API Token (401)":
+  * Quét lại mã QR ở tab Tổng quan & Kết nối trên Windows App.
+
+- Mở nhạc trên điện thoại nhưng thẻ Media chưa nhận:
+  * Kiểm tra đã bật "MonitorBox Lite Media Reader" trong Notification
+    access (Bước 4) và đang chọn chế độ "Auto" hoặc "Điện thoại".
 ====================================================================
