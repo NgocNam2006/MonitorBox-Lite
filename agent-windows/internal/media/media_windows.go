@@ -11,6 +11,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/desktop"
 )
 
 const (
@@ -119,6 +121,7 @@ $obj = [PSCustomObject]@{
 $obj | ConvertTo-Json -Compress
 `
 	cmd := exec.CommandContext(tctx, "powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
+	desktop.HideCommandWindow(cmd)
 	out, err := cmd.Output()
 	if err != nil {
 		return State{Volume: -1}

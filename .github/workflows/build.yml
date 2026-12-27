@@ -40,7 +40,7 @@ jobs:
           CGO_ENABLED: 0
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          go build -trimpath -ldflags="-s -w -X main.version=${{ github.ref_name }}" -o dist/monitorbox-agent-windows-amd64.exe ./cmd/agent
+          go build -trimpath -ldflags="-H=windowsgui -s -w -X main.version=${{ github.ref_name }}" -o dist/monitorbox-agent-windows-amd64.exe ./cmd/agent
           Copy-Item config.example.json dist/config.example.json
           (Get-FileHash dist/monitorbox-agent-windows-amd64.exe -Algorithm SHA256).Hash.ToLower() + "  monitorbox-agent-windows-amd64.exe" | Set-Content dist/SHA256SUMS-windows.txt
 

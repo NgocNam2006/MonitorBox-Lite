@@ -5,28 +5,37 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/config"
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/deck"
+	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/desktop"
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/media"
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/monitor"
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/server"
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/webhook"
 )
 
-var version = "dev"
+var version = "v0.1.1"
 
 func main() {
-	cfgPath := flag.String("config", "config.json", "Path to MonitorBox Lite config.json")
+	defaultCfg := "config.json"
+	if exe, err := os.Executable(); err == nil {
+		defaultCfg = filepath.Join(filepath.Dir(exe), "config.json")
+	}
+
+	cfgPath := flag.String("config", defaultCfg, "Path to MonitorBox Lite config.json")
 	listenOverride := flag.String("listen", "", "Override listen address (e.g. :5353)")
+	minimized := flag.Bool("minimized", false, "Start minimized in the system tray without opening the desktop window")
 	flag.Parse()
 
-	cfg, created, err := config.LoadOrCreate(*cfgPath)
+	cfg, _, err := config.LoadOrCreate(*cfgPath)
 	if err != nil {
 		log.Fatalf("Failed to load config (%s): %v", *cfgPath, err)
 	}
@@ -34,20 +43,15 @@ func main() {
 		cfg.Listen = *listenOverride
 	}
 
-	if created {
-		log.Printf("Created new config at %s with a fresh API token.", *cfgPath)
-	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	sampler := monitor.NewSampler()
 	mediaCtrl := media.NewController()
 	deckExec := deck.NewExecutor(cfg, mediaCtrl)
 	webhookStore := webhook.NewStore()
 
-	srv := server.New(cfg, *cfgPath, version, sampler, mediaCtrl, deckExec, webhookStore)
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
+	srv := server.New(cfg, *cfgPath, version, sampler, mediaCtrl, deckExec, webhookStore, stop)
 	srv.StartLoops(ctx)
 
 	httpSrv := &http.Server{
@@ -56,27 +60,42 @@ func main() {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	tsIP := server.DetectTailscaleIP()
-	fmt.Println("==========================================")
-	fmt.Printf(" MonitorBox Lite Agent (%s)\n", version)
-	fmt.Printf(" Listening: %s\n", cfg.Listen)
-	if tsIP != "" {
-		fmt.Printf(" Tailscale URL: http://%s%s\n", tsIP, cfg.Listen)
-	} else {
-		fmt.Println(" Tailscale IP: (not detected - start Tailscale or use your PC Tailscale IP)")
+	port := "5353"
+	if _, p, err := net.SplitHostPort(cfg.Listen); err == nil && p != "" {
+		port = p
 	}
-	fmt.Printf(" Pair page: http://127.0.0.1%s/pair\n", cfg.Listen)
-	fmt.Printf(" API Token: %s\n", cfg.APIToken)
-	fmt.Println("==========================================")
+	appURL := fmt.Sprintf("http://127.0.0.1:%s/", port)
+
+	ln, err := net.Listen("tcp", cfg.Listen)
+	if err != nil {
+		// If another instance is already listening on this port, just focus/open its desktop window and exit cleanly.
+		if !*minimized {
+			desktop.OpenAppWindow(appURL)
+		}
+		return
+	}
+
+	go func() {
+		if err := httpSrv.Serve(ln); err != nil && err != http.ErrServerClosed {
+			log.Printf("HTTP server error: %v", err)
+			stop()
+		}
+	}()
+
+	if !*minimized {
+		go func() {
+			time.Sleep(250 * time.Millisecond)
+			desktop.OpenAppWindow(appURL)
+		}()
+	}
 
 	go func() {
 		<-ctx.Done()
-		shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		shutCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		_ = httpSrv.Shutdown(shutCtx)
 	}()
 
-	if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		log.Fatalf("Server error: %v", err)
-	}
+	// Keep the app alive with a native Windows System Tray icon (no CMD console window).
+	desktop.RunTray(appURL, stop, ctx.Done())
 }

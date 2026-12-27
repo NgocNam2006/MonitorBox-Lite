@@ -14,6 +14,8 @@ import (
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/mem"
 	"github.com/shirou/gopsutil/v4/net"
+
+	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/desktop"
 )
 
 type Metrics struct {
@@ -129,6 +131,7 @@ func (s *Sampler) sampleGPU(ctx context.Context) gpuReading {
 		"--query-gpu=name,utilization.gpu,temperature.gpu",
 		"--format=csv,noheader,nounits",
 	)
+	desktop.HideCommandWindow(cmd)
 	out, err := cmd.Output()
 	if err != nil {
 		if _, lookErr := exec.LookPath("nvidia-smi"); lookErr != nil {

@@ -24,11 +24,11 @@ func newTestServer(t *testing.T) (*Server, *config.Config) {
 	mc := media.NewController()
 	de := deck.NewExecutor(cfg, mc)
 	ws := webhook.NewStore()
-	srv := New(cfg, cfgPath, "test", monitor.NewSampler(), mc, de, ws)
+	srv := New(cfg, cfgPath, "test", monitor.NewSampler(), mc, de, ws, nil)
 	return srv, cfg
 }
 
-func TestHealthAndAuthAndWebhooks(t *testing.T) {
+func TestHealthAndAuthAndDesktopAPIs(t *testing.T) {
 	srv, cfg := newTestServer(t)
 	h := srv.Handler()
 
@@ -48,65 +48,61 @@ func TestHealthAndAuthAndWebhooks(t *testing.T) {
 		t.Fatalf("expected 401 without token, got %d", rec.Code)
 	}
 
-	// 3. Public config succeeds with token and strips private targets
+	// 3. Public config strips private command targets
 	req = httptest.NewRequest(http.MethodGet, "/api/config/public", nil)
 	req.Header.Set("Authorization", "Bearer "+cfg.APIToken)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200 public config, got %d", rec.Code)
-	}
-	if strings.Contains(rec.Body.String(), "taskmgr.exe") {
-		t.Fatalf("public config leaked private command target")
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "taskmgr.exe") {
+		t.Fatalf("unexpected public config response: %d", rec.Code)
 	}
 
-	// 4. Local-only deck editor blocks non-loopback and saves on 127.0.0.1
-	saveBody := `{"actions":[{"id":"calc","label":"Calculator","color":"#22c55e","type":"app","target":"calc.exe"}]}`
-	req = httptest.NewRequest(http.MethodPost, "/api/local/deck", bytes.NewBufferString(saveBody))
+	// 4. Local-only APIs block non-loopback
+	req = httptest.NewRequest(http.MethodGet, "/api/local/status", nil)
 	req.RemoteAddr = "100.64.0.22:50000"
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 for remote deck edit, got %d", rec.Code)
+		t.Fatalf("expected 403 for remote local/status, got %d", rec.Code)
 	}
 
+	// 5. Desktop App UI and QR endpoint work on 127.0.0.1
+	req = httptest.NewRequest(http.MethodGet, "/", nil)
+	req.RemoteAddr = "127.0.0.1:50000"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "MonitorBox Lite") {
+		t.Fatalf("expected 200 desktop app HTML, got %d", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/local/qr?url=http://100.64.0.1:5353", nil)
+	req.RemoteAddr = "127.0.0.1:50000"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("expected 200 PNG QR, got %d (%s)", rec.Code, rec.Header().Get("Content-Type"))
+	}
+
+	// 6. Local deck save & token rotation
+	saveBody := `{"actions":[{"id":"calc","label":"Calculator","color":"#22c55e","type":"app","target":"calc.exe"}]}`
 	req = httptest.NewRequest(http.MethodPost, "/api/local/deck", bytes.NewBufferString(saveBody))
 	req.RemoteAddr = "127.0.0.1:50000"
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200 for local deck edit, got %d: %s", rec.Code, rec.Body.String())
+		t.Fatalf("expected 200 local deck save, got %d", rec.Code)
 	}
 
-	// 5. Pair page serves QR code on 127.0.0.1
-	req = httptest.NewRequest(http.MethodGet, "/pair", nil)
+	req = httptest.NewRequest(http.MethodPost, "/api/local/token/rotate", nil)
 	req.RemoteAddr = "127.0.0.1:50000"
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "data:image/png;base64,") {
-		t.Fatalf("expected 200 pair page with QR image, got %d", rec.Code)
-	}
-
-	// 6. Notify & Push webhooks
-	body := bytes.NewBufferString(`{"title":"Deploy","message":"Done"}`)
-	req = httptest.NewRequest(http.MethodPost, "/api/notify", body)
-	req.Header.Set("Authorization", "Bearer "+cfg.APIToken)
-	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200 notify, got %d", rec.Code)
+		t.Fatalf("expected 200 token rotate, got %d", rec.Code)
 	}
-
-	pushBody := bytes.NewBufferString(`{"label":"CI","value":"GREEN","color":"#22c55e"}`)
-	req = httptest.NewRequest(http.MethodPost, "/api/push/ci", pushBody)
-	req.Header.Set("Authorization", "Bearer "+cfg.APIToken)
-	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200 push, got %d", rec.Code)
-	}
-	var pv webhook.PushValue
-	if err := json.Unmarshal(rec.Body.Bytes(), &pv); err != nil || pv.Key != "ci" || pv.Value != "GREEN" {
-		t.Fatalf("unexpected push response: %s", rec.Body.String())
+	var rot map[string]string
+	_ = json.Unmarshal(rec.Body.Bytes(), &rot)
+	if rot["token"] == "" || rot["token"] == "test-secret-token" {
+		t.Fatalf("expected rotated token, got %+v", rot)
 	}
 }

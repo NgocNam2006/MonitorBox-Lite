@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
+
+	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/desktop"
 )
 
 var (
@@ -20,6 +22,7 @@ func launchApp(target string) error {
 		return fmt.Errorf("empty app target")
 	}
 	cmd := exec.Command("cmd", "/C", "start", "", target)
+	desktop.HideCommandWindow(cmd)
 	return cmd.Start()
 }
 
@@ -29,6 +32,7 @@ func openURL(url string) error {
 		return fmt.Errorf("url must start with http:// or https://")
 	}
 	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	desktop.HideCommandWindow(cmd)
 	return cmd.Start()
 }
 

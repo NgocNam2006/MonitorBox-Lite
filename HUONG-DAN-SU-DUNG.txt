@@ -19,21 +19,22 @@ BUOC 1: CHUAN BI TAILSCALE (CA PC VA ANDROID)
      hay 4G/5G ma khong can cap USB hay mo port router.
 
 --------------------------------------------------------------------
-BUOC 2: CHAY WINDOWS AGENT TREN MAY TINH
+BUOC 2: CHAY WINDOWS DESKTOP APP TREN MAY TINH
 --------------------------------------------------------------------
 1. Tai file monitorbox-agent-windows-amd64.exe va dat vao mot thu
    muc rieng (vi du: C:\MonitorBox-Lite\).
-2. Chay file monitorbox-agent-windows-amd64.exe:
+2. Nhan dup de chay monitorbox-agent-windows-amd64.exe:
+   - Khong hien cua so CMD den; ung dung tu mo cua so Desktop App
+     day du 4 tab (Tong quan & QR, Control Deck, Webhook, Cai dat)
+     va hien bieu tuong chay ngam o khay he thong (System Tray).
    - Neu Windows SmartScreen hien canh bao "Windows protected your
      PC", bam: More info -> Run anyway.
    - Neu Windows Firewall hoi quyen truy cap mang, bam: Allow access
      (mo cong TCP 5353 cho Tailscale).
-3. Lan dau chay, Agent se tu tao file config.json kem api_token ngau
-   nhien.
-4. Mo trinh duyet tren may tinh va truy cap:
-   http://127.0.0.1:5353/pair
-   -> Trang nay hien thi ma QR ghep noi, Tailscale URL, API Token va
-      trinh chinh sua Control Deck.
+3. Neu dong cua so app, MonitorBox Lite van chay ngam o khay he thong
+   (goc dong ho Windows). Click vao bieu tuong tray hoac mo lai
+   http://127.0.0.1:5353/ de hien lai giao dien; chuot phai -> Thoat
+   de tat han.
 
 --------------------------------------------------------------------
 BUOC 3: CAI DAT & KET NOI TREN DIEN THOAI ANDROID
