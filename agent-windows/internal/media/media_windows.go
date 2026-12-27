@@ -1,0 +1,132 @@
+//go:build windows
+
+package media
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os/exec"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+const (
+	vkVolumeMute     = 0xAD
+	vkVolumeDown     = 0xAE
+	vkVolumeUp       = 0xAF
+	vkMediaNextTrack = 0xB0
+	vkMediaPrevTrack = 0xB1
+	vkMediaPlayPause = 0xB3
+	keyeventfKeyUp   = 0x0002
+)
+
+var (
+	user32         = syscall.NewLazyDLL("user32.dll")
+	procKeybdEvent = user32.NewProc("keybd_event")
+)
+
+type windowsController struct {
+	mu      sync.Mutex
+	cached  State
+	lastAt  time.Time
+	running bool
+}
+
+func NewController() Controller {
+	return &windowsController{
+		cached: State{Volume: -1},
+	}
+}
+
+// Snapshot reads current Windows media session via WinRT SMTC (throttled to avoid CPU overhead).
+func (w *windowsController) Snapshot(ctx context.Context) State {
+	w.mu.Lock()
+	if time.Since(w.lastAt) < 2*time.Second || w.running {
+		st := w.cached
+		w.mu.Unlock()
+		return st
+	}
+	w.running = true
+	w.mu.Unlock()
+
+	defer func() {
+		w.mu.Lock()
+		w.running = false
+		w.mu.Unlock()
+	}()
+
+	st := queryWindowsSMTC(ctx)
+	w.mu.Lock()
+	w.cached = st
+	w.lastAt = time.Now()
+	w.mu.Unlock()
+	return st
+}
+
+func (w *windowsController) Execute(_ context.Context, cmd Command) error {
+	switch strings.ToLower(strings.TrimSpace(cmd.Action)) {
+	case "play_pause":
+		tapKey(vkMediaPlayPause)
+	case "next":
+		tapKey(vkMediaNextTrack)
+	case "prev", "previous":
+		tapKey(vkMediaPrevTrack)
+	case "mute":
+		tapKey(vkVolumeMute)
+	case "vol_up":
+		tapKey(vkVolumeUp)
+	case "vol_down":
+		tapKey(vkVolumeDown)
+	default:
+		return fmt.Errorf("unsupported media action: %s", cmd.Action)
+	}
+	w.mu.Lock()
+	w.lastAt = time.Time{} // refresh on next tick
+	w.mu.Unlock()
+	return nil
+}
+
+func tapKey(vk byte) {
+	_, _, _ = procKeybdEvent.Call(uintptr(vk), 0, 0, 0)
+	time.Sleep(15 * time.Millisecond)
+	_, _, _ = procKeybdEvent.Call(uintptr(vk), 0, keyeventfKeyUp, 0)
+}
+
+func queryWindowsSMTC(ctx context.Context) State {
+	tctx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
+	defer cancel()
+
+	// Lightweight PowerShell WinRT SMTC query (Windows 10/11 built-in, no external binaries).
+	ps := `
+$ErrorActionPreference = 'SilentlyContinue'
+[void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+$mgr = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync().GetAwaiter().GetResult()
+$s = $mgr.GetCurrentSession()
+if ($null -eq $s) { Write-Output '{"volume":-1}'; exit 0 }
+$p = $s.TryGetMediaPropertiesAsync().GetAwaiter().GetResult()
+$pb = $s.GetPlaybackInfo()
+$obj = [PSCustomObject]@{
+  title = if ($p) { [string]$p.Title } else { "" }
+  artist = if ($p) { [string]$p.Artist } else { "" }
+  appName = [string]$s.SourceAppUserModelId
+  isPlaying = ($pb -and $pb.PlaybackStatus -eq 4)
+  volume = -1
+  muted = $false
+}
+$obj | ConvertTo-Json -Compress
+`
+	cmd := exec.CommandContext(tctx, "powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
+	out, err := cmd.Output()
+	if err != nil {
+		return State{Volume: -1}
+	}
+	var st State
+	st.Volume = -1
+	if err := json.Unmarshal([]byte(strings.TrimSpace(string(out))), &st); err != nil {
+		return State{Volume: -1}
+	}
+	return st
+}

@@ -1,0 +1,17 @@
+//go:build !windows
+
+package deck
+
+import "fmt"
+
+func launchApp(target string) error {
+	return fmt.Errorf("launchApp(%s) is only supported on Windows", target)
+}
+
+func openURL(url string) error {
+	return fmt.Errorf("openURL(%s) is only supported on Windows", url)
+}
+
+func lockWorkstation() error {
+	return fmt.Errorf("lockWorkstation is only supported on Windows")
+}

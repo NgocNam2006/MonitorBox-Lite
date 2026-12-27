@@ -1,0 +1,95 @@
+name: Build MonitorBox Lite
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-agent:
+    name: Build Windows Agent (Go)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: agent-windows
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+
+      - name: Tidy & verify modules
+        run: go mod tidy
+
+      - name: Run unit tests
+        run: go test -v ./...
+
+      - name: Build Windows amd64 binary
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: 0
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          go build -trimpath -ldflags="-s -w -X main.version=${{ github.ref_name }}" -o dist/monitorbox-agent-windows-amd64.exe ./cmd/agent
+          Copy-Item config.example.json dist/config.example.json
+          (Get-FileHash dist/monitorbox-agent-windows-amd64.exe -Algorithm SHA256).Hash.ToLower() + "  monitorbox-agent-windows-amd64.exe" | Set-Content dist/SHA256SUMS-windows.txt
+
+      - name: Upload Windows Agent artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitorbox-agent-windows-amd64
+          path: |
+            agent-windows/dist/monitorbox-agent-windows-amd64.exe
+            agent-windows/dist/config.example.json
+            agent-windows/dist/SHA256SUMS-windows.txt
+
+  build-android-app:
+    name: Build Android App (Kotlin Compose)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Run unit tests
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: Assemble Debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Package APK and checksum
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MonitorBox-Lite-debug.apk
+          (cd dist && sha256sum MonitorBox-Lite-debug.apk > SHA256SUMS-android.txt)
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitorbox-lite-android-apk
+          path: |
+            android-app/dist/MonitorBox-Lite-debug.apk
+            android-app/dist/SHA256SUMS-android.txt

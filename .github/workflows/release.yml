@@ -1,0 +1,80 @@
+name: Release MonitorBox Lite
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: agent-windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+      - run: go mod tidy && go test ./...
+      - env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: 0
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          go build -trimpath -ldflags="-s -w -X main.version=${{ github.ref_name }}" -o dist/monitorbox-agent-windows-amd64.exe ./cmd/agent
+          Copy-Item config.example.json dist/config.example.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: |
+            agent-windows/dist/monitorbox-agent-windows-amd64.exe
+            agent-windows/dist/config.example.json
+
+  build-android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle testDebugUnitTest assembleDebug --stacktrace
+      - run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/MonitorBox-Lite-${{ github.ref_name }}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: android-app/dist/MonitorBox-Lite-*.apk
+
+  publish-release:
+    needs: [ build-windows, build-android ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate SHA-256 checksums
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          gh release create "$TAG" release-assets/* --title "MonitorBox Lite $TAG" --generate-notes
