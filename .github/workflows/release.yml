@@ -66,6 +66,7 @@ jobs:
     needs: [ build-windows, build-android ]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
@@ -79,4 +80,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ github.ref_name }}"
-          gh release create "$TAG" release-assets/* --repo "${{ github.repository }}" --title "MonitorBox Lite $TAG" --generate-notes
+          if [ -f RELEASE_NOTES.md ]; then
+            gh release create "$TAG" release-assets/* --repo "${{ github.repository }}" --title "MonitorBox Lite $TAG" --notes-file RELEASE_NOTES.md --generate-notes
+          else
+            gh release create "$TAG" release-assets/* --repo "${{ github.repository }}" --title "MonitorBox Lite $TAG" --generate-notes
+          fi
