@@ -350,10 +350,11 @@ function setBar(prefix, pct, text) {
 }
 
 function updateSnippet(port, token) {
+  const bt = String.fromCharCode(96);
   document.getElementById('psSnippet').textContent =
-    'Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:' + port + '/api/notify" `\n' +
-    '  -Headers @{ Authorization = "Bearer ' + token + '" } `\n' +
-    '  -ContentType "application/json" `\n' +
+    'Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:' + port + '/api/notify" ' + bt + '\n' +
+    '  -Headers @{ Authorization = "Bearer ' + token + '" } ' + bt + '\n' +
+    '  -ContentType "application/json" ' + bt + '\n' +
     '  -Body \'{"title":"Build xong","message":"Thanh cong!","level":"info","durationSec":8}\'';
 }
 
