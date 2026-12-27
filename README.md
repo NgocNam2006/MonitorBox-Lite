@@ -2,7 +2,7 @@
 
 **MonitorBox Lite** biến điện thoại Android thành màn hình phụ & bảng điều khiển gọn nhẹ cho máy tính Windows, kết nối trực tiếp qua **Tailscale**.
 
-## Tính năng chính (MVP)
+## Tính năng chính
 
 - **Giám sát PC thời gian thực:** CPU, GPU (NVIDIA `nvidia-smi` / fallback), RAM, Disk, tốc độ mạng (Down/Up) đẩy qua WebSocket (chỉ thu thập khi có thiết bị kết nối).
 - **Media hợp nhất (PC + Điện thoại Android):**
