@@ -43,7 +43,7 @@ func main() {
 	deckExec := deck.NewExecutor(cfg, mediaCtrl)
 	webhookStore := webhook.NewStore()
 
-	srv := server.New(cfg, version, sampler, mediaCtrl, deckExec, webhookStore)
+	srv := server.New(cfg, *cfgPath, version, sampler, mediaCtrl, deckExec, webhookStore)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

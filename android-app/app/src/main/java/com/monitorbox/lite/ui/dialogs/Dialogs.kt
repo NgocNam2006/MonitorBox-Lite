@@ -1,5 +1,6 @@
 package com.monitorbox.lite.ui.dialogs
 
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,14 +10,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,14 +38,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import com.monitorbox.lite.data.model.WeatherCity
 import com.monitorbox.lite.data.weather.WeatherRepository
 import com.monitorbox.lite.ui.theme.AccentCyan
+import com.monitorbox.lite.ui.theme.AccentRed
 import com.monitorbox.lite.ui.theme.CardBorder
 import com.monitorbox.lite.ui.theme.CardDark
 import com.monitorbox.lite.ui.theme.TextMuted
 import com.monitorbox.lite.ui.theme.TextPrimary
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 @Composable
 fun ConnectionDialog(
@@ -50,6 +60,20 @@ fun ConnectionDialog(
 ) {
     var url by remember { mutableStateOf(initialUrl) }
     var token by remember { mutableStateOf(initialToken) }
+    var qrError by remember { mutableStateOf<String?>(null) }
+
+    val qrLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents ?: return@rememberLauncherForActivityResult
+        val parsed = parsePairingQr(contents)
+        if (parsed != null) {
+            url = parsed.first
+            token = parsed.second
+            qrError = null
+            onSave(parsed.first, parsed.second)
+        } else {
+            qrError = "Mã QR không đúng định dạng MonitorBox Lite"
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -60,10 +84,34 @@ fun ConnectionDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Mở http://127.0.0.1:5353/pair trên máy tính Windows để lấy Tailscale URL và API Token.",
+                    text = "Mở http://127.0.0.1:5353/pair trên máy tính Windows để quét mã QR hoặc sao chép thông tin.",
                     color = TextMuted,
                     fontSize = 12.sp
                 )
+                OutlinedButton(
+                    onClick = {
+                        val opts = ScanOptions().apply {
+                            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                            setPrompt("Quét mã QR trên http://127.0.0.1:5353/pair")
+                            setBeepEnabled(false)
+                            setOrientationLocked(false)
+                        }
+                        qrLauncher.launch(opts)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.QrCodeScanner,
+                        contentDescription = null,
+                        tint = AccentCyan
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Quét mã QR ghép nối nhanh", color = AccentCyan, fontWeight = FontWeight.SemiBold)
+                }
+                if (qrError != null) {
+                    Text(text = qrError!!, color = AccentRed, fontSize = 12.sp)
+                }
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
@@ -196,4 +244,12 @@ fun WeatherSearchDialog(
             }
         }
     )
+}
+
+fun parsePairingQr(raw: String): Pair<String, String>? {
+    val obj = runCatching { JSONObject(raw.trim()) }.getOrNull() ?: return null
+    val url = obj.optString("url").trim()
+    val token = obj.optString("token").trim()
+    if (url.isBlank() || token.isBlank()) return null
+    return url to token
 }

@@ -4,8 +4,10 @@ import com.monitorbox.lite.data.agent.AgentClient
 import com.monitorbox.lite.data.model.MediaInfo
 import com.monitorbox.lite.data.model.MediaSourceMode
 import com.monitorbox.lite.data.weather.WeatherRepository
+import com.monitorbox.lite.ui.dialogs.parsePairingQr
 import com.monitorbox.lite.ui.widgets.resolveActiveMedia
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CoreLogicTest {
@@ -35,5 +37,13 @@ class CoreLogicTest {
     fun weatherDescription_returnsVietnamese() {
         assertEquals("Trời quang", WeatherRepository.describeWmoCode(0))
         assertEquals("Mưa", WeatherRepository.describeWmoCode(61))
+    }
+
+    @Test
+    fun parsePairingQr_extractsUrlAndToken() {
+        val parsed = parsePairingQr("""{"url":"http://100.64.0.9:5353","token":"tok123"}""")
+        assertEquals("http://100.64.0.9:5353" to "tok123", parsed)
+        assertNull(parsePairingQr("not-json"))
+        assertNull(parsePairingQr("""{"url":""}"""))
     }
 }
