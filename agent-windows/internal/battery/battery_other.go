@@ -14,3 +14,5 @@ func (r *Reader) Read() Snapshot {
 		Devices:     []DeviceBattery{},
 	}
 }
+
+func DebugReport() []string { return nil }

@@ -231,10 +231,8 @@ func (r *Reader) refreshPeripherals() {
 	addUnique(readSetupAPIBatteries())
 	// Source B: USB HID Logitech HID++ 2.0, Razer Wireless, SONiX 2.4GHz
 	addUnique(readUSBHidBatteries())
-	// Source C: PowerShell Get-PnpDeviceProperty fallback (if Bluetooth HID/BLE node wasn't matched by SetupAPI)
-	if len(combined) == 0 {
-		addUnique(readPnpBatteryFallback())
-	}
+	// Source C: PowerShell Get-PnpDeviceProperty + WinRT Bluetooth fallback (catches BLE peripherals missed by SetupAPI)
+	addUnique(readPnpBatteryFallback())
 
 	r.mu.Lock()
 	r.cachedPerip = combined
@@ -288,9 +286,13 @@ func readSetupAPIBatteries() []DeviceBattery {
 		}
 
 		lvlBytes, propType, hasLvl := getDevicePropertyBytes(set, &data, &pkeyBatteryLevel, propBuf)
+		name := getDevicePropertyString(set, &data, &pkeyFriendlyName, propBuf)
+		if name == "" {
+			name = getDevicePropertyString(set, &data, &pkeyDeviceDesc, propBuf)
+		}
 		if !hasLvl || len(lvlBytes) < 1 {
-			if connectedPtr != nil && *connectedPtr && strings.HasPrefix(upperID, "BTH") {
-				nodes = append(nodes, RawNode{InstanceID: instID, Level: -1, Connected: connectedPtr})
+			if strings.HasPrefix(upperID, "BTH") {
+				nodes = append(nodes, RawNode{InstanceID: instID, Name: name, Level: -1, Connected: connectedPtr})
 			}
 			continue
 		}
@@ -303,11 +305,6 @@ func readSetupAPIBatteries() []DeviceBattery {
 		}
 		if level < 0 || level > 100 {
 			continue
-		}
-
-		name := getDevicePropertyString(set, &data, &pkeyFriendlyName, propBuf)
-		if name == "" {
-			name = getDevicePropertyString(set, &data, &pkeyDeviceDesc, propBuf)
 		}
 
 		nodes = append(nodes, RawNode{
@@ -893,4 +890,15 @@ func utf16SliceToString(s []uint16) string {
 		}
 	}
 	return string(utf16.Decode(s))
+}
+
+// DebugReport returns a summary of all Bluetooth/USB HID battery-capable interfaces detected on this PC.
+func DebugReport() []string {
+	var lines []string
+	for _, dev := range enumerateHidInterfaces() {
+		if dev.vid == 0x046D || dev.vid == 0x1532 || dev.vid == 0x05AC || dev.vid == 0x0C45 || dev.usagePage >= 0xFF00 {
+			lines = append(lines, fmt.Sprintf("USB HID VID=%04X PID=%04X Usage=%04X:%04X Name=%q", dev.vid, dev.pid, dev.usagePage, dev.usage, dev.product))
+		}
+	}
+	return lines
 }

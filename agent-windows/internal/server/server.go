@@ -18,6 +18,7 @@ import (
 	"github.com/gorilla/websocket"
 	qrcode "github.com/skip2/go-qrcode"
 
+	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/battery"
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/config"
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/deck"
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/desktop"
@@ -140,6 +141,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/local/autostart", s.requireLocal(s.handleLocalAutoStart))
 	mux.HandleFunc("POST /api/local/autopair", s.requireLocal(s.handleLocalSetAutoPair))
 	mux.HandleFunc("POST /api/local/firewall", s.requireLocal(s.handleLocalFirewall))
+	mux.HandleFunc("GET /api/local/batteries/debug", s.requireLocal(s.handleLocalBatteriesDebug))
 	mux.HandleFunc("POST /api/local/quit", s.requireLocal(s.handleLocalQuit))
 
 	// Authenticated Tailscale / Android / Webhook APIs
@@ -514,6 +516,13 @@ func (s *Server) handleGotoPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleLocalRefreshPanel(w http.ResponseWriter, _ *http.Request) {
 	s.Broadcast("snapshot", s.snapshotData())
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleLocalBatteriesDebug(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"snapshot": s.sampler.Sample(r.Context()).Batteries,
+		"hidDebug": battery.DebugReport(),
+	})
 }
 
 func (s *Server) handleLocalQuit(w http.ResponseWriter, _ *http.Request) {

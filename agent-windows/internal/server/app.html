@@ -479,7 +479,12 @@
       <p class="sec-desc">Đọc trực tiếp <b>% pin Laptop</b> và <b>chuột, tai nghe, bàn phím, tay cầm</b> không dây mà Windows nhận được (Bluetooth / 2.4GHz có báo pin). Thêm module <b>🔋 Pin thiết bị</b> vào trang để hiển thị trên điện thoại.</p>
       <div class="bat-grid" id="batGrid"><div class="card" style="color:var(--muted);">Đang đọc pin thiết bị...</div></div>
       <div class="card" style="font-size:12.5px;color:var(--muted);">
-        <b style="color:var(--text);">Không thấy thiết bị?</b> Chỉ thiết bị báo % pin cho Windows mới đọc được (kiểm tra trong <i>Settings › Bluetooth & devices</i>). Một số chuột/tai nghe dùng dongle riêng (Logitech Lightspeed, Razer HyperSpeed) chỉ báo pin qua phần mềm hãng.
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <b style="color:var(--text);">Không thấy chuột / bàn phím / tai nghe?</b>
+          <button class="btn btn-sm" onclick="debugBatteries()">🔍 Kiểm tra thiết bị HID / Bluetooth</button>
+        </div>
+        Chỉ thiết bị báo % pin cho Windows (Bluetooth / Logitech / Razer / SONiX 2.4GHz) mới đọc được. Nếu dùng dongle 2.4GHz hãng khác, kiểm tra xem thiết bị có hiện trong danh sách bên dưới không:
+        <pre class="code" id="batDebugOut" style="display:none;margin-top:8px;"></pre>
       </div>
     </section>
 
@@ -888,6 +893,15 @@ function addNote() {
   inp.value = '';
   markDirty();
   renderNotes();
+}
+
+async function debugBatteries() {
+  const pre = document.getElementById('batDebugOut');
+  pre.style.display = 'block';
+  pre.textContent = 'Đang quét thiết bị...';
+  const res = await fetch('/api/local/batteries/debug');
+  const d = await res.json();
+  pre.textContent = JSON.stringify(d, null, 2);
 }
 
 function renderBatteries(m) {

@@ -64,10 +64,18 @@ func DeduplicateNodes(nodes []RawNode) []DeviceBattery {
 	entries := make([]entry, 0, len(nodes))
 	connectedAddrs := make(map[string]bool)
 
+	// First pass: collect friendly names by Bluetooth MAC address even from sibling nodes that don't carry BatteryLevel
+	namesByAddr := make(map[string]string)
 	for _, n := range nodes {
 		addr := ""
 		if m := reBtAddr.FindStringSubmatch(n.InstanceID); len(m) >= 2 {
 			addr = strings.ToUpper(m[1])
+		}
+		if addr != "" && strings.TrimSpace(n.Name) != "" {
+			clean := cleanDeviceName(n.Name)
+			if existing, ok := namesByAddr[addr]; !ok || (KindOf(clean, "") != "other" && KindOf(existing, "") == "other") {
+				namesByAddr[addr] = clean
+			}
 		}
 		if n.Connected != nil && *n.Connected && addr != "" {
 			connectedAddrs[addr] = true
@@ -113,15 +121,14 @@ func DeduplicateNodes(nodes []RawNode) []DeviceBattery {
 			return len(strings.TrimSpace(group[i].node.Name)) > len(strings.TrimSpace(group[j].node.Name))
 		})
 		best := group[0]
-		name := strings.TrimSpace(best.node.Name)
+		name := cleanDeviceName(best.node.Name)
+		if (name == "" || KindOf(name, "") == "other") && best.addr != "" {
+			if siblingName, ok := namesByAddr[best.addr]; ok && siblingName != "" {
+				name = siblingName
+			}
+		}
 		if name == "" {
 			name = "Thiết bị không dây"
-		}
-		// Strip noisy suffixes Windows sometimes appends to BLE GATT battery nodes
-		for _, suf := range []string{" Hands-Free AG Audio", " Avrcp Transport", " Stereo"} {
-			if strings.HasSuffix(name, suf) && len(name) > len(suf)+2 {
-				name = strings.TrimSpace(strings.TrimSuffix(name, suf))
-			}
 		}
 		kind := KindOf(name, best.node.InstanceID)
 		out = append(out, DeviceBattery{
@@ -156,4 +163,14 @@ func DeduplicateNodes(nodes []RawNode) []DeviceBattery {
 		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
 	})
 	return out
+}
+
+func cleanDeviceName(raw string) string {
+	name := strings.TrimSpace(raw)
+	for _, suf := range []string{" Hands-Free AG Audio", " Avrcp Transport", " Stereo", " LE"} {
+		if strings.HasSuffix(name, suf) && len(name) > len(suf)+2 {
+			name = strings.TrimSpace(strings.TrimSuffix(name, suf))
+		}
+	}
+	return name
 }

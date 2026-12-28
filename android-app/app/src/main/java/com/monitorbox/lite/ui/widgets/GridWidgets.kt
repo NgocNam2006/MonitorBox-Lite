@@ -272,7 +272,7 @@ fun MediaWidgetTile(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -280,7 +280,10 @@ fun MediaWidgetTile(
                         color = if (isPhone) AccentTeal else AccentCyan,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         MediaSourceMode.entries.forEach { mode ->
@@ -300,6 +303,10 @@ fun MediaWidgetTile(
                                 )
                             }
                         }
+                    }
+                    // Reserve clearance if widget sits in top-right corner under the connection pill
+                    if (widget.y == 0 && widget.x + widget.w >= 11) {
+                        Spacer(modifier = Modifier.width(126.dp))
                     }
                 }
 
