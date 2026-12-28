@@ -74,6 +74,7 @@ type AppearanceSettings struct {
 	VisualizerEnabled   bool   `json:"visualizerEnabled"`
 	VisualizerColorMode string `json:"visualizerColorMode"` // rgb | custom
 	VisualizerColor     string `json:"visualizerColor"`
+	WidgetEffects       bool   `json:"widgetEffects"`
 }
 
 type DeviceSettings struct {
@@ -254,6 +255,7 @@ func Default() *Config {
 			VisualizerEnabled:   true,
 			VisualizerColorMode: "rgb",
 			VisualizerColor:     "#2dd4bf",
+			WidgetEffects:       true,
 		},
 		Device: DeviceSettings{
 			NightMode:       false,

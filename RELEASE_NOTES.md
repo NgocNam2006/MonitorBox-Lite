@@ -1,21 +1,22 @@
-## MonitorBox Lite v2.1.0 — Cập nhật giao diện Glassmorphic mới & Mở rộng bộ Widget tiếng Việt toàn diện
+## MonitorBox Lite v2.2.0 — Hiệu ứng Widget bật/tắt, 32+ Widget Việt hóa mới, Thời tiết KTTV Quốc gia (Hoàng Sa & Trường Sa) & Tối ưu mượt mà
 
-### Điểm nâng cấp giao diện & tính năng trong `v2.1.0`
-- **Giao diện tối giản Glassmorphic mới trên Android:**
-  - Nền tối sâu (`#06080b`) kết hợp hiệu ứng ánh sáng tỏa dịu (`Ambient Radial Glow`) và các thẻ kính mờ (`rgba(255,255,255,0.05)`) viền mảnh tinh tế, hiển thị sắc nét và dịu mắt hơn khi đặt làm màn hình phụ.
-- **Mở rộng bộ Widget mới (100% Việt hóa):**
-  - **📆 Tiến trình thời gian (`progress`):** Hiển thị % đã trôi qua của Ngày, Tuần, Tháng, Năm.
-  - **⏳ Đếm ngược (`countdown`):** Đếm ngược ngày/giờ/phút tới sự kiện quan trọng tự chọn.
-  - **⏲️ Hẹn giờ nhanh (`timer`):** Chạm 1 lần để đếm ngược theo các mốc `1p, 3p, 5p, 10p, 15p, 25p`.
-  - **💧 Uống nước (`water`):** Theo dõi lượng nước uống hàng ngày (`ml`) với nút cộng nhanh `+200`, `+350`, `+500`.
-  - **🌦️ Dự báo thời tiết (`forecast`):** Dự báo nhiệt độ các khung giờ tiếp theo.
-  - **🌅 Mặt trời & Mặt trăng (`sun`):** Giờ Mặt trời mọc/lặn, thời gian ban ngày còn lại & pha trăng.
-  - **📶 Thanh phổ âm thanh (`spectrum`):** Widget phổ âm thanh 24 cột thời gian thực từ âm thanh máy tính.
-- Tiếp tục duy trì ký số **Release Keystore Android** và **Authenticode Windows + gói ZIP**.
+### Điểm nâng cấp lớn trong `v2.2.0`
+- **Hiệu ứng Widget bật/tắt (mặc định Bật):**
+  - Thêm công tắc **✨ Hiệu ứng chuyển động & phát sáng Widget** trong mục **Display & Appearance** trên Windows. Khi bật, các thẻ có viền sáng nhịp thở mượt mà và đường ánh sáng viền trên; sử dụng chung một bộ điều phối animation duy nhất nên cực kỳ nhẹ và không gây giật lag.
+- **Thêm 32 Widget mới (100% Việt hóa):**
+  - **Phần cứng & Hệ thống:** `Nhiệt độ CPU`, `Nhiệt độ GPU`, `Dung lượng VRAM`, `Xung nhịp CPU`, `Xung nhịp GPU`, `Thời gian bật máy`, `Sức khỏe PC`, `Thanh RAM nhanh`, `Ổ đĩa C:`, `Tổng băng thông`.
+  - **Thời gian & Lịch Việt:** `Âm lịch Việt Nam`, `Tiến trình hôm nay`, `Tiến trình năm nay`, `Đồng hồ ca làm việc`, `Giờ Châu Á`, `Giờ Quốc tế`, `Lịch tuần này`.
+  - **Thời tiết & Biển đảo Việt Nam:** `Chỉ số tia UV`, `Không khí & Gió`, `Biển đảo Việt Nam` (**Quần đảo Hoàng Sa — TP. Đà Nẵng** & **Quần đảo Trường Sa — Tỉnh Khánh Hòa**).
+  - **Sức khỏe & Năng suất:** `Thư giãn hít thở`, `Nghỉ mắt 20-20-20`, `Thói quen hàng ngày`, `Bộ đếm nhanh`, `Câu nói truyền cảm hứng`, `Phiên tập trung`, `Tâm trạng hôm nay`, `Đèn bàn màn hình`.
+  - **Điều khiển nhanh:** `Nhạc thu gọn`, `Khóa nhanh PC`, `Ngủ máy PC`, `Tắt màn hình PC`.
+- **Thời tiết từ Trung tâm Dự báo KTTV Quốc gia (`nchmf.gov.vn`) & Đầy đủ Biển đảo Việt Nam:**
+  - Tích hợp nguồn dữ liệu KTTV Quốc gia cho các tỉnh/thành Việt Nam và danh sách tìm kiếm tích hợp sẵn **Quần đảo Hoàng Sa (TP. Đà Nẵng, Việt Nam)**, **Quần đảo Trường Sa (Tỉnh Khánh Hòa, Việt Nam)**, Phú Quốc, Côn Đảo, Lý Sơn, Bạch Long Vĩ, Phú Quý.
+- **Tối ưu độ mượt & Chống cắt/mất góc:**
+  - Gán `key(w.id)` ổn định cho từng widget và `.clip(RoundedCornerShape(...))` giúp cuộn/chuyển trang mượt mà, không khựng lag và không bị mất góc trên mọi kích thước màn hình.
 
 ### Các tệp đính kèm
-- `MonitorBox-Lite-Windows-v2.1.0.zip` *(khuyên tải trên trình duyệt)*
+- `MonitorBox-Lite-Windows-v2.2.0.zip` *(khuyên tải trên trình duyệt)*
 - `monitorbox-agent-windows-amd64.exe`
-- `MonitorBox-Lite-v2.1.0.apk` *(bản Release đã ký Keystore)*
+- `MonitorBox-Lite-v2.2.0.apk` *(bản Release đã ký Keystore)*
 - `HUONG-DAN-SU-DUNG.txt`
 - `config.example.json` & `SHA256SUMS.txt`

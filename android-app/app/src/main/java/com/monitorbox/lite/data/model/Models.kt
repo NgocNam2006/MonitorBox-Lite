@@ -140,7 +140,8 @@ data class AppearanceConfig(
     val bgOpacity: Int = 85,
     val visualizerEnabled: Boolean = true,
     val visualizerColorMode: String = "rgb", // rgb | custom
-    val visualizerColor: String = "#2dd4bf"
+    val visualizerColor: String = "#2dd4bf",
+    val widgetEffects: Boolean = true
 )
 
 data class DeviceConfig(

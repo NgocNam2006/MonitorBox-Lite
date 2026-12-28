@@ -664,13 +664,25 @@ fun MetricWidgetTile(
         else -> kind.uppercase()
     })
 
+    val fxOn = LocalWidgetEffects.current
+    val pulse = LocalWidgetPulse.current
+    val borderCol = if (fxOn && isConnected) accent.copy(alpha = 0.14f + pulse * 0.24f) else CardBorder
+
     Card(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().clip(RoundedCornerShape(cornerRadius)),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, borderCol)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            if (fxOn) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(Brush.horizontalGradient(listOf(Color.Transparent, accent.copy(alpha = 0.55f), Color.Transparent)))
+                )
+            }
             // Live filled sparkline area chart anchored at bottom (PhoneBox style)
             if (isConnected) {
                 val series = remember(history, kind, metrics) {

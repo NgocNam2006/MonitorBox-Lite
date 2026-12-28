@@ -525,6 +525,14 @@
         <label>Độ đậm nền thẻ (Widget background fill): <b id="apBgVal">85</b>%</label>
         <input type="range" id="apBg" min="40" max="100" oninput="cfg.appearance.bgOpacity=Number(this.value);document.getElementById('apBgVal').textContent=this.value;markDirty()">
 
+        <div class="switch-line" style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+          <div>
+            <b>✨ Hiệu ứng chuyển động & phát sáng Widget</b>
+            <div style="font-size:12px;color:var(--muted);">Bật/tắt hiệu ứng viền phát sáng nhẹ và chuyển động mượt trên các thẻ widget (mặc định bật).</div>
+          </div>
+          <input type="checkbox" id="apEffects" onchange="cfg.appearance.widgetEffects=this.checked;markDirty()">
+        </div>
+
         <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:12px;">
           <div class="switch-line" style="border-bottom:0;padding:4px 0;">
             <div>
@@ -769,7 +777,39 @@ const CATALOG = [
   { type: 'power', cat: 'Control Deck', icon: '⏻', name: 'Điều khiển nguồn', desc: 'Khóa máy · Tắt màn hình · Ngủ (chạm 2 lần để xác nhận)', w: 4, h: 2, minW: 3, minH: 1, defaults: {} },
   { type: 'topprocs', cat: 'Computer', icon: '⚙️', name: 'Tiến trình PC', desc: 'Danh sách tiến trình đang dùng nhiều RAM/CPU nhất', w: 6, h: 3, minW: 4, minH: 2, defaults: {} },
   { type: 'notifications', cat: 'Web & data', icon: '🔔', name: 'Thông báo', desc: 'Lịch sử thông báo & giá trị đẩy từ Webhook', w: 4, h: 3, minW: 3, minH: 2, defaults: {} },
-  { type: 'push', cat: 'Web & data', icon: '📌', name: 'Giá trị Webhook', desc: 'Hiển thị 1 giá trị theo key gửi tới /api/push/{key}', w: 3, h: 2, minW: 2, minH: 1, defaults: { key: 'demo', title: 'Trạng thái' } }
+  { type: 'push', cat: 'Web & data', icon: '📌', name: 'Giá trị Webhook', desc: 'Hiển thị 1 giá trị theo key gửi tới /api/push/{key}', w: 3, h: 2, minW: 2, minH: 1, defaults: { key: 'demo', title: 'Trạng thái' } },
+  { type: 'cpu_temp', cat: 'Hardware', icon: '🌡️', name: 'Nhiệt độ CPU', desc: 'Thẻ đo nhiệt độ CPU kèm thanh cảnh báo nhiệt', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'gpu_temp', cat: 'Hardware', icon: '🔥', name: 'Nhiệt độ GPU', desc: 'Thẻ đo nhiệt độ GPU kèm tên card đồ họa', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'vram', cat: 'Hardware', icon: '🎞️', name: 'Dung lượng VRAM', desc: 'Thẻ theo dõi riêng dung lượng VRAM đã dùng / tổng GB', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'cpu_clock', cat: 'Hardware', icon: '⚡', name: 'Xung nhịp CPU', desc: 'Xung nhịp CPU hiện tại / tối đa (GHz) & % tải', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'gpu_clock', cat: 'Hardware', icon: '🚀', name: 'Xung nhịp GPU', desc: 'Xung nhịp GPU hiện tại / tối đa (GHz)', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'uptime', cat: 'Computer', icon: '🖥️', name: 'Thời gian bật máy', desc: 'Tổng thời gian máy tính đã hoạt động liên tục', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'pc_health', cat: 'Computer', icon: '💚', name: 'Sức khỏe PC', desc: 'Điểm đánh giá độ ổn định tổng quát của máy tính', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'ram_bar', cat: 'Hardware', icon: '🧬', name: 'Thanh RAM nhanh', desc: 'Hiển thị nhanh dung lượng RAM đang dùng / tổng GB', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'disk_c', cat: 'Hardware', icon: '💿', name: 'Ổ đĩa C:', desc: 'Dung lượng trống và % đã dùng của ổ đĩa hệ thống C:', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'net_total', cat: 'Hardware', icon: '📡', name: 'Tổng băng thông', desc: 'Tổng tốc độ mạng tải xuống + tải lên tức thời', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'lunar_date', cat: 'Time', icon: '🏮', name: 'Âm lịch Việt Nam', desc: 'Hiển thị ngày/tháng Âm lịch và Can Chi năm', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'day_progress', cat: 'Time', icon: '☀️', name: 'Tiến trình hôm nay', desc: 'Phần trăm thời gian đã trôi qua trong ngày & giờ còn lại', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'year_progress', cat: 'Time', icon: '🗓️', name: 'Tiến trình năm nay', desc: 'Phần trăm năm hiện tại đã trôi qua & số ngày còn lại', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'shift_clock', cat: 'Productivity', icon: '💼', name: 'Đồng hồ ca làm việc', desc: 'Đếm giờ ca làm việc 8 tiếng (chạm để chạy / dừng)', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'world_asia', cat: 'Time', icon: '🌏', name: 'Giờ Châu Á', desc: 'Hiển thị nhanh giờ Hà Nội · Tokyo · Seoul · Singapore', w: 5, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'world_global', cat: 'Time', icon: '🌐', name: 'Giờ Quốc tế', desc: 'Hiển thị nhanh giờ London · Paris · New York · Sydney', w: 5, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'week_strip', cat: 'Time', icon: '📅', name: 'Lịch tuần này', desc: 'Thanh 7 ngày T2 → CN đánh dấu ngày hôm nay', w: 5, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'uv_index', cat: 'Time', icon: '🕶️', name: 'Chỉ số tia UV', desc: 'Mức tia UV theo khung giờ & khuyến nghị bảo vệ', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'air_quality', cat: 'Time', icon: '🍃', name: 'Không khí & Gió', desc: 'Độ ẩm, tốc độ gió và chất lượng không khí', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'vn_islands', cat: 'Time', icon: '🏝️', name: 'Biển đảo Việt Nam', desc: 'Thời tiết Quần đảo Hoàng Sa (Đà Nẵng) & Trường Sa (Khánh Hòa)', w: 5, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'breathe', cat: 'Productivity', icon: '🫧', name: 'Thư giãn hít thở', desc: 'Bài tập hít vào 4s · giữ 4s · thở ra 4s giảm căng thẳng', w: 3, h: 3, minW: 2, minH: 2, defaults: {} },
+  { type: 'eye_rest', cat: 'Productivity', icon: '👁️', name: 'Nghỉ mắt 20-20-20', desc: 'Đếm ngược 20 phút nhắc nhìn xa 20 giây bảo vệ mắt', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'habit_check', cat: 'Productivity', icon: '✅', name: 'Thói quen hàng ngày', desc: 'Danh sách thói quen tập thể dục, đọc sách, uống nước', w: 3, h: 3, minW: 2, minH: 2, defaults: {} },
+  { type: 'counter', cat: 'Productivity', icon: '🔢', name: 'Bộ đếm nhanh', desc: 'Bộ đếm +/- tùy ý (số hiệp tập, trang sách, ly cà phê...)', w: 3, h: 2, minW: 2, minH: 2, defaults: { label: 'Bộ đếm' } },
+  { type: 'daily_quote', cat: 'Productivity', icon: '💬', name: 'Câu nói truyền cảm hứng', desc: 'Châm ngôn tích cực mỗi ngày (chạm để đổi câu)', w: 4, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'focus_score', cat: 'Productivity', icon: '🎯', name: 'Phiên tập trung', desc: 'Đếm số phiên tập trung hoàn thành trong ngày', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'mood_tracker', cat: 'Productivity', icon: '😊', name: 'Tâm trạng hôm nay', desc: 'Ghi nhanh trạng thái cảm xúc trong ngày', w: 4, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'media_mini', cat: 'Media', icon: '🎧', name: 'Nhạc thu gọn', desc: 'Thẻ nhạc mini gọn nhẹ gồm tên bài + Play/Pause + Next', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'quick_lock', cat: 'Control Deck', icon: '🔒', name: 'Khóa nhanh PC', desc: 'Nút riêng khóa màn hình Windows (chạm 2 lần xác nhận)', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'quick_sleep', cat: 'Control Deck', icon: '🌙', name: 'Ngủ máy PC', desc: 'Nút riêng đưa máy tính vào chế độ Sleep', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'screen_off', cat: 'Control Deck', icon: '🖥️', name: 'Tắt màn hình PC', desc: 'Nút riêng tắt màn hình laptop/PC tiết kiệm điện', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'flashlight_btn', cat: 'Productivity', icon: '🔦', name: 'Đèn bàn màn hình', desc: 'Bật/tắt nền trắng sáng tối đa làm đèn bàn', w: 3, h: 2, minW: 2, minH: 2, defaults: {} }
 ];
 
 let cfg = null;
@@ -952,6 +992,8 @@ function syncFormInputs() {
   document.getElementById('apSpaceVal').textContent = cfg.appearance.widgetSpacing || 10;
   document.getElementById('apBg').value = cfg.appearance.bgOpacity || 85;
   document.getElementById('apBgVal').textContent = cfg.appearance.bgOpacity || 85;
+  const apFx = document.getElementById('apEffects');
+  if (apFx) apFx.checked = cfg.appearance.widgetEffects !== false;
   document.getElementById('apVisEnabled').checked = !!cfg.appearance.visualizerEnabled;
   document.getElementById('apVisMode').value = cfg.appearance.visualizerColorMode || 'rgb';
   document.getElementById('apVisColor').value = cfg.appearance.visualizerColor || '#2dd4bf';

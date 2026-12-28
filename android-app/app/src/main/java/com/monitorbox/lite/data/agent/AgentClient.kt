@@ -343,7 +343,8 @@ class AgentClient(private val scope: CoroutineScope) {
                         bgOpacity = ap.optInt("bgOpacity", 85),
                         visualizerEnabled = ap.optBoolean("visualizerEnabled", true),
                         visualizerColorMode = ap.optString("visualizerColorMode", "rgb"),
-                        visualizerColor = ap.optString("visualizerColor", "#2dd4bf")
+                        visualizerColor = ap.optString("visualizerColor", "#2dd4bf"),
+                        widgetEffects = ap.optBoolean("widgetEffects", true)
                     )
                 }
                 data.optJSONObject("device")?.let { dv ->

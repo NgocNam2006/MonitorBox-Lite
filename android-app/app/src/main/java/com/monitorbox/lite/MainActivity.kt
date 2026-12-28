@@ -7,8 +7,14 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -100,9 +106,12 @@ import com.monitorbox.lite.ui.widgets.ChartWidgetTile
 import com.monitorbox.lite.ui.widgets.ClockWidgetTile
 import com.monitorbox.lite.ui.widgets.CountdownWidgetTile
 import com.monitorbox.lite.ui.widgets.DisksWidgetTile
+import com.monitorbox.lite.ui.widgets.ExtendedWidgetRouter
 import com.monitorbox.lite.ui.widgets.ForecastWidgetTile
 import com.monitorbox.lite.ui.widgets.GaugeWidgetTile
 import com.monitorbox.lite.ui.widgets.LaptopBatteryWidgetTile
+import com.monitorbox.lite.ui.widgets.LocalWidgetEffects
+import com.monitorbox.lite.ui.widgets.LocalWidgetPulse
 import com.monitorbox.lite.ui.widgets.MediaWidgetTile
 import com.monitorbox.lite.ui.widgets.MemoryWidgetTile
 import com.monitorbox.lite.ui.widgets.MetersWidgetTile
@@ -362,10 +371,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val bgBrush = when (appearance.theme) {
-            "slate" -> Brush.radialGradient(listOf(Color(0xFF150E2E), BgSlate))
-            else -> Brush.radialGradient(listOf(Color(0xFF0E0822), BgDark))
-        }
         val effectiveBgAlpha = if (appearance.visualizerEnabled && appearance.bgOpacity > 88) 0.055f
             else ((appearance.bgOpacity.coerceIn(40, 100) / 100f) * 0.075f)
         val cardColor = Color.White.copy(alpha = effectiveBgAlpha)
@@ -374,6 +379,22 @@ class MainActivity : ComponentActivity() {
         val accent = parseHexColor(appearance.accentColor, AccentTeal)
         val anyMusicPlaying = pcMedia.isPlaying || phoneMedia.isPlaying
 
+        var flashlightOn by remember { mutableStateOf(false) }
+        val sharedPulse = if (appearance.widgetEffects) {
+            val inf = rememberInfiniteTransition(label = "globalPulse")
+            val p by inf.animateFloat(
+                initialValue = 0.0f,
+                targetValue = 1.0f,
+                animationSpec = infiniteRepeatable(tween(2600), RepeatMode.Reverse),
+                label = "pulseVal"
+            )
+            p
+        } else 0.0f
+
+        CompositionLocalProvider(
+            LocalWidgetEffects provides appearance.widgetEffects,
+            LocalWidgetPulse provides sharedPulse
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -420,6 +441,7 @@ class MainActivity : ComponentActivity() {
                     val cellH = maxHeight / 6f
 
                     page.widgets.forEach { w ->
+                        key(w.id) {
                         val tileMod = Modifier
                             .offset(x = cellW * w.x, y = cellH * w.y)
                             .size(width = cellW * w.w, height = cellH * w.h)
@@ -742,8 +764,42 @@ class MainActivity : ComponentActivity() {
                                 cornerRadius = cornerRadius,
                                 modifier = tileMod
                             )
+                            else -> ExtendedWidgetRouter(
+                                widget = w,
+                                isConnected = isConnected,
+                                metrics = metrics,
+                                weather = weather,
+                                pcMedia = pcMedia,
+                                phoneMedia = phoneMedia,
+                                speedUnit = speedUnit,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                onPlayPause = { isPhone ->
+                                    if (isPhone) PhoneMediaMonitor.playPause() else agentClient.sendMediaCommand("play_pause")
+                                },
+                                onNext = { isPhone ->
+                                    if (isPhone) PhoneMediaMonitor.next() else agentClient.sendMediaCommand("next")
+                                },
+                                onPowerAction = { agentClient.runPowerAction(it) },
+                                onToggleFlashlight = { flashlightOn = !flashlightOn },
+                                flashlightOn = flashlightOn,
+                                modifier = tileMod
+                            )
+                        }
                         }
                     }
+                }
+            }
+
+            if (flashlightOn) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.White)
+                        .clickable { flashlightOn = false },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Chạm bất kỳ đâu để tắt đèn bàn", color = Color.DarkGray, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -829,6 +885,7 @@ class MainActivity : ComponentActivity() {
                     showWeatherDialog = false
                 }
             )
+        }
         }
     }
 }
