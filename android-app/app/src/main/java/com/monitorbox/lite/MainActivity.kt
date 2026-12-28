@@ -7,9 +7,13 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +29,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Icon
@@ -33,18 +38,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -69,6 +83,7 @@ import com.monitorbox.lite.ui.theme.AccentTeal
 import com.monitorbox.lite.ui.theme.BgDark
 import com.monitorbox.lite.ui.theme.BgSlate
 import com.monitorbox.lite.ui.theme.CardDark
+import com.monitorbox.lite.ui.theme.HudGridLine
 import com.monitorbox.lite.ui.theme.MonitorBoxTheme
 import com.monitorbox.lite.ui.theme.TextMuted
 import com.monitorbox.lite.ui.widgets.AnalogClockWidgetTile
@@ -343,6 +358,21 @@ class MainActivity : ComponentActivity() {
                 .fillMaxSize()
                 .background(bgBrush)
         ) {
+            // Subtle Tech HUD grid lines behind visualizer & widgets
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val step = 36.dp.toPx()
+                var x = 0f
+                while (x < size.width) {
+                    drawLine(HudGridLine.copy(alpha = 0.45f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                    x += step
+                }
+                var y = 0f
+                while (y < size.height) {
+                    drawLine(HudGridLine.copy(alpha = 0.45f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                    y += step
+                }
+            }
+
             // Bass audio visualizer sits BEHIND all widgets (only animates when music is playing)
             BassVisualizerBackground(
                 enabled = appearance.visualizerEnabled,
@@ -614,9 +644,7 @@ class MainActivity : ComponentActivity() {
                     triggerWifiScan()
                     showConnDialog = true
                 },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 12.dp, end = 16.dp)
+                modifier = Modifier.align(Alignment.TopEnd)
             )
 
             if (activePages.size > 1) {
@@ -705,17 +733,17 @@ private fun ConnectionCornerPill(
     val isConnected = status == ConnectionStatus.CONNECTED
     val isConnecting = status == ConnectionStatus.CONNECTING
     val bg = when {
-        isConnected -> Color(0xFF0E1D1B)
-        isConnecting -> Color(0xFF281F0E)
-        else -> Color(0xFF2B1316)
+        isConnected -> Color(0xFF0A1B1A)
+        isConnecting -> Color(0xFF241C0C)
+        else -> Color(0xFF261115)
     }
     val borderCol = when {
-        isConnected -> AccentGreen.copy(alpha = 0.45f)
-        isConnecting -> AccentAmber.copy(alpha = 0.5f)
-        else -> Color(0xFF6B232B)
+        isConnected -> AccentTeal.copy(alpha = 0.65f)
+        isConnecting -> AccentAmber.copy(alpha = 0.65f)
+        else -> Color(0xFF7F2A33)
     }
     val fg = when {
-        isConnected -> AccentGreen
+        isConnected -> AccentTeal
         isConnecting -> AccentAmber
         else -> Color(0xFFF87171)
     }
@@ -725,22 +753,68 @@ private fun ConnectionCornerPill(
         else -> statusMessage.ifBlank { "PC chưa kết nối" }
     }
 
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
+    var lastInteractMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var isDimmed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(lastInteractMs, status) {
+        isDimmed = false
+        delay(10_000L)
+        isDimmed = true
+    }
+
+    val pillAlpha by animateFloatAsState(
+        targetValue = if (isDimmed) 0.16f else 1.0f,
+        animationSpec = tween(durationMillis = 450),
+        label = "connPillAlpha"
+    )
+    val density = LocalDensity.current
+    val padTopPx = with(density) { 10.dp.toPx() }
+    val padEndPx = with(density) { 14.dp.toPx() }
+
     Row(
         modifier = modifier
+            .padding(top = 10.dp, end = 14.dp)
+            .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
+            .alpha(pillAlpha)
             .clip(RoundedCornerShape(999.dp))
-            .background(bg)
+            .background(bg.copy(alpha = 0.92f))
             .border(1.dp, borderCol, RoundedCornerShape(999.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 11.dp, vertical = 5.dp),
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = {
+                        lastInteractMs = System.currentTimeMillis()
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        lastInteractMs = System.currentTimeMillis()
+                        offsetX = (offsetX + dragAmount.x).coerceIn(-900f, padEndPx)
+                        offsetY = (offsetY + dragAmount.y).coerceIn(-padTopPx, 480f)
+                    }
+                )
+            }
+            .clickable {
+                lastInteractMs = System.currentTimeMillis()
+                onClick()
+            }
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Icon(
+            imageVector = Icons.Default.DragIndicator,
+            contentDescription = "Kéo di chuyển",
+            tint = fg.copy(alpha = 0.6f),
+            modifier = Modifier.size(12.dp)
+        )
+        Spacer(modifier = Modifier.width(3.dp))
         Icon(
             imageVector = if (isConnected) Icons.Default.Wifi else Icons.Default.WifiOff,
             contentDescription = null,
             tint = fg,
             modifier = Modifier.size(13.dp)
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(5.dp))
         Text(
             text = text,
             color = fg,

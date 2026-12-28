@@ -5,10 +5,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val BgDark = Color(0xFF05080B)
-val BgSlate = Color(0xFF0B1017)
-val CardDark = Color(0xFF0A0F14)
-val CardBorder = Color(0xFF1B242D)
+val BgDark = Color(0xFF04070A)
+val BgSlate = Color(0xFF091017)
+val CardDark = Color(0xFF090F15)
+val CardBorder = Color(0xFF1E303E)
+val HudGridLine = Color(0xFF0E1C26)
 val AccentTeal = Color(0xFF2DD4BF)
 val AccentCyan = Color(0xFF38BDF8)
 val AccentLime = Color(0xFF84CC16)

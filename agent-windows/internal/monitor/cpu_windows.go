@@ -25,57 +25,119 @@ type processorPowerInfo struct {
 	CurrentIdleState uint32
 }
 
+type pdhFmtCounterValue struct {
+	CStatus     uint32
+	_           uint32
+	DoubleValue float64
+}
+
 var (
 	powrprofMon               = syscall.NewLazyDLL("powrprof.dll")
 	procCallNtPowerInfo       = powrprofMon.NewProc("CallNtPowerInformation")
 	kernel32Mon               = syscall.NewLazyDLL("kernel32.dll")
 	procGetActiveProcessorCnt = kernel32Mon.NewProc("GetActiveProcessorCount")
+
+	pdhDLL                        = syscall.NewLazyDLL("pdh.dll")
+	procPdhOpenQueryW             = pdhDLL.NewProc("PdhOpenQueryW")
+	procPdhAddEnglishCounterW     = pdhDLL.NewProc("PdhAddEnglishCounterW")
+	procPdhCollectQueryData       = pdhDLL.NewProc("PdhCollectQueryData")
+	procPdhGetFormattedCounterVal = pdhDLL.NewProc("PdhGetFormattedCounterValue")
 )
 
-// readCPUClocksGHz reads Base/Max frequency via CallNtPowerInformation and REAL live frequency
-// via "\Processor Information(_Total)\% Processor Performance" (matches Windows Task Manager).
+const pdhFmtDouble = 0x00000200
+
 var (
-	cpuClockMu      sync.Mutex
-	lastPerfSample  time.Time
-	cachedLiveGHz   float64
-	cachedBaseGHz   float64
-	perfQueryActive bool
+	pdhInitOnce sync.Once
+	pdhQuery    uintptr
+	pdhPerfCtr  uintptr
+	pdhTempCtr  uintptr
+	pdhWarmup   bool
+
+	cpuClockMu    sync.Mutex
+	cachedMaxGHz  float64
+	cachedLiveGHz float64
 )
 
+func ensurePDH() {
+	pdhInitOnce.Do(func() {
+		r, _, _ := procPdhOpenQueryW.Call(0, 0, uintptr(unsafe.Pointer(&pdhQuery)))
+		if r != 0 || pdhQuery == 0 {
+			return
+		}
+		perfPath, _ := syscall.UTF16PtrFromString(`\Processor Information(_Total)\% Processor Performance`)
+		procPdhAddEnglishCounterW.Call(pdhQuery, uintptr(unsafe.Pointer(perfPath)), 0, uintptr(unsafe.Pointer(&pdhPerfCtr)))
+
+		tempPath, _ := syscall.UTF16PtrFromString(`\Thermal Zone Information(*)\Temperature`)
+		procPdhAddEnglishCounterW.Call(pdhQuery, uintptr(unsafe.Pointer(tempPath)), 0, uintptr(unsafe.Pointer(&pdhTempCtr)))
+
+		// Initial baseline collection (rate counters need 2 collections)
+		procPdhCollectQueryData.Call(pdhQuery)
+	})
+}
+
+func readPDHValues() (perfPct float64, tempC float64) {
+	ensurePDH()
+	if pdhQuery == 0 {
+		return 0, 0
+	}
+	if !pdhWarmup {
+		time.Sleep(80 * time.Millisecond)
+		pdhWarmup = true
+	}
+	r, _, _ := procPdhCollectQueryData.Call(pdhQuery)
+	if r != 0 {
+		return 0, 0
+	}
+	if pdhPerfCtr != 0 {
+		var val pdhFmtCounterValue
+		r2, _, _ := procPdhGetFormattedCounterVal.Call(pdhPerfCtr, pdhFmtDouble, 0, uintptr(unsafe.Pointer(&val)))
+		if r2 == 0 && val.CStatus == 0 && val.DoubleValue > 0 && val.DoubleValue <= 300 {
+			perfPct = val.DoubleValue
+		}
+	}
+	if pdhTempCtr != 0 {
+		var val pdhFmtCounterValue
+		r2, _, _ := procPdhGetFormattedCounterVal.Call(pdhTempCtr, pdhFmtDouble, 0, uintptr(unsafe.Pointer(&val)))
+		if r2 == 0 && val.CStatus == 0 {
+			v := val.DoubleValue
+			if v > 200 {
+				v -= 273.15
+			}
+			if v > 15 && v < 120 {
+				tempC = round1(v)
+			}
+		}
+	}
+	return perfPct, tempC
+}
+
+// readCPUClocksGHz starts live frequency at 0.0 (never defaulting to baseGHz) and reads
+// live % Processor Performance via native PDH so idle drops cleanly and never exceeds maxGHz.
 func readCPUClocksGHz() (curGHz float64, maxGHz float64) {
 	baseGHz := readBaseMaxGHz()
+	perfPct, _ := readPDHValues()
 
 	cpuClockMu.Lock()
-	if time.Since(lastPerfSample) < 1400*time.Millisecond && cachedBaseGHz > 0 {
-		c, m := cachedLiveGHz, cachedBaseGHz
-		cpuClockMu.Unlock()
-		return c, m
+	defer cpuClockMu.Unlock()
+
+	if baseGHz > cachedMaxGHz {
+		cachedMaxGHz = baseGHz
 	}
-	if perfQueryActive {
-		c, m := cachedLiveGHz, cachedBaseGHz
-		cpuClockMu.Unlock()
-		if m > 0 {
-			return c, m
+	maxOut := cachedMaxGHz
+	if maxOut <= 0 {
+		maxOut = baseGHz
+	}
+
+	if baseGHz > 0 && perfPct > 1.0 {
+		live := round2(baseGHz * (perfPct / 100.0))
+		if live > maxOut {
+			// If Turbo Boost exceeds base clock, raise maxOut to match so curGHz <= maxGHz always
+			maxOut = live
+			cachedMaxGHz = live
 		}
-		return baseGHz, baseGHz
+		cachedLiveGHz = live
 	}
-	perfQueryActive = true
-	cpuClockMu.Unlock()
-
-	perfPct := readProcessorPerformancePct()
-	live := baseGHz
-	if baseGHz > 0 && perfPct > 5 {
-		live = round2(baseGHz * (perfPct / 100.0))
-	}
-
-	cpuClockMu.Lock()
-	cachedBaseGHz = baseGHz
-	cachedLiveGHz = live
-	lastPerfSample = time.Now()
-	perfQueryActive = false
-	cpuClockMu.Unlock()
-
-	return live, baseGHz
+	return cachedLiveGHz, maxOut
 }
 
 func readBaseMaxGHz() float64 {
@@ -111,26 +173,19 @@ func readBaseMaxGHz() float64 {
 	return round2(float64(sumMax) / float64(valid) / 1000.0)
 }
 
-func readProcessorPerformancePct() float64 {
-	ps := `$ErrorActionPreference='SilentlyContinue'; $s=(Get-Counter '\Processor Information(_Total)\% Processor Performance').CounterSamples | Select-Object -First 1; if($s){ [math]::Round($s.CookedValue, 1) }`
-	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
-	desktop.HideCommandWindow(cmd)
-	out, err := cmd.Output()
-	if err != nil {
-		return 0
-	}
-	v, err := strconv.ParseFloat(strings.TrimSpace(string(out)), 64)
-	if err != nil || v <= 0 || v > 300 {
-		return 0
-	}
-	return v
+func round1(v float64) float64 {
+	return float64(int(v*10+0.5)) / 10.0
 }
 
 // readCPUTempC tries multiple non-admin & admin sources:
-// 1. LibreHardwareMonitor local web server (127.0.0.1:8085/data.json)
-// 2. Windows Performance Counter "\Thermal Zone Information(*)\Temperature" (works without Admin on most laptops)
-// 3. WMI root/LibreHardwareMonitor, root/OpenHardwareMonitor, and root/WMI MSAcpi_ThermalZoneTemperature
+// 1. Native PDH Thermal Zone counter
+// 2. LibreHardwareMonitor local web server (127.0.0.1:8085/data.json)
+// 3. WMI Win32_PerfFormattedData_Counters_ThermalZoneInformation (no admin needed)
+// 4. WMI root/LibreHardwareMonitor, root/OpenHardwareMonitor, root/WMI MSAcpi_ThermalZoneTemperature
 func readCPUTempC() float64 {
+	if _, t := readPDHValues(); t > 0 {
+		return t
+	}
 	if t := readLHMHttpCPUTemp(); t > 0 {
 		return t
 	}
@@ -140,14 +195,20 @@ $ErrorActionPreference = 'SilentlyContinue'
 # 1. LibreHardwareMonitor / OpenHardwareMonitor WMI
 foreach ($ns in @('root\LibreHardwareMonitor', 'root\OpenHardwareMonitor')) {
   $s = Get-CimInstance -Namespace $ns -ClassName Sensor | Where-Object { $_.SensorType -eq 'Temperature' -and ($_.Name -match 'CPU Package|Core \(Tctl|Tdie|CPU') } | Select-Object -First 1
-  if ($s -and $s.Value -gt 10 -and $s.Value -lt 125) { [math]::Round($s.Value, 1); exit 0 }
+  if ($s -and $s.Value -gt 15 -and $s.Value -lt 125) { [math]::Round($s.Value, 1); exit 0 }
 }
-# 2. Windows Performance Counter (no admin needed)
-$c = Get-Counter '\Thermal Zone Information(*)\Temperature'
-if ($c -and $c.CounterSamples) {
-  $vals = $c.CounterSamples | ForEach-Object {
-    $v = $_.CookedValue
-    if ($v -gt 200) { $v = $v - 273.15 }
+# 2. Win32_PerfFormattedData_Counters_ThermalZoneInformation (works without Admin)
+$tz = Get-CimInstance -Namespace root\cimv2 -ClassName Win32_PerfFormattedData_Counters_ThermalZoneInformation
+if ($tz) {
+  $vals = $tz | ForEach-Object {
+    $v = [double]$_.HighPrecisionTemperature
+    if ($v -gt 2000) { $v = ($v / 10.0) - 273.15 }
+    elseif ($v -gt 200) { $v = $v - 273.15 }
+    if ($v -le 15) {
+      $v2 = [double]$_.Temperature
+      if ($v2 -gt 200) { $v2 = $v2 - 273.15 }
+      $v = $v2
+    }
     if ($v -gt 15 -and $v -lt 120) { $v }
   }
   $best = ($vals | Measure-Object -Maximum).Maximum
@@ -166,11 +227,11 @@ if ($t) {
 	if err != nil {
 		return 0
 	}
-	val, err := strconv.ParseFloat(strings.TrimSpace(string(out)), 64)
-	if err != nil || val < 15 || val > 120 {
+	v, err := strconv.ParseFloat(strings.TrimSpace(string(out)), 64)
+	if err != nil || v <= 15 || v > 125 {
 		return 0
 	}
-	return round1(val)
+	return v
 }
 
 func readLHMHttpCPUTemp() float64 {
@@ -180,35 +241,30 @@ func readLHMHttpCPUTemp() float64 {
 		return 0
 	}
 	defer resp.Body.Close()
-	var root lhmNode
+	var root map[string]any
 	if err := json.NewDecoder(resp.Body).Decode(&root); err != nil {
 		return 0
 	}
-	return findLhmCpuTemp(&root, false)
+	return findLHMTempNode(root)
 }
 
-type lhmNode struct {
-	Text     string    `json:"Text"`
-	Value    string    `json:"Value"`
-	Children []lhmNode `json:"Children"`
-}
-
-func findLhmCpuTemp(n *lhmNode, underCpu bool) float64 {
-	if n == nil {
-		return 0
-	}
-	lower := strings.ToLower(n.Text)
-	isCpu := underCpu || strings.Contains(lower, "intel") || strings.Contains(lower, "ryzen") || strings.Contains(lower, "amd ") || strings.Contains(lower, "cpu")
-	if underCpu && strings.Contains(n.Value, "°C") && (strings.Contains(lower, "package") || strings.Contains(lower, "tctl") || strings.Contains(lower, "core max") || strings.Contains(lower, "cpu")) {
-		numStr := strings.TrimSpace(strings.Split(n.Value, "°C")[0])
-		numStr = strings.ReplaceAll(numStr, ",", ".")
-		if v, err := strconv.ParseFloat(numStr, 64); err == nil && v > 15 && v < 120 {
-			return round1(v)
+func findLHMTempNode(node map[string]any) float64 {
+	text, _ := node["Text"].(string)
+	valStr, _ := node["Value"].(string)
+	if strings.Contains(text, "CPU Package") || strings.Contains(text, "Core (Tctl/Tdie)") || strings.Contains(text, "Core Max") {
+		clean := strings.TrimSpace(strings.ReplaceAll(valStr, "°C", ""))
+		clean = strings.ReplaceAll(clean, ",", ".")
+		if v, err := strconv.ParseFloat(clean, 64); err == nil && v > 15 && v < 125 {
+			return v
 		}
 	}
-	for i := range n.Children {
-		if v := findLhmCpuTemp(&n.Children[i], isCpu); v > 0 {
-			return v
+	if children, ok := node["Children"].([]any); ok {
+		for _, ch := range children {
+			if m, ok := ch.(map[string]any); ok {
+				if t := findLHMTempNode(m); t > 0 {
+					return t
+				}
+			}
 		}
 	}
 	return 0

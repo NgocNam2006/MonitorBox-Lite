@@ -1,19 +1,18 @@
-## MonitorBox Lite v1.2.4 — Giao diện Widget mới, Thanh Bass thật theo WASAPI & Widget Ảnh (URL / Import từ Laptop)
+## MonitorBox Lite v1.2.5 — Giao diện Tech HUD, Viên thuốc kết nối kéo di chuyển & tự mờ sau 10s, Sửa xung nhịp & nhiệt độ CPU
 
-### Điểm nâng cấp & sửa lỗi trong `v1.2.4`
-- **Giao diện Widget mới hiện đại (chuẩn form Dashboard):**
-  - **Ô thông số (`CPU`, `GPU`, `RAM`, `Ping`, `Mạng`, `Ổ cứng`):** Bổ sung biểu đồ đường **Sparkline** mượt nằm ở đáy thẻ + tính giá trị trung bình cho `Ping` (`trung bình XX.X ms`), hiển thị rõ nhiệt độ, xung nhịp `GHz` và `VRAM`.
-  - **Widget `BỘ NHỚ` (`memory`):** Thẻ hợp nhất hiển thị thanh tiến trình `RAM` + `VRAM` kèm tên GPU.
-  - **Widget `MỨC ÂM THANH` (`volume`):** Hiển thị tên thiết bị phát (`Speakers...`), thanh mức âm lượng thời gian thực theo peak âm thanh và nút `-` / `Mute` / `+`.
-  - **Widget `Now Playing` (`media`):** Nút Play/Pause tròn trắng nổi bật theo form mới.
-- **Widget Ảnh (`photo` — Ảnh / GIF ở giữa):**
-  - Hỗ trợ nhập **URL ảnh** trực tiếp (`https://...`) hoặc **Import ảnh từ Laptop** ngay trong trình chỉnh sửa lưới 12×6 trên Windows (tự động đồng bộ ảnh bảo mật qua token lên điện thoại).
-- **Sửa triệt để Thanh nhảy theo nhịp Bass (`BassVisualizerBackground`):**
-  - Thu nhỏ từng thanh và tăng mật độ lên **60 thanh mỏng** trải đều toàn màn hình phía sau widget.
-  - Đọc âm thanh **trực tiếp từ Windows WASAPI Loopback FFT** (bắt đúng nhịp Sub-Bass / Bass 32–165 Hz). Khi bài nhạc không có bass, thanh tự động nhấp nhô mượt mà theo **âm lượng thực (`Peak`)** của âm thanh đang phát.
+### Điểm nâng cấp & sửa lỗi trong `v1.2.5`
+- **Giao diện Tech HUD mới trên điện thoại (cả màn hình thường & widget):**
+  - Nền lưới **Tech HUD** tinh tế kết hợp viền phát sáng nhẹ theo màu chủ đạo của từng thẻ, số hiển thị dạng `tabular numerals` (`tnum`) không bị rung khi nhảy giây/thông số.
+  - Màn hình chờ kết nối (`SYSTEM LINK // STANDBY` / `SIGNAL DETECTED // LAN`) gọn gàng, hiện đại hơn.
+- **Viên thuốc kết nối góc phải (`LAPTOP-...`) kéo di chuyển được & tự mờ sau 10 giây:**
+  - Kéo tự do tới bất kỳ vị trí nào trên màn hình để không bao giờ che nút `Auto / PC / ĐT` hay widget khác.
+  - Tự động làm mờ xuống `16%` sau **10 giây** không chạm/kéo, chạm hoặc kéo lại là sáng rõ ngay lập tức.
+- **Sửa triệt để đọc xung nhịp hiện tại CPU & bổ sung đọc nhiệt độ CPU:**
+  - Chuyển sang đọc trực tiếp qua **Windows native `pdh.dll`** (`PdhAddEnglishCounterW` cho `\Processor Information(_Total)\% Processor Performance`) — khởi đầu từ `0`, không lấy mặc định `MaxMhz` làm giá trị hiện tại và đảm bảo xung hiện tại không bao giờ vượt quá xung tối đa hiển thị.
+  - Bổ sung đọc nhiệt độ CPU qua **PDH Thermal Zone**, **WMI `Win32_PerfFormattedData_Counters_ThermalZoneInformation`** (không cần quyền Admin), **LibreHardwareMonitor**, **OpenHardwareMonitor** và **ACPI Thermal Zone**.
 
 ### Các tệp đính kèm
 - `monitorbox-agent-windows-amd64.exe`
-- `MonitorBox-Lite-v1.2.4.apk`
+- `MonitorBox-Lite-v1.2.5.apk`
 - `HUONG-DAN-SU-DUNG.txt`
 - `config.example.json` & `SHA256SUMS.txt`

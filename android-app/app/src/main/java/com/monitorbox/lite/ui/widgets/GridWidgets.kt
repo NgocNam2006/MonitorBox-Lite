@@ -159,21 +159,23 @@ fun ClockWidgetTile(
             }
         }
 
-        // Giant digital time + top-aligned seconds (matches reference screenshot)
+        // Giant digital time + top-aligned seconds with tabular numerals
         Row(verticalAlignment = Alignment.Top) {
             Text(
                 text = timeStr,
                 color = TextPrimary,
                 fontSize = 76.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-2).sp
+                letterSpacing = (-2).sp,
+                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
             )
             if (showSeconds) {
                 Text(
                     text = secStr,
-                    color = TextMuted,
+                    color = AccentTeal.copy(alpha = 0.85f),
                     fontSize = 23.sp,
                     fontWeight = FontWeight.SemiBold,
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                     modifier = Modifier.padding(start = 8.dp, top = 14.dp)
                 )
             }
@@ -418,7 +420,7 @@ fun MediaWidgetTile(
                 }
             }
 
-            // Disconnected guidance overlay (matches reference screenshot closely)
+            // Disconnected Tech HUD overlay
             if (showDisconnectedOverlay) {
                 Column(
                     modifier = Modifier
@@ -428,9 +430,17 @@ fun MediaWidgetTile(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
+                        text = if (discoveredPc != null) "SIGNAL DETECTED // LAN" else "SYSTEM LINK // STANDBY",
+                        color = if (discoveredPc != null) AccentGreen else AccentTeal,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.6.sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
                         text = when {
                             discoveredPc != null -> "Tìm thấy PC: ${discoveredPc.hostname}"
-                            isScanningWifi -> "Đang tìm máy tính trong cùng Wi-Fi..."
+                            isScanningWifi -> "Đang quét thiết bị trong cùng Wi-Fi..."
                             statusMessage.isNotBlank() && statusMessage != "PC chưa kết nối" -> statusMessage
                             else -> "Máy tính chưa kết nối"
                         },
@@ -439,7 +449,7 @@ fun MediaWidgetTile(
                             statusMessage.startsWith("Bị chặn") || statusMessage.startsWith("Sai") || statusMessage.startsWith("Từ chối") -> AccentAmber
                             else -> TextPrimary
                         },
-                        fontSize = 15.sp,
+                        fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
@@ -572,9 +582,22 @@ fun MetricWidgetTile(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            // Subtle Tech HUD top glow accent bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.45f)
+                    .height(2.dp)
+                    .align(Alignment.TopStart)
+                    .padding(start = 14.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(accent.copy(alpha = 0.85f), Color.Transparent)
+                        )
+                    )
+            )
             // Live filled sparkline area chart anchored at bottom (matching reference photo)
             if (isConnected) {
                 val series = remember(history, kind, metrics) {
@@ -685,6 +708,7 @@ fun MetricWidgetTile(
                             color = TextPrimary,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                             maxLines = 1
                         )
                         if (subVal.isNotBlank()) {
