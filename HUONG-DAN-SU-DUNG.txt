@@ -1,5 +1,5 @@
 ====================================================================
-         MONITORBOX LITE v1.1.0 - HƯỚNG DẪN SỬ DỤNG & KẾT NỐI
+         MONITORBOX LITE v1.2.0 - HƯỚNG DẪN SỬ DỤNG & KẾT NỐI
 ====================================================================
 
 MonitorBox Lite biến điện thoại Android (chế độ nằm ngang cố định)
@@ -11,56 +11,54 @@ Trang tải bản mới nhất (Releases):
 https://github.com/NgocNam2006/MonitorBox-Lite/releases
 
 --------------------------------------------------------------------
-BƯỚC 1: CHẠY ỨNG DỤNG TRÊN WINDOWS & BẤM MỞ FIREWALL (QUAN TRỌNG)
+BƯỚC 1: CHẠY ỨNG DỤNG TRÊN WINDOWS & MỞ FIREWALL (LẦN ĐẦU)
 --------------------------------------------------------------------
-1. Nếu đang chạy bản cũ ở góc đồng hồ (System Tray), chuột phải vào
-   biểu tượng MonitorBox Lite -> chọn "Thoát MonitorBox Lite".
-2. Tải monitorbox-agent-windows-amd64.exe (v1.1.0) và mở lên.
-3. NGAY LẦN ĐẦU MỞ: Nếu thấy thanh màu vàng ở trên cùng cửa sổ ghi:
+1. Tải monitorbox-agent-windows-amd64.exe (v1.2.0) và nhấn đúp để mở.
+   (Từ bản v1.2.0, nếu có bản cũ hơn đang chạy ngầm trên cổng 5353,
+   app mới sẽ TỰ ĐỘNG tắt bản cũ để thay thế — không cần tắt tay).
+2. Nếu thấy thanh màu vàng trên đầu cửa sổ ghi:
    "BẮT BUỘC LẦN ĐẦU: Mở khóa Windows Firewall cho điện thoại"
-   -> Hãy bấm nút "🛡 Mở Firewall tự động (1 click)" và chọn "Yes"!
-   (Bước này tự xóa các rule BLOCK ngầm của Windows 11 từng làm điện
-   thoại không kết nối được vào PC).
+   -> Hãy bấm nút "🛡 Mở Firewall tự động (1 click)" và chọn "Yes".
 
 --------------------------------------------------------------------
 BƯỚC 2: KẾT NỐI TRÊN ĐIỆN THOẠI ANDROID (2 CÁCH CỰC NHANH)
 --------------------------------------------------------------------
-Cài đặt MonitorBox-Lite-v1.1.0.apk lên điện thoại Android và mở app:
+Cài đặt MonitorBox-Lite-v1.2.0.apk lên điện thoại Android và mở app:
 
-* CÁCH 1 — TỰ ĐỘNG QUA CÙNG MẠNG WI-FI (1 CHẠM, KHÔNG CẦN QUÉT QR):
+* CÁCH 1 — TỰ ĐỘNG QUA CÙNG MẠNG WI-FI (1 CHẠM):
   1. Đảm bảo điện thoại và máy tính đang bắt cùng 1 mạng Wi-Fi.
-  2. Mở app trên Android -> sau ~1-2 giây, giữa thẻ bên phải sẽ tự
-     hiện nút màu xanh lá:
-     "⚡ Kết nối <Tên-Máy-Tính> (Wi-Fi)"
-     (nếu chưa hiện, bấm nút "Tìm Wi-Fi").
-  3. Chạm 1 lần vào nút màu xanh đó -> điện thoại tự ghép nối, tự lưu
-     cả IP Wi-Fi lẫn IP Tailscale (nếu có) và lên thông số ngay!
+  2. Mở app trên Android -> sau ~1-2 giây sẽ hiện nút màu xanh lá:
+     "⚡ Kết nối <Tên-Máy-Tính> (Wi-Fi)" (hoặc bấm "Tìm Wi-Fi").
+  3. Chạm 1 lần vào nút màu xanh để kết nối ngay lập tức!
 
-* CÁCH 2 — KẾT NỐI QUA TAILSCALE (KỂ CẢ KHI KHÁC WI-FI / DÙNG 4G):
+* CÁCH 2 — KẾT NỐI QUA TAILSCALE (KHÁC WI-FI / 4G):
   1. Bật Tailscale (Connected) trên cả máy tính và điện thoại.
   2. Trên Windows App, mở mục "🔗 Wi-Fi, Tailscale & QR".
-  3. Trên điện thoại, bấm nút "Quét QR" và hướng camera vào mã QR
-     trên màn hình máy tính -> tự lưu đa địa chỉ và kết nối ngay.
+  3. Trên điện thoại bấm "Quét QR" và quét mã QR trên màn hình PC.
 
 --------------------------------------------------------------------
-BƯỚC 3: TÙY BIẾN BỐ CỤC LƯỚI 12×6 TỪ WINDOWS XUỐNG ĐIỆN THOẠI
+BƯỚC 3: PIN LAPTOP / CHUỘT / TAI NGHE & 23 MODULES TÙY BIẾN
 --------------------------------------------------------------------
-1. Trên Windows App, chọn mục "Pages (Lưới 12×6)" ở thanh bên trái:
-   - Kéo module để di chuyển, kéo góc dưới phải màu xanh để đổi cỡ.
-   - Bấm vào module để đổi chỉ số (CPU/GPU/RAM/Ổ cứng/Mạng/Ping),
-     màu sắc, nguồn nhạc hoặc thêm Shortcuts, Top Processes, Push...
-   - Bật công tắc "Shown" cho các trang muốn hiển thị trên điện thoại.
-2. Bấm nút "Lưu (Save)" ở góc trên bên phải cửa sổ Windows -> giao
-   diện mới đồng bộ tức thì sang màn hình điện thoại!
+- % Pin Laptop: Tự động hiển thị ngay cạnh tên PC ở góc đồng hồ
+  (kèm biểu tượng ⚡ khi đang cắm sạc).
+- Pin Chuột / Tai nghe / Bàn phím không dây:
+  * Xem trực tiếp ở mục "🔋 Pin thiết bị" trên Windows App.
+  * Hoặc vào "Pages (Lưới 12×6)" -> bấm thêm module "Pin thiết bị"
+    lên trang rồi bấm "Lưu (Save)" để hiện trên điện thoại.
+- Tổng cộng 23 modules có thể kéo-thả trên lưới 12×6:
+  Pin thiết bị, Pin Laptop, Gauge ring, Live chart, System meters,
+  All disks, Network & Ping, Top processes, Clock & Weather, Analog
+  clock, World clock, Calendar, Pomodoro, Stopwatch, Notes, Now
+  playing, Shortcuts, Big button, Volume, Power controls, Webhook.
 
 --------------------------------------------------------------------
-BƯỚC 4: NHẠC ĐIỆN THOẠI, THỜI TIẾT & SHORTCUTS
+BƯỚC 4: THANH NHẢY NHỊP BASS XUYÊN THẤU (AUDIO VISUALIZER)
 --------------------------------------------------------------------
-- Nhạc điện thoại Android: Bấm dải thông báo vàng trên thẻ Media ->
-  bật quyền "MonitorBox Lite Media Reader" để nhận diện Spotify /
-  YouTube Music đang phát trên điện thoại.
-- Đổi khu vực Thời tiết: Chạm trực tiếp vào dòng thời tiết dưới đồng
-  hồ trên điện thoại (hoặc mục "Thời tiết" trên Windows App).
-- Shortcuts: Vào mục "Shortcuts" trên Windows để tạo nút mở App, mở
-  Web, phím Media, Khóa PC và bấm "▷ Test" chạy thử ngay.
+1. Trên Windows App, mở mục "🖥 Display & Appearance".
+2. Kéo xuống phần "🎵 Thanh nhảy nhịp Bass phía sau widget":
+   - Bật/tắt thanh nhảy theo ý muốn (chỉ nhảy khi có nhạc đang phát).
+   - Chọn kiểu màu: "RGB Cầu vồng chuyển động" hoặc "Màu tùy chọn".
+   - Điều chỉnh "Độ đậm nền thẻ" (khoảng 75-85%) để nhìn xuyên qua
+     các widget thấy rõ cột sóng nhạc phía sau.
+3. Bấm "Lưu (Save)" ở góc trên phải để đồng bộ xuống điện thoại.
 ====================================================================

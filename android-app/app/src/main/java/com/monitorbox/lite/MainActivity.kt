@@ -71,16 +71,32 @@ import com.monitorbox.lite.ui.theme.BgSlate
 import com.monitorbox.lite.ui.theme.CardDark
 import com.monitorbox.lite.ui.theme.MonitorBoxTheme
 import com.monitorbox.lite.ui.theme.TextMuted
+import com.monitorbox.lite.ui.widgets.AnalogClockWidgetTile
+import com.monitorbox.lite.ui.widgets.BassVisualizerBackground
+import com.monitorbox.lite.ui.widgets.BatteriesWidgetTile
 import com.monitorbox.lite.ui.widgets.BigButtonWidgetTile
+import com.monitorbox.lite.ui.widgets.CalendarWidgetTile
+import com.monitorbox.lite.ui.widgets.ChartWidgetTile
 import com.monitorbox.lite.ui.widgets.ClockWidgetTile
+import com.monitorbox.lite.ui.widgets.DisksWidgetTile
+import com.monitorbox.lite.ui.widgets.GaugeWidgetTile
+import com.monitorbox.lite.ui.widgets.LaptopBatteryWidgetTile
 import com.monitorbox.lite.ui.widgets.MediaWidgetTile
+import com.monitorbox.lite.ui.widgets.MetersWidgetTile
 import com.monitorbox.lite.ui.widgets.MetricWidgetTile
+import com.monitorbox.lite.ui.widgets.NetworkWidgetTile
+import com.monitorbox.lite.ui.widgets.NotesWidgetTile
 import com.monitorbox.lite.ui.widgets.NotificationOverlay
 import com.monitorbox.lite.ui.widgets.NotificationsWidgetTile
+import com.monitorbox.lite.ui.widgets.PomodoroWidgetTile
+import com.monitorbox.lite.ui.widgets.PowerWidgetTile
 import com.monitorbox.lite.ui.widgets.PushValueWidgetTile
 import com.monitorbox.lite.ui.widgets.ShortcutsWidgetTile
+import com.monitorbox.lite.ui.widgets.StopwatchWidgetTile
 import com.monitorbox.lite.ui.widgets.TopProcsWidgetTile
+import com.monitorbox.lite.ui.widgets.VolumeWidgetTile
 import com.monitorbox.lite.ui.widgets.WeatherWidgetTile
+import com.monitorbox.lite.ui.widgets.WorldClockWidgetTile
 import com.monitorbox.lite.ui.widgets.parseHexColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -234,8 +250,10 @@ class MainActivity : ComponentActivity() {
         val speedUnit by agentClient.speedUnit.collectAsState()
         val gotoEvent by agentClient.gotoPageEvent.collectAsState()
         val metrics by agentClient.metrics.collectAsState()
+        val metricsHistory by agentClient.metricsHistory.collectAsState()
         val pcMedia by agentClient.pcMedia.collectAsState()
         val deckActions by agentClient.deckActions.collectAsState()
+        val notes by agentClient.notes.collectAsState()
         val pushes by agentClient.pushes.collectAsState()
         val notifications by agentClient.notifications.collectAsState()
         val activeBanner by agentClient.activeBanner.collectAsState()
@@ -250,7 +268,6 @@ class MainActivity : ComponentActivity() {
         var sourceMode by remember { mutableStateOf(prefs.mediaSourceMode) }
         var city by remember { mutableStateOf(prefs.weatherCity) }
         var weather by remember { mutableStateOf<WeatherInfo?>(null) }
-        var batteryPct by remember { mutableIntStateOf(readBatteryPercent()) }
 
         var showConnDialog by showConnDialogState
         var showWeatherDialog by remember { mutableStateOf(false) }
@@ -261,13 +278,6 @@ class MainActivity : ComponentActivity() {
                     city = rc
                     prefs.weatherCity = rc
                 }
-            }
-        }
-
-        LaunchedEffect(Unit) {
-            while (true) {
-                batteryPct = readBatteryPercent()
-                delay(30_000L)
             }
         }
 
@@ -317,16 +327,27 @@ class MainActivity : ComponentActivity() {
             "slate" -> Brush.radialGradient(listOf(Color(0xFF0E1A22), BgSlate))
             else -> Brush.radialGradient(listOf(Color(0xFF071317), BgDark))
         }
-        val cardColor = CardDark.copy(alpha = (appearance.bgOpacity.coerceIn(40, 100) / 100f))
+        val effectiveBgAlpha = if (appearance.visualizerEnabled && appearance.bgOpacity > 88) 0.78f
+            else (appearance.bgOpacity.coerceIn(40, 100) / 100f)
+        val cardColor = CardDark.copy(alpha = effectiveBgAlpha)
         val cornerRadius = appearance.cornerRadius.coerceIn(8, 32).dp
         val gap = appearance.widgetSpacing.coerceIn(4, 20).dp
         val accent = parseHexColor(appearance.accentColor, AccentTeal)
+        val anyMusicPlaying = pcMedia.isPlaying || phoneMedia.isPlaying
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(bgBrush)
         ) {
+            // Bass audio visualizer sits BEHIND all widgets (only animates when music is playing)
+            BassVisualizerBackground(
+                enabled = appearance.visualizerEnabled,
+                isPlaying = anyMusicPlaying,
+                colorMode = appearance.visualizerColorMode,
+                customColorHex = appearance.visualizerColor
+            )
+
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
@@ -351,7 +372,7 @@ class MainActivity : ComponentActivity() {
                                 isConnected = isConnected,
                                 statusText = statusMessage,
                                 hostname = hostname,
-                                batteryPercent = batteryPct,
+                                laptopBattery = metrics.batteries,
                                 city = city,
                                 weather = weather,
                                 onChangeCityClick = { showWeatherDialog = true },
@@ -455,6 +476,108 @@ class MainActivity : ComponentActivity() {
                                 pushes = pushes,
                                 cardColor = cardColor,
                                 cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "batteries" -> BatteriesWidgetTile(
+                                widget = w,
+                                isConnected = isConnected,
+                                batteries = metrics.batteries,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "laptopbat" -> LaptopBatteryWidgetTile(
+                                isConnected = isConnected,
+                                batteries = metrics.batteries,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "gauge" -> GaugeWidgetTile(
+                                widget = w,
+                                isConnected = isConnected,
+                                metrics = metrics,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "chart" -> ChartWidgetTile(
+                                widget = w,
+                                isConnected = isConnected,
+                                history = metricsHistory,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "meters" -> MetersWidgetTile(
+                                isConnected = isConnected,
+                                metrics = metrics,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "disks" -> DisksWidgetTile(
+                                isConnected = isConnected,
+                                metrics = metrics,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "network" -> NetworkWidgetTile(
+                                isConnected = isConnected,
+                                metrics = metrics,
+                                speedUnit = speedUnit,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "analog" -> AnalogClockWidgetTile(
+                                widget = w,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "worldclock" -> WorldClockWidgetTile(
+                                widget = w,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "calendar" -> CalendarWidgetTile(
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "pomodoro" -> PomodoroWidgetTile(
+                                widget = w,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "stopwatch" -> StopwatchWidgetTile(
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "notes" -> NotesWidgetTile(
+                                notes = notes,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                onToggleNote = { agentClient.toggleNote(it) },
+                                modifier = tileMod
+                            )
+                            "volume" -> VolumeWidgetTile(
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                onVolumeDown = { agentClient.sendMediaCommand("vol_down") },
+                                onMute = { agentClient.sendMediaCommand("mute") },
+                                onVolumeUp = { agentClient.sendMediaCommand("vol_up") },
+                                modifier = tileMod
+                            )
+                            "power" -> PowerWidgetTile(
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                onPowerAction = { agentClient.runPowerAction(it) },
                                 modifier = tileMod
                             )
                         }

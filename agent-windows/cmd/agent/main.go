@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -22,7 +24,7 @@ import (
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/webhook"
 )
 
-var version = "v1.1.0"
+var version = "v1.2.0"
 
 func main() {
 	defaultCfg := "config.json"
@@ -43,6 +45,34 @@ func main() {
 		cfg.Listen = *listenOverride
 	}
 
+	port := "5353"
+	if _, p, err := net.SplitHostPort(cfg.Listen); err == nil && p != "" {
+		port = p
+	}
+	appURL := fmt.Sprintf("http://127.0.0.1:%s/", port)
+
+	ln, err := net.Listen("tcp", cfg.Listen)
+	if err != nil {
+		// Check if an older version of MonitorBox Lite is holding the port; if so, ask it to quit and replace it seamlessly!
+		if shouldReplaceRunningInstance(port, version) {
+			requestLocalQuit(port)
+			for attempt := 0; attempt < 15; attempt++ {
+				time.Sleep(200 * time.Millisecond)
+				ln, err = net.Listen("tcp", cfg.Listen)
+				if err == nil {
+					break
+				}
+			}
+		}
+		if err != nil {
+			// Same version is already running — just open its desktop window and exit cleanly.
+			if !*minimized {
+				desktop.OpenAppWindow(appURL)
+			}
+			return
+		}
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -59,21 +89,6 @@ func main() {
 		Addr:              cfg.Listen,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
-	}
-
-	port := "5353"
-	if _, p, err := net.SplitHostPort(cfg.Listen); err == nil && p != "" {
-		port = p
-	}
-	appURL := fmt.Sprintf("http://127.0.0.1:%s/", port)
-
-	ln, err := net.Listen("tcp", cfg.Listen)
-	if err != nil {
-		// If another instance is already listening on this port, just focus/open its desktop window and exit cleanly.
-		if !*minimized {
-			desktop.OpenAppWindow(appURL)
-		}
-		return
 	}
 
 	go func() {
@@ -97,6 +112,37 @@ func main() {
 		_ = httpSrv.Shutdown(shutCtx)
 	}()
 
-	// Keep the app alive with a native Windows System Tray icon (no CMD console window).
 	desktop.RunTray(appURL, stop, ctx.Done())
+}
+
+func shouldReplaceRunningInstance(port, myVer string) bool {
+	client := &http.Client{Timeout: 1200 * time.Millisecond}
+	resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%s/api/health", port))
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	var body struct {
+		App     string `json:"app"`
+		Version string `json:"version"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return false
+	}
+	if !strings.Contains(body.App, "MonitorBox") {
+		return false
+	}
+	return strings.TrimSpace(body.Version) != strings.TrimSpace(myVer)
+}
+
+func requestLocalQuit(port string) {
+	client := &http.Client{Timeout: 1200 * time.Millisecond}
+	req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%s/api/local/quit", port), strings.NewReader("{}"))
+	if err != nil {
+		return
+	}
+	resp, err := client.Do(req)
+	if err == nil && resp != nil {
+		_ = resp.Body.Close()
+	}
 }

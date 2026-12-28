@@ -66,11 +66,14 @@ type NowPlayingSettings struct {
 }
 
 type AppearanceSettings struct {
-	Theme         string `json:"theme"` // dark | slate | oled
-	AccentColor   string `json:"accentColor"`
-	CornerRadius  int    `json:"cornerRadius"`  // 8..32
-	WidgetSpacing int    `json:"widgetSpacing"` // 4..20
-	BgOpacity     int    `json:"bgOpacity"`     // 40..100
+	Theme               string `json:"theme"` // dark | slate | oled
+	AccentColor         string `json:"accentColor"`
+	CornerRadius        int    `json:"cornerRadius"`  // 8..32
+	WidgetSpacing       int    `json:"widgetSpacing"` // 4..20
+	BgOpacity           int    `json:"bgOpacity"`     // 40..100
+	VisualizerEnabled   bool   `json:"visualizerEnabled"`
+	VisualizerColorMode string `json:"visualizerColorMode"` // rgb | custom
+	VisualizerColor     string `json:"visualizerColor"`
 }
 
 type DeviceSettings struct {
@@ -84,6 +87,12 @@ type DeviceSettings struct {
 	BackHomeSec     int    `json:"backHomeSec"`
 }
 
+type NoteItem struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+	Done bool   `json:"done"`
+}
+
 type Config struct {
 	Listen         string             `json:"listen"`
 	APIToken       string             `json:"api_token"`
@@ -91,6 +100,7 @@ type Config struct {
 	Customized     bool               `json:"customized"`
 	Pages          []PageConfig       `json:"pages"`
 	DeckActions    []DeckAction       `json:"deck_actions"`
+	Notes          []NoteItem         `json:"notes"`
 	Weather        WeatherSettings    `json:"weather"`
 	Ping           PingSettings       `json:"ping"`
 	NowPlaying     NowPlayingSettings `json:"nowPlaying"`
@@ -165,6 +175,20 @@ func DefaultPages() []PageConfig {
 			},
 		},
 		{
+			ID:      "hardware",
+			Name:    "Pin & Phần cứng",
+			Enabled: false,
+			IsHome:  false,
+			Widgets: []WidgetItem{
+				{ID: "h-bat", Type: "batteries", X: 0, Y: 0, W: 5, H: 4, Options: map[string]any{"scope": "all"}},
+				{ID: "h-chart", Type: "chart", X: 5, Y: 0, W: 7, H: 4, Options: map[string]any{"metric": "cpu", "color": "#2dd4bf"}},
+				{ID: "h-g1", Type: "gauge", X: 0, Y: 4, W: 3, H: 2, Options: map[string]any{"metric": "cpu", "color": "#2dd4bf"}},
+				{ID: "h-g2", Type: "gauge", X: 3, Y: 4, W: 3, H: 2, Options: map[string]any{"metric": "gpu", "color": "#84cc16"}},
+				{ID: "h-g3", Type: "gauge", X: 6, Y: 4, W: 3, H: 2, Options: map[string]any{"metric": "ram", "color": "#a78bfa"}},
+				{ID: "h-disks", Type: "disks", X: 9, Y: 4, W: 3, H: 2, Options: map[string]any{}},
+			},
+		},
+		{
 			ID:      "system",
 			Name:    "System",
 			Enabled: false,
@@ -201,8 +225,12 @@ func Default() *Config {
 		APIToken:       generateToken(),
 		PollIntervalMs: 1500,
 		Customized:     false,
-		Pages:          DefaultPages(),
-		DeckActions:    DefaultDeckActions(),
+		Pages:       DefaultPages(),
+		DeckActions: DefaultDeckActions(),
+		Notes: []NoteItem{
+			{ID: "n1", Text: "Kiểm tra pin chuột & tai nghe", Done: false},
+			{ID: "n2", Text: "Tùy biến lưới 12×6 trên Windows", Done: true},
+		},
 		Weather: WeatherSettings{
 			CityName:  "Hà Nội",
 			Country:   "Việt Nam",
@@ -218,11 +246,14 @@ func Default() *Config {
 			ShowVolume:    true,
 		},
 		Appearance: AppearanceSettings{
-			Theme:         "oled",
-			AccentColor:   "#2dd4bf",
-			CornerRadius:  20,
-			WidgetSpacing: 10,
-			BgOpacity:     100,
+			Theme:               "oled",
+			AccentColor:         "#2dd4bf",
+			CornerRadius:        20,
+			WidgetSpacing:       10,
+			BgOpacity:           85,
+			VisualizerEnabled:   true,
+			VisualizerColorMode: "rgb",
+			VisualizerColor:     "#2dd4bf",
 		},
 		Device: DeviceSettings{
 			NightMode:       false,
@@ -325,6 +356,9 @@ func (c *Config) Normalize() bool {
 		c.DeckActions = def.DeckActions
 		changed = true
 	}
+	if c.Notes == nil {
+		c.Notes = def.Notes
+	}
 	if strings.TrimSpace(c.Weather.CityName) == "" && c.Weather.Latitude == 0 && c.Weather.Longitude == 0 {
 		c.Weather = def.Weather
 		changed = true
@@ -340,6 +374,12 @@ func (c *Config) Normalize() bool {
 	if strings.TrimSpace(c.Appearance.AccentColor) == "" {
 		c.Appearance = def.Appearance
 		changed = true
+	}
+	if strings.TrimSpace(c.Appearance.VisualizerColorMode) == "" {
+		c.Appearance.VisualizerColorMode = "rgb"
+	}
+	if strings.TrimSpace(c.Appearance.VisualizerColor) == "" {
+		c.Appearance.VisualizerColor = "#2dd4bf"
 	}
 	if c.Appearance.CornerRadius < 6 || c.Appearance.CornerRadius > 36 {
 		c.Appearance.CornerRadius = 20

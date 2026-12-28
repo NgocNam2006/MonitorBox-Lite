@@ -21,6 +21,36 @@ data class ProcInfo(
     val memMb: Double
 )
 
+data class DeviceBattery(
+    val id: String,
+    val name: String,
+    val level: Int,
+    val kind: String,
+    val charging: Boolean = false
+)
+
+data class BatterySnapshot(
+    val hasLaptop: Boolean = false,
+    val laptopLevel: Int = -1,
+    val laptopCharging: Boolean = false,
+    val laptopPlugged: Boolean = false,
+    val devices: List<DeviceBattery> = emptyList()
+)
+
+data class DiskInfo(
+    val mount: String,
+    val usedGb: Double,
+    val totalGb: Double,
+    val freeGb: Double,
+    val usedPercent: Double
+)
+
+data class NoteItem(
+    val id: String,
+    val text: String,
+    val done: Boolean
+)
+
 data class PcMetrics(
     val cpuPercent: Double = 0.0,
     val ramUsedGb: Double = 0.0,
@@ -34,6 +64,9 @@ data class PcMetrics(
     val netDownMbps: Double = 0.0,
     val netUpMbps: Double = 0.0,
     val pingMs: Double = -1.0,
+    val uptimeSec: Long = 0,
+    val disks: List<DiskInfo> = emptyList(),
+    val batteries: BatterySnapshot = BatterySnapshot(),
     val topProcs: List<ProcInfo> = emptyList()
 )
 
@@ -83,7 +116,10 @@ data class AppearanceConfig(
     val accentColor: String = "#2dd4bf",
     val cornerRadius: Int = 20,
     val widgetSpacing: Int = 10,
-    val bgOpacity: Int = 100
+    val bgOpacity: Int = 85,
+    val visualizerEnabled: Boolean = true,
+    val visualizerColorMode: String = "rgb", // rgb | custom
+    val visualizerColor: String = "#2dd4bf"
 )
 
 data class DeviceConfig(

@@ -1,18 +1,25 @@
-## MonitorBox Lite v1.1.0 — Tự động tìm & kết nối PC cùng Wi-Fi (1 chạm) + Gỡ triệt để Rule chặn Firewall Windows
+## MonitorBox Lite v1.2.0 — Pin Laptop/Chuột/Tai nghe, 23 Modules, Sóng nhạc nền Bass Visualizer & Tự động thay thế bản cũ
 
-### Điểm mới nổi bật trong `v1.1.0`
-- **Tự động quét tìm máy tính trong cùng mạng Wi-Fi (không cần quét QR, không cần nhập IP):**
-  - Ngay khi mở app trên Android, ứng dụng tự quét mạng Wi-Fi song song bằng cả **UDP Broadcast (`:53535`)** lẫn **quét nhanh dải `/24` HTTP (`:5353`)** (~1.2 giây, xuyên qua cả các router chặn broadcast).
-  - Hiển thị trực tiếp nút màu xanh **`⚡ Kết nối <Tên-PC> (Wi-Fi)`** ngay trên màn hình chính của điện thoại → **chạm 1 lần** là tự ghép nối, nhận API Token và lưu đồng thời cả địa chỉ **Wi-Fi LAN** lẫn **Tailscale**!
-- **Xóa sạch Rule `BLOCK` ẩn của Windows Defender Firewall (nguyên nhân khiến quét QR không kết nối được):**
-  - Trên Windows 11, lần đầu chạy `.exe` tải về thường bị Windows tạo một rule `BLOCK` theo đường dẫn ứng dụng trên mạng Public (đè lên mọi rule mở port thông thường).
-  - Bản `v1.1.0` hiển thị thanh cảnh báo ngay trên đầu cửa sổ Windows App: bấm **`🛡 Mở Firewall tự động (1 click)`** sẽ tự xóa sạch các rule `BLOCK` cũ của `monitorbox-agent*.exe` và mở đầy đủ quyền Inbound cho cả ứng dụng, TCP `5353` và UDP `53535`.
-- **Chuyển mạch đa đường thông minh (Wi-Fi LAN ↔ Tailscale):**
-  - Cả ghép nối 1 chạm qua Wi-Fi lẫn quét mã QR giờ đây đều lưu **toàn bộ danh sách địa chỉ** (`192.168.x.x` + `100.x.y.z`). Khi ở nhà, điện thoại tự ưu tiên đường Wi-Fi tốc độ cao; khi mang ra ngoài dùng 4G/Wi-Fi khác, tự động chuyển sang đường Tailscale.
+### Điểm mới nổi bật trong `v1.2.0`
+- **Đọc trực tiếp `% Pin Laptop` + `Chuột`, `Tai nghe`, `Bàn phím`, `Tay cầm` không dây:**
+  - Dùng Win32 API gốc (`GetSystemPowerStatus` + `SetupAPI` Bluetooth/PnP Battery) đọc siêu nhẹ mà không cần cài phần mềm hãng.
+  - Dòng `% pin` cạnh đồng hồ trên điện thoại đã chuyển sang hiển thị **`% Pin Laptop` (kèm biểu tượng sạc `⚡`)**.
+  - Thêm mục **🔋 Pin thiết bị** ngay trên Windows App và 2 module **`Pin thiết bị`** / **`Pin Laptop`** để gắn lên lưới 12×6.
+- **Sóng nhạc nền Bass Audio Visualizer phía sau các widget:**
+  - Các cột sóng nhảy theo nhịp bass nằm ở lớp nền phía dưới (nhìn xuyên qua nền widget trong suốt, không đè che nội dung).
+  - **Chỉ nhảy khi có nhạc đang phát** (từ Windows PC hoặc điện thoại Android).
+  - Tùy chỉnh bật/tắt và chọn màu **🌈 RGB cầu vồng chuyển động** hoặc **🎨 Màu tùy chọn** ngay trong mục **Display & Appearance** trên Windows App.
+- **Mở rộng lên 23 Modules trên lưới 12×6:**
+  - *Phần cứng:* Pin thiết bị, Pin Laptop, Vòng cung Gauge, Biểu đồ Live Chart 60 điểm, Bảng tổng hợp Meters, Tất cả ổ cứng, Mạng & Ping chi tiết, Tiến trình PC.
+  - *Thời gian & Năng suất:* Đồng hồ số + Thời tiết, Đồng hồ kim vector, Giờ thế giới, Lịch tháng, Pomodoro, Bấm giờ, Ghi chú & Checklist (tick đồng bộ 2 chiều).
+  - *Điều khiển & Webhook:* Now playing, Shortcuts Grid, Big Button, Âm lượng nhanh, Nguồn máy tính (Khóa/Tắt màn hình/Sleep xác nhận 2 chạm), Notifications, Pushed Value.
+- **Sửa lỗi tồn đọng:**
+  - **Tự động thay thế tiến trình `.exe` cũ:** Khi mở bản `.exe` mới hơn, app tự động tắt bản cũ đang giữ cổng `5353` mà không cần thoát tay ở System Tray.
+  - **Sửa lỗi font tiếng Việt UTF-8** cho tên bài hát đọc từ Windows SMTC.
 
 ### Các tệp đính kèm
 - `monitorbox-agent-windows-amd64.exe` — Ứng dụng Desktop cho Windows 10/11 (64-bit, có icon riêng).
-- `MonitorBox-Lite-v1.1.0.apk` — Ứng dụng màn hình phụ ngang cho Android 8.0+.
-- `HUONG-DAN-SU-DUNG.txt` — Hướng dẫn cài đặt, kết nối tự động qua Wi-Fi / Tailscale & tùy biến lưới 12×6.
+- `MonitorBox-Lite-v1.2.0.apk` — Ứng dụng màn hình phụ ngang cho Android 8.0+.
+- `HUONG-DAN-SU-DUNG.txt` — Hướng dẫn sử dụng chi tiết.
 - `config.example.json` — Tệp cấu hình mẫu.
 - `SHA256SUMS.txt` — Mã kiểm tra toàn vẹn SHA-256.

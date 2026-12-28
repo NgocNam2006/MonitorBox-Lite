@@ -147,6 +147,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/ws", s.requireAuth(s.handleWS))
 	mux.HandleFunc("POST /api/media/command", s.requireAuth(s.handleMediaCommand))
 	mux.HandleFunc("POST /api/deck/trigger/{id}", s.requireAuth(s.handleDeckTrigger))
+	mux.HandleFunc("POST /api/power/{action}", s.requireAuth(s.handlePowerAction))
+	mux.HandleFunc("POST /api/notes/toggle/{id}", s.requireAuth(s.handleNoteToggle))
 	mux.HandleFunc("POST /api/notify", s.requireAuth(s.handleNotify))
 	mux.HandleFunc("POST /api/push/{key}", s.requireAuth(s.handlePush))
 	mux.HandleFunc("POST /api/goto/{page}", s.requireAuth(s.handleGotoPage))
@@ -529,6 +531,7 @@ func (s *Server) snapshotData() map[string]any {
 	pubDeck := s.cfg.PublicDeck()
 	enabledPages := s.cfg.EnabledPages()
 	customized := s.cfg.Customized
+	notes := append([]config.NoteItem(nil), s.cfg.Notes...)
 	weather := s.cfg.Weather
 	ping := s.cfg.Ping
 	nowPlaying := s.cfg.NowPlaying
@@ -542,6 +545,7 @@ func (s *Server) snapshotData() map[string]any {
 		"customized":    customized,
 		"pages":         enabledPages,
 		"deckActions":   pubDeck,
+		"notes":         notes,
 		"weather":       weather,
 		"ping":          ping,
 		"nowPlaying":    nowPlaying,
@@ -591,7 +595,7 @@ func (s *Server) handleLocalSaveDeck(w http.ResponseWriter, r *http.Request) {
 			a.Color = "#2dd4bf"
 		}
 		switch strings.TrimSpace(a.Type) {
-		case "app", "url", "media_key", "lock":
+		case "app", "url", "media_key", "lock", "screen_off", "sleep":
 			a.Type = strings.TrimSpace(a.Type)
 		default:
 			a.Type = "app"
@@ -712,6 +716,41 @@ func (s *Server) handleDeckTrigger(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
+}
+
+func (s *Server) handlePowerAction(w http.ResponseWriter, r *http.Request) {
+	act := strings.TrimSpace(r.PathValue("action"))
+	if err := s.deck.RunPowerAction(act); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "action": act})
+}
+
+func (s *Server) handleNoteToggle(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.PathValue("id"))
+	found := false
+	s.cfgMu.Lock()
+	for i := range s.cfg.Notes {
+		if s.cfg.Notes[i].ID == id {
+			s.cfg.Notes[i].Done = !s.cfg.Notes[i].Done
+			found = true
+			break
+		}
+	}
+	cfgCopy := *s.cfg
+	cfgPath := s.cfgPath
+	s.cfgMu.Unlock()
+
+	if !found {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "note not found"})
+		return
+	}
+	if cfgPath != "" {
+		_ = config.Save(cfgPath, &cfgCopy)
+	}
+	s.Broadcast("snapshot", s.snapshotData())
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (s *Server) handleNotify(w http.ResponseWriter, r *http.Request) {

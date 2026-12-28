@@ -15,3 +15,11 @@ func openURL(url string) error {
 func lockWorkstation() error {
 	return fmt.Errorf("lockWorkstation is only supported on Windows")
 }
+
+func turnScreenOff() error {
+	return fmt.Errorf("turnScreenOff is only supported on Windows")
+}
+
+func sleepWorkstation() error {
+	return fmt.Errorf("sleepWorkstation is only supported on Windows")
+}

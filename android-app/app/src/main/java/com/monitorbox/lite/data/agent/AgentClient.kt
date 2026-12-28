@@ -1,10 +1,14 @@
 package com.monitorbox.lite.data.agent
 
 import com.monitorbox.lite.data.model.AppearanceConfig
+import com.monitorbox.lite.data.model.BatterySnapshot
 import com.monitorbox.lite.data.model.ConnectionStatus
 import com.monitorbox.lite.data.model.DeckAction
+import com.monitorbox.lite.data.model.DeviceBattery
 import com.monitorbox.lite.data.model.DeviceConfig
+import com.monitorbox.lite.data.model.DiskInfo
 import com.monitorbox.lite.data.model.MediaInfo
+import com.monitorbox.lite.data.model.NoteItem
 import com.monitorbox.lite.data.model.PageLayout
 import com.monitorbox.lite.data.model.PcMetrics
 import com.monitorbox.lite.data.model.ProcInfo
@@ -95,11 +99,17 @@ class AgentClient(private val scope: CoroutineScope) {
     private val _metrics = MutableStateFlow(PcMetrics())
     val metrics: StateFlow<PcMetrics> = _metrics.asStateFlow()
 
+    private val _metricsHistory = MutableStateFlow<List<PcMetrics>>(emptyList())
+    val metricsHistory: StateFlow<List<PcMetrics>> = _metricsHistory.asStateFlow()
+
     private val _pcMedia = MutableStateFlow(MediaInfo(source = "pc"))
     val pcMedia: StateFlow<MediaInfo> = _pcMedia.asStateFlow()
 
     private val _deckActions = MutableStateFlow<List<DeckAction>>(emptyList())
     val deckActions: StateFlow<List<DeckAction>> = _deckActions.asStateFlow()
+
+    private val _notes = MutableStateFlow<List<NoteItem>>(emptyList())
+    val notes: StateFlow<List<NoteItem>> = _notes.asStateFlow()
 
     private val _pushes = MutableStateFlow<List<PushValue>>(emptyList())
     val pushes: StateFlow<List<PushValue>> = _pushes.asStateFlow()
@@ -161,6 +171,31 @@ class AgentClient(private val scope: CoroutineScope) {
                     .url("$base/api/media/command")
                     .header("Authorization", "Bearer $token")
                     .post(body)
+                    .build()
+                http.newCall(req).execute().close()
+            }
+        }
+    }
+
+    fun runPowerAction(action: String) {
+        postSimple("/api/power/$action")
+    }
+
+    fun toggleNote(id: String) {
+        // Optimistic local toggle; server broadcasts fresh snapshot afterwards
+        _notes.value = _notes.value.map { if (it.id == id) it.copy(done = !it.done) else it }
+        postSimple("/api/notes/toggle/$id")
+    }
+
+    private fun postSimple(path: String) {
+        val base = activeBaseUrl
+        if (base.isBlank() || token.isBlank()) return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val req = Request.Builder()
+                    .url("$base$path")
+                    .header("Authorization", "Bearer $token")
+                    .post("{}".toRequestBody(jsonType))
                     .build()
                 http.newCall(req).execute().close()
             }
@@ -288,6 +323,7 @@ class AgentClient(private val scope: CoroutineScope) {
                 _pages.value = if (isCust && parsedPages.isNotEmpty()) parsedPages else listOf(minimalDefaultPage())
 
                 _deckActions.value = parseDeckActions(data.optJSONArray("deckActions"))
+                _notes.value = parseNotes(data.optJSONArray("notes"))
                 _pushes.value = parsePushes(data.optJSONArray("pushes"))
                 _notifications.value = parseNotifications(data.optJSONArray("notifications"))
 
@@ -297,7 +333,10 @@ class AgentClient(private val scope: CoroutineScope) {
                         accentColor = ap.optString("accentColor", "#2dd4bf"),
                         cornerRadius = ap.optInt("cornerRadius", 20),
                         widgetSpacing = ap.optInt("widgetSpacing", 10),
-                        bgOpacity = ap.optInt("bgOpacity", 100)
+                        bgOpacity = ap.optInt("bgOpacity", 85),
+                        visualizerEnabled = ap.optBoolean("visualizerEnabled", true),
+                        visualizerColorMode = ap.optString("visualizerColorMode", "rgb"),
+                        visualizerColor = ap.optString("visualizerColor", "#2dd4bf")
                     )
                 }
                 data.optJSONObject("device")?.let { dv ->
@@ -336,7 +375,7 @@ class AgentClient(private val scope: CoroutineScope) {
                         memMb = p.optDouble("memMb", 0.0)
                     )
                 }
-                _metrics.value = PcMetrics(
+                val m = PcMetrics(
                     cpuPercent = data.optDouble("cpuPercent", 0.0),
                     ramUsedGb = data.optDouble("ramUsedGb", 0.0),
                     ramTotalGb = data.optDouble("ramTotalGb", 0.0),
@@ -349,8 +388,13 @@ class AgentClient(private val scope: CoroutineScope) {
                     netDownMbps = data.optDouble("netDownMbps", 0.0),
                     netUpMbps = data.optDouble("netUpMbps", 0.0),
                     pingMs = data.optDouble("pingMs", -1.0),
+                    uptimeSec = data.optLong("uptimeSec", 0L),
+                    disks = parseDisks(data.optJSONArray("disks")),
+                    batteries = parseBatteries(data.optJSONObject("batteries")),
                     topProcs = procs
                 )
+                _metrics.value = m
+                _metricsHistory.value = (_metricsHistory.value + m).takeLast(60)
             }
             "pc_media" -> {
                 _pcMedia.value = MediaInfo(
@@ -436,6 +480,54 @@ class AgentClient(private val scope: CoroutineScope) {
                     enabled = p.optBoolean("enabled", true),
                     isHome = p.optBoolean("isHome", i == 0),
                     widgets = widgets
+                )
+            }
+        }
+
+        internal fun parseBatteries(o: JSONObject?): BatterySnapshot {
+            if (o == null) return BatterySnapshot()
+            val arr = o.optJSONArray("devices")
+            val devs = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { i ->
+                val d = arr.optJSONObject(i) ?: return@mapNotNull null
+                DeviceBattery(
+                    id = d.optString("id", "d$i"),
+                    name = d.optString("name", "Thiết bị"),
+                    level = d.optInt("level", 0).coerceIn(0, 100),
+                    kind = d.optString("kind", "other"),
+                    charging = d.optBoolean("charging", false)
+                )
+            }
+            return BatterySnapshot(
+                hasLaptop = o.optBoolean("hasLaptop", false),
+                laptopLevel = o.optInt("laptopLevel", -1),
+                laptopCharging = o.optBoolean("laptopCharging", false),
+                laptopPlugged = o.optBoolean("laptopPlugged", false),
+                devices = devs
+            )
+        }
+
+        private fun parseDisks(arr: JSONArray?): List<DiskInfo> {
+            if (arr == null) return emptyList()
+            return (0 until arr.length()).mapNotNull { i ->
+                val d = arr.optJSONObject(i) ?: return@mapNotNull null
+                DiskInfo(
+                    mount = d.optString("mount", "?"),
+                    usedGb = d.optDouble("usedGb", 0.0),
+                    totalGb = d.optDouble("totalGb", 0.0),
+                    freeGb = d.optDouble("freeGb", 0.0),
+                    usedPercent = d.optDouble("usedPercent", 0.0)
+                )
+            }
+        }
+
+        private fun parseNotes(arr: JSONArray?): List<NoteItem> {
+            if (arr == null) return emptyList()
+            return (0 until arr.length()).mapNotNull { i ->
+                val n = arr.optJSONObject(i) ?: return@mapNotNull null
+                NoteItem(
+                    id = n.optString("id", "n$i"),
+                    text = n.optString("text"),
+                    done = n.optBoolean("done", false)
                 )
             }
         }

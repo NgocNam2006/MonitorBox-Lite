@@ -41,7 +41,24 @@ func (e *Executor) Trigger(ctx context.Context, id string) error {
 		return openURL(action.Target)
 	case "lock":
 		return lockWorkstation()
+	case "screen_off":
+		return turnScreenOff()
+	case "sleep":
+		return sleepWorkstation()
 	default:
 		return fmt.Errorf("unsupported action type: %s", action.Type)
+	}
+}
+
+func (e *Executor) RunPowerAction(action string) error {
+	switch action {
+	case "lock":
+		return lockWorkstation()
+	case "screen_off":
+		return turnScreenOff()
+	case "sleep":
+		return sleepWorkstation()
+	default:
+		return fmt.Errorf("unsupported power action: %s", action)
 	}
 }

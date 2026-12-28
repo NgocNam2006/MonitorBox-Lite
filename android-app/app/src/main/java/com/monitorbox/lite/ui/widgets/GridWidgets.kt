@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.monitorbox.lite.data.agent.DiscoveredPc
+import com.monitorbox.lite.data.model.BatterySnapshot
 import com.monitorbox.lite.data.model.DeckAction
 import com.monitorbox.lite.data.model.MediaInfo
 import com.monitorbox.lite.data.model.MediaSourceMode
@@ -88,7 +89,7 @@ fun ClockWidgetTile(
     isConnected: Boolean,
     statusText: String,
     hostname: String,
-    batteryPercent: Int,
+    laptopBattery: BatterySnapshot,
     city: WeatherCity,
     weather: WeatherInfo?,
     onChangeCityClick: () -> Unit,
@@ -135,17 +136,17 @@ fun ClockWidgetTile(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             )
-            if (batteryPercent in 1..100) {
+            if (isConnected && laptopBattery.hasLaptop && laptopBattery.laptopLevel in 0..100) {
                 Text(text = "  ·  ", color = TextMuted, fontSize = 13.sp)
                 Icon(
                     imageVector = Icons.Default.BatteryStd,
                     contentDescription = null,
-                    tint = TextMuted,
+                    tint = if (laptopBattery.laptopLevel <= 20) AccentAmber else AccentGreen,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(2.dp))
                 Text(
-                    text = "$batteryPercent%",
+                    text = "${laptopBattery.laptopLevel}%" + if (laptopBattery.laptopCharging || laptopBattery.laptopPlugged) " ⚡" else "",
                     color = TextMuted,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium

@@ -1,0 +1,992 @@
+package com.monitorbox.lite.ui.widgets
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.BatteryStd
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.ModeNight
+import androidx.compose.material.icons.filled.Mouse
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ScreenLockPortrait
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.VolumeDown
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.monitorbox.lite.data.model.BatterySnapshot
+import com.monitorbox.lite.data.model.DeviceBattery
+import com.monitorbox.lite.data.model.NoteItem
+import com.monitorbox.lite.data.model.PcMetrics
+import com.monitorbox.lite.data.model.WidgetItem
+import com.monitorbox.lite.ui.theme.AccentAmber
+import com.monitorbox.lite.ui.theme.AccentCyan
+import com.monitorbox.lite.ui.theme.AccentGreen
+import com.monitorbox.lite.ui.theme.AccentLime
+import com.monitorbox.lite.ui.theme.AccentPurple
+import com.monitorbox.lite.ui.theme.AccentRed
+import com.monitorbox.lite.ui.theme.AccentTeal
+import com.monitorbox.lite.ui.theme.CardBorder
+import com.monitorbox.lite.ui.theme.TextMuted
+import com.monitorbox.lite.ui.theme.TextPrimary
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Full-screen background Bass Audio Visualizer drawn BEHIND all translucent widgets.
+ * Only animates when music is actively playing (PC or Phone); rests quietly otherwise.
+ */
+@Composable
+fun BassVisualizerBackground(
+    enabled: Boolean,
+    isPlaying: Boolean,
+    colorMode: String,
+    customColorHex: String,
+    modifier: Modifier = Modifier
+) {
+    if (!enabled) return
+
+    var phase by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        while (true) {
+            phase += 1L
+            delay(55L)
+        }
+    }
+
+    val barCount = 36
+    val customColor = remember(customColorHex) { parseHexColor(customColorHex, AccentTeal) }
+
+    Canvas(modifier = modifier.fillMaxSize()) {
+        if (!isPlaying && phase == 0L) return@Canvas
+
+        val totalW = size.width
+        val totalH = size.height
+        val slotW = totalW / barCount
+        val barW = slotW * 0.56f
+        val gap = (slotW - barW) / 2f
+        val maxBarH = totalH * 0.72f
+        val t = phase * 0.22f
+
+        for (i in 0 until barCount) {
+            // Bass-weighted curve: stronger punch on left/center-left frequencies, rhythmic wave across spectrum
+            val norm = i.toFloat() / barCount.toFloat()
+            val bassWeight = 1.0f - (norm * 0.42f)
+            val wave1 = sin(t * 1.45f + i * 0.42f) * 0.5f + 0.5f
+            val wave2 = sin(t * 2.75f - i * 0.73f) * 0.5f + 0.5f
+            val kick = (sin(t * 0.9f) * 0.5f + 0.5f)
+            val rawAmp = (0.14f + 0.50f * wave1 + 0.26f * wave2 + 0.16f * kick) * bassWeight
+            val amp = if (isPlaying) rawAmp.coerceIn(0.06f, 0.96f) else 0.0f
+            if (amp <= 0.01f) continue
+
+            val barH = maxBarH * amp
+            val x = i * slotW + gap
+            val topY = totalH - barH
+
+            val barColor = if (colorMode.equals("rgb", true)) {
+                val hue = ((i * 10f) + (phase * 3.5f)) % 360f
+                Color.hsv(hue, 0.85f, 0.95f)
+            } else {
+                customColor
+            }
+
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        barColor.copy(alpha = 0.55f),
+                        barColor.copy(alpha = 0.18f)
+                    ),
+                    startY = topY,
+                    endY = totalH
+                ),
+                topLeft = Offset(x, topY),
+                size = Size(barW, barH),
+                cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+            )
+        }
+    }
+}
+
+/* ========================= 1. PIN THIẾT BỊ (LAPTOP, CHUỘT, TAI NGHE...) ========================= */
+@Composable
+fun BatteriesWidgetTile(
+    widget: WidgetItem,
+    isConnected: Boolean,
+    batteries: BatterySnapshot,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    val scope = widget.optString("scope", "all")
+    val list = if (scope == "peripherals") {
+        batteries.devices.filter { it.kind != "laptop" }
+    } else {
+        batteries.devices
+    }
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("PIN THIẾT BỊ", color = AccentGreen, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                Text(if (isConnected && list.isNotEmpty()) "${list.size} thiết bị" else "", color = TextMuted, fontSize = 11.sp)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (!isConnected) {
+                Text("Chưa kết nối máy tính", color = TextMuted, fontSize = 12.5.sp)
+            } else if (list.isEmpty()) {
+                Text(
+                    "Chưa phát hiện thiết bị không dây báo pin cho Windows (Bluetooth / Laptop).",
+                    color = TextMuted,
+                    fontSize = 12.sp
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    list.take(5).forEach { dev ->
+                        BatteryDeviceRow(dev)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatteryDeviceRow(dev: DeviceBattery) {
+    val col = when {
+        dev.level <= 15 -> AccentRed
+        dev.level <= 35 -> AccentAmber
+        else -> AccentGreen
+    }
+    val icon = when (dev.kind) {
+        "laptop" -> Icons.Default.Computer
+        "mouse" -> Icons.Default.Mouse
+        "headphones" -> Icons.Default.Headphones
+        "keyboard" -> Icons.Default.Keyboard
+        "controller" -> Icons.Default.SportsEsports
+        else -> Icons.Default.BatteryStd
+    }
+    val animPct by animateFloatAsState(targetValue = (dev.level / 100f).coerceIn(0f, 1f), animationSpec = tween(450), label = "bat")
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Icon(icon, contentDescription = null, tint = col, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(7.dp))
+                Text(dev.name, color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(
+                text = "${dev.level}%" + if (dev.charging) " ⚡" else "",
+                color = col,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        LinearProgressIndicator(
+            progress = { animPct },
+            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+            color = col,
+            trackColor = Color(0xFF18222D)
+        )
+    }
+}
+
+@Composable
+fun LaptopBatteryWidgetTile(
+    isConnected: Boolean,
+    batteries: BatterySnapshot,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    val pct = if (batteries.hasLaptop) batteries.laptopLevel else -1
+    val col = when {
+        pct < 0 -> TextMuted
+        pct <= 15 -> AccentRed
+        pct <= 35 -> AccentAmber
+        else -> AccentGreen
+    }
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("PIN LAPTOP", color = col, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                if (batteries.laptopCharging || batteries.laptopPlugged) {
+                    Icon(Icons.Default.BatteryChargingFull, contentDescription = null, tint = AccentGreen, modifier = Modifier.size(16.dp))
+                }
+            }
+            Text(
+                text = if (!isConnected) "—" else if (pct >= 0) "$pct%" else "Desktop PC",
+                color = TextPrimary,
+                fontSize = if (pct >= 0) 26.sp else 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = when {
+                    !isConnected -> "Chưa kết nối"
+                    pct < 0 -> "Không có pin"
+                    batteries.laptopCharging -> "Đang sạc"
+                    batteries.laptopPlugged -> "Đã cắm sạc (Đầy)"
+                    else -> "Đang dùng pin"
+                },
+                color = TextMuted,
+                fontSize = 11.sp
+            )
+        }
+    }
+}
+
+/* ========================= 2. GAUGE RING, CHART, METERS, DISKS, NETWORK ========================= */
+@Composable
+fun GaugeWidgetTile(
+    widget: WidgetItem,
+    isConnected: Boolean,
+    metrics: PcMetrics,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    val kind = widget.optString("metric", "cpu").lowercase()
+    val defaultCol = when (kind) { "gpu" -> AccentLime; "ram" -> AccentPurple; "battery" -> AccentGreen; else -> AccentTeal }
+    val accent = parseHexColor(widget.optString("color", ""), defaultCol)
+    val label = widget.optString("label", kind.uppercase())
+    val valuePct = when (kind) {
+        "gpu" -> metrics.gpuPercent.toFloat()
+        "ram" -> metrics.ramPercent.toFloat()
+        "disk" -> metrics.diskUsedPercent.toFloat()
+        "battery" -> metrics.batteries.laptopLevel.coerceAtLeast(0).toFloat()
+        else -> metrics.cpuPercent.toFloat()
+    }
+    val animPct by animateFloatAsState(targetValue = if (isConnected) (valuePct / 100f).coerceIn(0f, 1f) else 0f, animationSpec = tween(450), label = "gauge")
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Box(modifier = Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.size(82.dp)) {
+                val stroke = 9.dp.toPx()
+                drawArc(Color(0xFF1A2633), startAngle = 135f, sweepAngle = 270f, useCenter = false, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawArc(accent, startAngle = 135f, sweepAngle = 270f * animPct, useCenter = false, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (isConnected) "${valuePct.toInt()}%" else "—", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(label, color = accent, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+fun ChartWidgetTile(
+    widget: WidgetItem,
+    isConnected: Boolean,
+    history: List<PcMetrics>,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    val kind = widget.optString("metric", "cpu").lowercase()
+    val accent = parseHexColor(widget.optString("color", ""), AccentTeal)
+    val label = widget.optString("label", kind.uppercase())
+
+    val values = remember(history, kind) {
+        history.map { m ->
+            when (kind) {
+                "gpu" -> m.gpuPercent.toFloat()
+                "ram" -> m.ramPercent.toFloat()
+                "net" -> (m.netDownMbps.toFloat() * 2f).coerceAtMost(100f)
+                "ping" -> m.pingMs.coerceAtLeast(0.0).toFloat().coerceAtMost(100f)
+                else -> m.cpuPercent.toFloat()
+            }
+        }
+    }
+    val curVal = values.lastOrNull() ?: 0f
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("BIỂU ĐỒ $label", color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (!isConnected) "—" else if (kind == "ping") "${curVal.toInt()} ms" else "${curVal.toInt()}%",
+                    color = TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                if (values.size < 2) return@Canvas
+                val maxV = 100f
+                val stepX = size.width / (values.size - 1).coerceAtLeast(1)
+                val linePath = Path()
+                val fillPath = Path()
+                values.forEachIndexed { i, v ->
+                    val x = i * stepX
+                    val y = size.height - ((v.coerceIn(0f, maxV) / maxV) * size.height)
+                    if (i == 0) {
+                        linePath.moveTo(x, y)
+                        fillPath.moveTo(x, size.height)
+                        fillPath.lineTo(x, y)
+                    } else {
+                        linePath.lineTo(x, y)
+                        fillPath.lineTo(x, y)
+                    }
+                }
+                fillPath.lineTo(size.width, size.height)
+                fillPath.close()
+                drawPath(fillPath, Brush.verticalGradient(listOf(accent.copy(alpha = 0.35f), Color.Transparent)))
+                drawPath(linePath, accent, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+            }
+        }
+    }
+}
+
+@Composable
+fun MetersWidgetTile(
+    isConnected: Boolean,
+    metrics: PcMetrics,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text("CHỈ SỐ HỆ THỐNG", color = AccentTeal, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            val rows = listOf(
+                Triple("CPU", if (isConnected) "${metrics.cpuPercent.toInt()}%" else "—", (metrics.cpuPercent / 100.0).toFloat() to AccentTeal),
+                Triple("GPU", if (isConnected) "${metrics.gpuPercent.toInt()}%" else "—", (metrics.gpuPercent / 100.0).toFloat() to AccentLime),
+                Triple("RAM", if (isConnected) String.format(Locale.US, "%.1f/%.0fG", metrics.ramUsedGb, metrics.ramTotalGb) else "—", (metrics.ramPercent / 100.0).toFloat() to AccentPurple),
+                Triple("DISK", if (isConnected) "${metrics.diskUsedPercent.toInt()}%" else "—", (metrics.diskUsedPercent / 100.0).toFloat() to AccentCyan)
+            )
+            rows.forEach { (lbl, txt, bar) ->
+                Column {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(lbl, color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(txt, color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
+                    LinearProgressIndicator(
+                        progress = { if (isConnected) bar.first.coerceIn(0f, 1f) else 0f },
+                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                        color = bar.second,
+                        trackColor = Color(0xFF17212B)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DisksWidgetTile(
+    isConnected: Boolean,
+    metrics: PcMetrics,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Ổ ĐĨA MÁY TÍNH", color = AccentCyan, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            if (!isConnected || metrics.disks.isEmpty()) {
+                Text(if (isConnected) "Đang đọc ổ đĩa..." else "—", color = TextMuted, fontSize = 12.sp)
+            } else {
+                metrics.disks.take(4).forEach { d ->
+                    val col = if (d.usedPercent >= 88) AccentRed else if (d.usedPercent >= 70) AccentAmber else AccentCyan
+                    Column {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(d.mount, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(String.format(Locale.US, "trống %.0f/%.0f GB", d.freeGb, d.totalGb), color = TextMuted, fontSize = 11.sp)
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        LinearProgressIndicator(
+                            progress = { (d.usedPercent / 100.0).toFloat().coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                            color = col,
+                            trackColor = Color(0xFF17212B)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NetworkWidgetTile(
+    isConnected: Boolean,
+    metrics: PcMetrics,
+    speedUnit: String,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("MẠNG & PING", color = AccentAmber, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (isConnected && metrics.pingMs >= 0) "${metrics.pingMs.toInt()} ms" else "—",
+                    color = AccentGreen,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            if (!isConnected) {
+                Text("—", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            } else {
+                val div = if (speedUnit.equals("MB/s", true)) 8.0 else 1.0
+                val unit = if (speedUnit.equals("MB/s", true)) "MB/s" else "Mbps"
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("TẢI XUỐNG", color = TextMuted, fontSize = 10.sp)
+                        Text(String.format(Locale.US, "↓ %.1f %s", metrics.netDownMbps / div, unit), color = AccentTeal, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("TẢI LÊN", color = TextMuted, fontSize = 10.sp)
+                        Text(String.format(Locale.US, "↑ %.1f %s", metrics.netUpMbps / div, unit), color = AccentAmber, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            val hrs = metrics.uptimeSec / 3600
+            val mins = (metrics.uptimeSec % 3600) / 60
+            Text(if (isConnected) "Uptime: ${hrs}g ${mins}p" else "Chưa kết nối", color = TextMuted, fontSize = 11.sp)
+        }
+    }
+}
+
+/* ========================= 3. ANALOG CLOCK, WORLD CLOCK, CALENDAR ========================= */
+@Composable
+fun AnalogClockWidgetTile(
+    widget: WidgetItem,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    val showSec = widget.optBool("showSeconds", true)
+    val cal = remember(nowMs) { Calendar.getInstance().apply { timeInMillis = nowMs } }
+    val hr = cal.get(Calendar.HOUR)
+    val mn = cal.get(Calendar.MINUTE)
+    val sc = cal.get(Calendar.SECOND)
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Box(modifier = Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val r = size.minDimension / 2f - 4.dp.toPx()
+                val c = center
+                drawCircle(Color(0xFF1F2D3B), radius = r, center = c, style = Stroke(2.dp.toPx()))
+                for (i in 0 until 12) {
+                    val ang = (i * 30.0 - 90.0) * PI / 180.0
+                    val p1 = Offset((c.x + cos(ang) * (r * 0.84f)).toFloat(), (c.y + sin(ang) * (r * 0.84f)).toFloat())
+                    val p2 = Offset((c.x + cos(ang) * (r * 0.94f)).toFloat(), (c.y + sin(ang) * (r * 0.94f)).toFloat())
+                    drawLine(TextMuted, p1, p2, strokeWidth = if (i % 3 == 0) 2.5.dp.toPx() else 1.2.dp.toPx(), cap = StrokeCap.Round)
+                }
+                val hrAng = (((hr + mn / 60f) * 30f) - 90f) * PI / 180.0
+                val mnAng = (((mn + sc / 60f) * 6f) - 90f) * PI / 180.0
+                val scAng = ((sc * 6f) - 90f) * PI / 180.0
+                drawLine(TextPrimary, c, Offset((c.x + cos(hrAng) * (r * 0.52f)).toFloat(), (c.y + sin(hrAng) * (r * 0.52f)).toFloat()), strokeWidth = 3.5.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(AccentTeal, c, Offset((c.x + cos(mnAng) * (r * 0.75f)).toFloat(), (c.y + sin(mnAng) * (r * 0.75f)).toFloat()), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                if (showSec) {
+                    drawLine(AccentAmber, c, Offset((c.x + cos(scAng) * (r * 0.82f)).toFloat(), (c.y + sin(scAng) * (r * 0.82f)).toFloat()), strokeWidth = 1.4.dp.toPx(), cap = StrokeCap.Round)
+                }
+                drawCircle(AccentTeal, radius = 3.5.dp.toPx(), center = c)
+            }
+        }
+    }
+}
+
+@Composable
+fun WorldClockWidgetTile(
+    widget: WidgetItem,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            delay(15_000L)
+        }
+    }
+    val raw = widget.optString("zones", "Tokyo=9,London=0,New York=-5")
+    val entries = remember(raw) {
+        raw.split(',').mapNotNull { seg ->
+            val p = seg.split('=')
+            val city = p.getOrNull(0)?.trim() ?: return@mapNotNull null
+            val offset = p.getOrNull(1)?.trim()?.toIntOrNull() ?: 0
+            city to offset
+        }.take(4)
+    }
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text("GIỜ THẾ GIỚI", color = AccentCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                entries.forEach { (city, offset) ->
+                    val sign = if (offset >= 0) "+$offset" else "$offset"
+                    val fmt = SimpleDateFormat("HH:mm", Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone("GMT$sign")
+                    }
+                    Column {
+                        Text(city, color = TextMuted, fontSize = 11.sp, maxLines = 1)
+                        Text(fmt.format(Date(nowMs)), color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CalendarWidgetTile(
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    val cal = remember { Calendar.getInstance() }
+    val year = cal.get(Calendar.YEAR)
+    val month = cal.get(Calendar.MONTH)
+    val today = cal.get(Calendar.DAY_OF_MONTH)
+    val firstDay = remember(year, month) {
+        Calendar.getInstance().apply { set(year, month, 1) }
+    }
+    val maxDay = firstDay.getActualMaximum(Calendar.DAY_OF_MONTH)
+    // Monday-first offset: Mon=0 .. Sun=6
+    val startOffset = ((firstDay.get(Calendar.DAY_OF_WEEK) + 5) % 7)
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text("THÁNG ${month + 1} / $year", color = AccentTeal, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN").forEach { d ->
+                    Text(d, color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+            val cells = List(startOffset) { 0 } + (1..maxDay).toList()
+            cells.chunked(7).take(6).forEach { week ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    for (i in 0 until 7) {
+                        val day = week.getOrElse(i) { 0 }
+                        val isToday = day == today
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(if (isToday) AccentTeal else Color.Transparent)
+                                .padding(vertical = 2.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (day > 0) "$day" else "",
+                                color = if (isToday) Color(0xFF042F2E) else TextPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* ========================= 4. POMODORO, STOPWATCH, NOTES, VOLUME, POWER ========================= */
+@Composable
+fun PomodoroWidgetTile(
+    widget: WidgetItem,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    val focusSec = widget.optInt("focusMin", 25).coerceIn(1, 120) * 60
+    val breakSec = widget.optInt("breakMin", 5).coerceIn(1, 60) * 60
+    var isFocus by remember { mutableStateOf(true) }
+    var running by remember { mutableStateOf(false) }
+    var remaining by remember(focusSec) { mutableIntStateOf(focusSec) }
+
+    LaunchedEffect(running, isFocus) {
+        if (!running) return@LaunchedEffect
+        while (running) {
+            delay(1000L)
+            if (remaining > 0) {
+                remaining--
+            } else {
+                isFocus = !isFocus
+                remaining = if (isFocus) focusSec else breakSec
+            }
+        }
+    }
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = if (isFocus) "🍅 TẬP TRUNG" else "☕ NGHỈ NGƠI",
+                color = if (isFocus) AccentAmber else AccentGreen,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = String.format(Locale.US, "%02d:%02d", remaining / 60, remaining % 60),
+                color = TextPrimary,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalIconButton(
+                    onClick = { running = !running },
+                    modifier = Modifier.size(34.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = AccentTeal, contentColor = Color(0xFF042F2E))
+                ) {
+                    Icon(if (running) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+                FilledTonalIconButton(
+                    onClick = { running = false; remaining = if (isFocus) focusSec else breakSec },
+                    modifier = Modifier.size(34.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFF18222D), contentColor = TextPrimary)
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(17.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StopwatchWidgetTile(
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    var running by remember { mutableStateOf(false) }
+    var elapsedSec by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(running) {
+        while (running) {
+            delay(1000L)
+            elapsedSec++
+        }
+    }
+
+    Card(
+        modifier = modifier
+            .fillMaxSize()
+            .clickable { running = !running },
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("BẤM GIỜ", color = AccentCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Reset", color = TextMuted, fontSize = 11.sp, modifier = Modifier.clickable { running = false; elapsedSec = 0 })
+            }
+            Text(
+                text = String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60),
+                color = TextPrimary,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(if (running) "Đang chạy · chạm để dừng" else "Chạm để bắt đầu", color = TextMuted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+fun NotesWidgetTile(
+    notes: List<NoteItem>,
+    cardColor: Color,
+    cornerRadius: Dp,
+    onToggleNote: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("GHI CHÚ & VIỆC CẦN LÀM", color = AccentTeal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (notes.isEmpty()) {
+                Text("Thêm ghi chú tại mục Ghi chú trên Windows App.", color = TextMuted, fontSize = 12.sp)
+            } else {
+                notes.take(5).forEach { n ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(7.dp))
+                            .clickable { onToggleNote(n.id) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (n.done) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                            contentDescription = null,
+                            tint = if (n.done) AccentTeal else TextMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = n.text,
+                            color = if (n.done) TextMuted else TextPrimary,
+                            fontSize = 12.sp,
+                            textDecoration = if (n.done) TextDecoration.LineThrough else TextDecoration.None,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun VolumeWidgetTile(
+    cardColor: Color,
+    cornerRadius: Dp,
+    onVolumeDown: () -> Unit,
+    onMute: () -> Unit,
+    onVolumeUp: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("ÂM LƯỢNG PC", color = AccentCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilledTonalIconButton(onClick = onVolumeDown, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFF17222D), contentColor = TextPrimary)) {
+                    Icon(Icons.Default.VolumeDown, contentDescription = "Giảm")
+                }
+                FilledTonalIconButton(onClick = onMute, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = AccentRed.copy(alpha = 0.22f), contentColor = AccentRed)) {
+                    Icon(Icons.Default.VolumeOff, contentDescription = "Mute")
+                }
+                FilledTonalIconButton(onClick = onVolumeUp, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFF17222D), contentColor = TextPrimary)) {
+                    Icon(Icons.Default.VolumeUp, contentDescription = "Tăng")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PowerWidgetTile(
+    cardColor: Color,
+    cornerRadius: Dp,
+    onPowerAction: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var pendingConfirm by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(pendingConfirm) {
+        if (pendingConfirm != null) {
+            delay(3000L)
+            pendingConfirm = null
+        }
+    }
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                text = if (pendingConfirm != null) "CHẠM LẦN NỮA ĐỂ XÁC NHẬN" else "NGUỒN MÁY TÍNH",
+                color = if (pendingConfirm != null) AccentAmber else AccentRed,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PowerBtn("Khóa PC", Icons.Default.Lock, AccentAmber, pendingConfirm == "lock", Modifier.weight(1f)) {
+                    if (pendingConfirm == "lock") { pendingConfirm = null; onPowerAction("lock") } else pendingConfirm = "lock"
+                }
+                PowerBtn("Tắt màn", Icons.Default.ScreenLockPortrait, AccentCyan, pendingConfirm == "screen_off", Modifier.weight(1f)) {
+                    if (pendingConfirm == "screen_off") { pendingConfirm = null; onPowerAction("screen_off") } else pendingConfirm = "screen_off"
+                }
+                PowerBtn("Ngủ", Icons.Default.ModeNight, AccentPurple, pendingConfirm == "sleep", Modifier.weight(1f)) {
+                    if (pendingConfirm == "sleep") { pendingConfirm = null; onPowerAction("sleep") } else pendingConfirm = "sleep"
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PowerBtn(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    color: Color,
+    armed: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (armed) color.copy(alpha = 0.30f) else color.copy(alpha = 0.12f))
+            .border(1.dp, color.copy(alpha = if (armed) 0.9f else 0.35f), RoundedCornerShape(10.dp))
+            .clickable { onClick() }
+            .padding(vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(label, color = TextPrimary, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+    }
+}

@@ -83,4 +83,16 @@ class CoreLogicTest {
         assertEquals(3, parsed[0].widgets[0].x)
         assertEquals(4, parsed[0].widgets[0].y)
     }
+
+    @Test
+    fun parseBatteries_extractsLaptopAndPeripherals() {
+        val raw = org.json.JSONObject(
+            """{"hasLaptop":true,"laptopLevel":84,"laptopCharging":true,"devices":[{"id":"laptop","name":"Pin Laptop","level":84,"kind":"laptop","charging":true},{"id":"AABBCC","name":"MX Master 3S","level":62,"kind":"mouse"}]}"""
+        )
+        val snap = AgentClient.parseBatteries(raw)
+        assertEquals(true, snap.hasLaptop)
+        assertEquals(84, snap.laptopLevel)
+        assertEquals(2, snap.devices.size)
+        assertEquals("mouse", snap.devices[1].kind)
+    }
 }

@@ -101,8 +101,9 @@ func queryWindowsSMTC(ctx context.Context) State {
 	tctx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
 	defer cancel()
 
-	// Lightweight PowerShell WinRT SMTC query (Windows 10/11 built-in, no external binaries).
+	// Lightweight PowerShell WinRT SMTC query with explicit UTF-8 output encoding for Vietnamese/CJK track names.
 	ps := `
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'SilentlyContinue'
 [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
 $mgr = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync().GetAwaiter().GetResult()

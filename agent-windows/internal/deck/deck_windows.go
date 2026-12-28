@@ -12,8 +12,11 @@ import (
 )
 
 var (
-	user32Deck      = syscall.NewLazyDLL("user32.dll")
-	procLockStation = user32Deck.NewProc("LockWorkStation")
+	user32Deck       = syscall.NewLazyDLL("user32.dll")
+	procLockStation  = user32Deck.NewProc("LockWorkStation")
+	procSendMessageW = user32Deck.NewProc("SendMessageW")
+	powrprof         = syscall.NewLazyDLL("powrprof.dll")
+	procSetSuspend   = powrprof.NewProc("SetSuspendState")
 )
 
 func launchApp(target, args, workDir string) error {
@@ -48,5 +51,17 @@ func lockWorkstation() error {
 	if r == 0 {
 		return err
 	}
+	return nil
+}
+
+func turnScreenOff() error {
+	// HWND_BROADCAST (0xFFFF), WM_SYSCOMMAND (0x0112), SC_MONITORPOWER (0xF170), 2 (Power off)
+	_, _, _ = procSendMessageW.Call(0xFFFF, 0x0112, 0xF170, 2)
+	return nil
+}
+
+func sleepWorkstation() error {
+	// SetSuspendState(bHibernate=0, bForce=0, bWakeupEventsDisabled=0)
+	_, _, _ = procSetSuspend.Call(0, 0, 0)
 	return nil
 }
