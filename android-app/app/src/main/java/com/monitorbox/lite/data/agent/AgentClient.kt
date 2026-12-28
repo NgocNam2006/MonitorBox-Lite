@@ -383,6 +383,7 @@ class AgentClient(private val scope: CoroutineScope) {
                     )
                 }
                 val m = PcMetrics(
+                    cpuName = data.optString("cpuName", ""),
                     cpuPercent = data.optDouble("cpuPercent", 0.0),
                     cpuTempC = data.optDouble("cpuTempC", 0.0),
                     cpuFreqGhz = data.optDouble("cpuFreqGhz", 0.0),

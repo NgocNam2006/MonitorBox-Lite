@@ -52,6 +52,7 @@ data class NoteItem(
 )
 
 data class PcMetrics(
+    val cpuName: String = "",
     val cpuPercent: Double = 0.0,
     val cpuTempC: Double = 0.0,
     val cpuFreqGhz: Double = 0.0,

@@ -703,14 +703,35 @@ fun MetricWidgetTile(
                 } else {
                     val (mainVal, subVal, _) = formatMetricReading(kind, metrics, history, speedUnit)
                     Column {
-                        Text(
-                            text = mainVal,
-                            color = TextPrimary,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                            maxLines = 1
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Text(
+                                text = mainVal,
+                                color = TextPrimary,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                                maxLines = 1
+                            )
+                            val hwName = when (kind) {
+                                "cpu" -> metrics.cpuName
+                                "gpu" -> metrics.gpuName
+                                else -> ""
+                            }
+                            if (hwName.isNotBlank()) {
+                                Text(
+                                    text = hwName,
+                                    color = TextMuted.copy(alpha = 0.9f),
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(start = 6.dp, bottom = 3.dp)
+                                )
+                            }
+                        }
                         if (subVal.isNotBlank()) {
                             Text(
                                 text = subVal,

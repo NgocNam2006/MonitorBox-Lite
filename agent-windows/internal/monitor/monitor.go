@@ -38,6 +38,7 @@ type DiskInfo struct {
 }
 
 type Metrics struct {
+	CPUName         string           `json:"cpuName"`
 	CPUPercent      float64          `json:"cpuPercent"`
 	CPUTempC        float64          `json:"cpuTempC"`
 	CPUFreqGHz      float64          `json:"cpuFreqGhz"`
@@ -95,6 +96,9 @@ type gpuReading struct {
 	vramUsedGB  float64
 	vramTotalGB float64
 	vramPercent float64
+
+	cpuNameOnce sync.Once
+	cpuName     string
 }
 
 func NewSampler() *Sampler {
@@ -113,10 +117,29 @@ func (s *Sampler) SetPingHost(host string) {
 func (s *Sampler) Sample(ctx context.Context) Metrics {
 	var m Metrics
 
+	s.cpuNameOnce.Do(func() {
+		if infos, err := cpu.InfoWithContext(ctx); err == nil && len(infos) > 0 {
+			name := strings.TrimSpace(infos[0].ModelName)
+			name = strings.ReplaceAll(name, "(R)", "")
+			name = strings.ReplaceAll(name, "(TM)", "")
+			if idx := strings.Index(name, " w/ "); idx > 0 {
+				name = name[:idx]
+			}
+			if idx := strings.Index(name, " @ "); idx > 0 {
+				name = name[:idx]
+			}
+			s.cpuName = strings.Join(strings.Fields(name), " ")
+		}
+	})
+	m.CPUName = s.cpuName
+
 	if pcts, err := cpu.PercentWithContext(ctx, 0, false); err == nil && len(pcts) > 0 {
 		m.CPUPercent = round1(pcts[0])
 	}
-	m.CPUFreqGHz, m.CPUMaxFreqGHz = readCPUClocksGHz()
+	_, m.CPUMaxFreqGHz = readCPUClocksGHz()
+	if m.CPUMaxFreqGHz > 0 {
+		m.CPUFreqGHz = round2(m.CPUMaxFreqGHz * (m.CPUPercent / 100.0))
+	}
 	m.CPUTempC = s.sampleCPUTemp()
 
 	if vm, err := mem.VirtualMemoryWithContext(ctx); err == nil && vm != nil {
