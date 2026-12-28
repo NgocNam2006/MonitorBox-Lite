@@ -57,7 +57,9 @@ jobs:
             $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
             if ($signtool) {
               & $signtool.FullName sign /f $pfxPath /p $env:PFX_PASS /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d "MonitorBox Lite" dist/monitorbox-agent-windows-amd64.exe
-              & $signtool.FullName verify /pa /all dist/monitorbox-agent-windows-amd64.exe 2>&1 | Out-Host
+              $sig = Get-AuthenticodeSignature dist/monitorbox-agent-windows-amd64.exe
+              Write-Host "Authenticode Signer:" $sig.SignerCertificate.Subject "Status:" $sig.Status
+              if (-not $sig.SignerCertificate) { throw "Authenticode signature missing" }
             }
           }
           if ($env:CER_B64) {
