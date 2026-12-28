@@ -190,7 +190,7 @@ func DefaultPages() []PageConfig {
 		},
 		{
 			ID:      "system",
-			Name:    "System",
+			Name:    "Hệ thống",
 			Enabled: false,
 			IsHome:  false,
 			Widgets: []WidgetItem{

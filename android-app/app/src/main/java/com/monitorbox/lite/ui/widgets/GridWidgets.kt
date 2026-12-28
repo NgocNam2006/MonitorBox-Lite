@@ -1,5 +1,10 @@
 package com.monitorbox.lite.ui.widgets
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -56,7 +61,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -115,8 +123,11 @@ fun ClockWidgetTile(
     val showDate = widget.optBool("showDate", true)
     val showWeather = widget.optBool("showWeather", true)
     val clockAccent = parseHexColor(widget.optString("color", ""), AccentTeal)
+    val hourColor = parseHexColor(widget.optString("hourColor", ""), TextPrimary)
+    val minuteColor = parseHexColor(widget.optString("minuteColor", ""), TextPrimary)
 
-    val timeStr = remember(nowMs) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nowMs)) }
+    val hourStr = remember(nowMs) { SimpleDateFormat("HH", Locale.getDefault()).format(Date(nowMs)) }
+    val minStr = remember(nowMs) { SimpleDateFormat("mm", Locale.getDefault()).format(Date(nowMs)) }
     val secStr = remember(nowMs) { SimpleDateFormat("ss", Locale.getDefault()).format(Date(nowMs)) }
     val dateStr = remember(nowMs) { formatVietnameseDate(nowMs) }
 
@@ -207,8 +218,11 @@ fun ClockWidgetTile(
                 horizontalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = timeStr,
-                    color = TextPrimary,
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = hourColor)) { append(hourStr) }
+                        withStyle(SpanStyle(color = TextMuted.copy(alpha = 0.8f))) { append(":") }
+                        withStyle(SpanStyle(color = minuteColor)) { append(minStr) }
+                    },
                     fontSize = timeSp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-1.5).sp,
@@ -472,7 +486,7 @@ fun MediaWidgetTile(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = if (discoveredPc != null) "SIGNAL DETECTED // LAN" else "SYSTEM LINK // STANDBY",
+                        text = if (discoveredPc != null) "TÍN HIỆU MẠNG LAN" else "KẾT NỐI HỆ THỐNG // CHỜ",
                         color = if (discoveredPc != null) AccentGreen else AccentTeal,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -634,18 +648,26 @@ fun MetricWidgetTile(
     val accent = parseHexColor(widget.optString("color", ""), defaultColor)
     val label = widget.optString("label", when (kind) {
         "net" -> "Mạng"
-        "net_down" -> "DOWNLOAD"
-        "net_up" -> "UPLOAD"
+        "net_down" -> "TẢI XUỐNG"
+        "net_up" -> "TẢI LÊN"
         "disk" -> "Ổ cứng"
-        "ping" -> "PING"
+        "ping" -> "ĐỘ TRỄ PING"
         else -> kind.uppercase()
     })
+
+    val glowTransition = rememberInfiniteTransition(label = "cardGlow")
+    val glowAlpha by glowTransition.animateFloat(
+        initialValue = 0.24f,
+        targetValue = 0.52f,
+        animationSpec = infiniteRepeatable(tween(2400), RepeatMode.Reverse),
+        label = "borderAlpha"
+    )
 
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
+        border = BorderStroke(1.dp, accent.copy(alpha = if (isConnected) glowAlpha else 0.22f))
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             // Subtle Tech HUD top glow accent bar

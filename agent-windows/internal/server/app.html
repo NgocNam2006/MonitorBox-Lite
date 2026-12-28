@@ -736,33 +736,33 @@ const EMOJIS = ['⌨️','📁','🌐','🧮','📊','📝','🎧','⏯️','⏭
 const CATALOG = [
   { type: 'batteries', cat: 'Hardware', icon: '🔋', name: 'Pin thiết bị', desc: '% pin Laptop, Chuột, Tai nghe, Bàn phím, Tay cầm không dây', w: 5, h: 4, minW: 3, minH: 2, defaults: { scope: 'all' } },
   { type: 'laptopbat', cat: 'Hardware', icon: '💻', name: 'Pin Laptop', desc: 'Vòng pin Laptop lớn kèm trạng thái đang sạc ⚡', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
-  { type: 'gauge', cat: 'Hardware', icon: '◔', name: 'Gauge ring', desc: 'Vòng cung CPU / GPU / RAM / Ổ cứng / Pin laptop', w: 3, h: 2, minW: 2, minH: 2, defaults: { metric: 'cpu', label: 'CPU', color: '#2dd4bf' } },
-  { type: 'chart', cat: 'Hardware', icon: '📉', name: 'Live chart', desc: 'Biểu đồ thời gian thực 60 điểm (CPU, GPU, RAM, Mạng, Ping)', w: 6, h: 3, minW: 3, minH: 2, defaults: { metric: 'cpu', label: 'CPU', color: '#2dd4bf' } },
-  { type: 'meters', cat: 'Hardware', icon: '📊', name: 'System meters', desc: 'Bảng tổng hợp CPU · GPU · RAM · Ổ cứng · Mạng dạng thanh', w: 4, h: 4, minW: 3, minH: 3, defaults: {} },
-  { type: 'disks', cat: 'Hardware', icon: '💽', name: 'All disks', desc: 'Dung lượng tất cả ổ C:, D:, E:...', w: 4, h: 3, minW: 3, minH: 2, defaults: {} },
-  { type: 'network', cat: 'Hardware', icon: '🌐', name: 'Network & Ping', desc: 'Tốc độ tải xuống/tải lên, độ trễ & uptime máy tính', w: 4, h: 2, minW: 3, minH: 2, defaults: {} },
-  { type: 'net_down', cat: 'Hardware', icon: '⬇️', name: 'Download Speed', desc: 'Tốc độ tải xuống (Mbps / MB/s) kèm biểu đồ', w: 3, h: 2, minW: 2, minH: 2, defaults: { label: 'DOWNLOAD', color: '#2dd4bf' } },
-  { type: 'net_up', cat: 'Hardware', icon: '⬆️', name: 'Upload Speed', desc: 'Tốc độ tải lên (Mbps / MB/s) kèm biểu đồ', w: 3, h: 2, minW: 2, minH: 2, defaults: { label: 'UPLOAD', color: '#f59e0b' } },
-  { type: 'ping', cat: 'Hardware', icon: '📡', name: 'Ping Latency', desc: 'Độ trễ Ping (ms) & giá trị trung bình', w: 3, h: 2, minW: 2, minH: 2, defaults: { label: 'PING', color: '#38bdf8' } },
-  { type: 'clock', cat: 'Time', icon: '🕒', name: 'Clock & Weather', desc: 'Đồng hồ số lớn, giây, ngày tiếng Việt, pin laptop & thời tiết', w: 6, h: 4, minW: 3, minH: 2, defaults: { showSeconds: true, showDate: true, showWeather: true } },
-  { type: 'analog', cat: 'Time', icon: '🕰', name: 'Analog clock', desc: 'Đồng hồ kim cổ điển vẽ vector mượt', w: 3, h: 3, minW: 2, minH: 2, defaults: { showSeconds: true } },
-  { type: 'worldclock', cat: 'Time', icon: '🌍', name: 'World clock', desc: 'Giờ nhiều thành phố trên thế giới', w: 4, h: 2, minW: 3, minH: 2, defaults: { zones: 'Tokyo=9,London=0,New York=-5' } },
-  { type: 'calendar', cat: 'Time', icon: '📅', name: 'Month calendar', desc: 'Lịch tháng, đánh dấu ngày hôm nay', w: 4, h: 4, minW: 3, minH: 3, defaults: {} },
-  { type: 'pomodoro', cat: 'Productivity', icon: '🍅', name: 'Pomodoro', desc: 'Đếm ngược tập trung / nghỉ ngơi', w: 3, h: 3, minW: 2, minH: 2, defaults: { focusMin: 25, breakMin: 5 } },
-  { type: 'stopwatch', cat: 'Productivity', icon: '⏱', name: 'Stopwatch', desc: 'Đồng hồ bấm giờ chạm để chạy / dừng', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
-  { type: 'notes', cat: 'Productivity', icon: '📝', name: 'Notes & checklist', desc: 'Danh sách việc cần làm, chạm để tick hoàn thành', w: 4, h: 3, minW: 3, minH: 2, defaults: {} },
-  { type: 'media', cat: 'Media', icon: '🎵', name: 'Now playing', desc: 'Nhạc & âm lượng hợp nhất từ PC và Điện thoại Android', w: 6, h: 4, minW: 4, minH: 2, defaults: { source: 'auto', showVolume: true } },
-  { type: 'photo', cat: 'Media', icon: '🖼️', name: 'Photo / GIF', desc: 'Hiển thị ảnh từ URL hoặc import trực tiếp từ Laptop', w: 4, h: 3, minW: 2, minH: 2, defaults: { url: '', fit: 'cover' } },
-  { type: 'memory', cat: 'Hardware', icon: '🧠', name: 'Memory (RAM & VRAM)', desc: 'Thẻ Bộ nhớ hợp nhất hiển thị thanh RAM + VRAM', w: 4, h: 2, minW: 3, minH: 2, defaults: {} },
-  { type: 'stat', cat: 'Computer', icon: '📈', name: 'Metric tile', desc: 'Ô thông số CPU, GPU, RAM, Mạng, Ổ cứng hoặc Ping', w: 3, h: 2, minW: 2, minH: 2, defaults: { metric: 'cpu', label: 'CPU', color: '#2dd4bf' } },
-  { type: 'weather', cat: 'Time', icon: '⛅', name: 'Weather card', desc: 'Thẻ thời tiết chi tiết, độ ẩm & đổi thành phố 1 chạm', w: 4, h: 2, minW: 3, minH: 2, defaults: { humidity: true } },
-  { type: 'shortcuts', cat: 'Control Deck', icon: '🎛️', name: 'Shortcut grid', desc: 'Bảng nút bấm cảm ứng mở App, URL, Media, Khóa PC', w: 6, h: 4, minW: 3, minH: 2, defaults: { columns: 3 } },
-  { type: 'button', cat: 'Control Deck', icon: '🔘', name: 'Big button', desc: '1 nút bấm lớn thực thi nhanh 1 Shortcut đã chọn', w: 3, h: 2, minW: 2, minH: 1, defaults: { actionId: 'mute-toggle' } },
-  { type: 'volume', cat: 'Control Deck', icon: '🔊', name: 'Volume control', desc: 'Tăng / giảm / tắt tiếng loa máy tính', w: 3, h: 2, minW: 2, minH: 1, defaults: {} },
-  { type: 'power', cat: 'Control Deck', icon: '⏻', name: 'Power controls', desc: 'Khóa máy · Tắt màn hình · Sleep (giữ 1 giây để xác nhận)', w: 4, h: 2, minW: 3, minH: 1, defaults: {} },
-  { type: 'topprocs', cat: 'Computer', icon: '⚙️', name: 'Top processes', desc: 'Danh sách tiến trình đang dùng nhiều RAM/CPU nhất', w: 6, h: 3, minW: 4, minH: 2, defaults: {} },
-  { type: 'notifications', cat: 'Web & data', icon: '🔔', name: 'Notifications', desc: 'Lịch sử thông báo & giá trị đẩy từ Webhook', w: 4, h: 3, minW: 3, minH: 2, defaults: {} },
-  { type: 'push', cat: 'Web & data', icon: '📌', name: 'Pushed value', desc: 'Hiển thị 1 giá trị theo key gửi tới /api/push/{key}', w: 3, h: 2, minW: 2, minH: 1, defaults: { key: 'demo', title: 'Trạng thái' } }
+  { type: 'gauge', cat: 'Hardware', icon: '◔', name: 'Vòng đo Gauge', desc: 'Vòng cung CPU / GPU / RAM / Ổ cứng / Pin laptop', w: 3, h: 2, minW: 2, minH: 2, defaults: { metric: 'cpu', label: 'CPU', color: '#00f0ff' } },
+  { type: 'chart', cat: 'Hardware', icon: '📉', name: 'Biểu đồ trực tiếp', desc: 'Biểu đồ thời gian thực 60 điểm (CPU, GPU, RAM, Mạng, Ping)', w: 6, h: 3, minW: 3, minH: 2, defaults: { metric: 'cpu', label: 'CPU', color: '#00f0ff' } },
+  { type: 'meters', cat: 'Hardware', icon: '📊', name: 'Tổng hợp hệ thống', desc: 'Bảng tổng hợp CPU · GPU · RAM · Ổ cứng · Mạng dạng thanh', w: 4, h: 4, minW: 3, minH: 3, defaults: {} },
+  { type: 'disks', cat: 'Hardware', icon: '💽', name: 'Tất cả ổ đĩa', desc: 'Dung lượng tất cả ổ C:, D:, E:...', w: 4, h: 3, minW: 3, minH: 2, defaults: {} },
+  { type: 'network', cat: 'Hardware', icon: '🌐', name: 'Mạng & Ping', desc: 'Tốc độ tải xuống/tải lên, độ trễ & thời gian hoạt động', w: 4, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'net_down', cat: 'Hardware', icon: '⬇️', name: 'Tốc độ Tải xuống', desc: 'Tốc độ tải xuống (Mbps / MB/s) kèm biểu đồ', w: 3, h: 2, minW: 2, minH: 2, defaults: { label: 'TẢI XUỐNG', color: '#00f0ff' } },
+  { type: 'net_up', cat: 'Hardware', icon: '⬆️', name: 'Tốc độ Tải lên', desc: 'Tốc độ tải lên (Mbps / MB/s) kèm biểu đồ', w: 3, h: 2, minW: 2, minH: 2, defaults: { label: 'TẢI LÊN', color: '#fcee0a' } },
+  { type: 'ping', cat: 'Hardware', icon: '📡', name: 'Độ trễ Ping', desc: 'Độ trễ Ping (ms) & giá trị trung bình', w: 3, h: 2, minW: 2, minH: 2, defaults: { label: 'PING', color: '#38bdf8' } },
+  { type: 'clock', cat: 'Time', icon: '🕒', name: 'Đồng hồ & Thời tiết', desc: 'Đồng hồ số lớn căn giữa, đổi màu Giờ/Phút, pin & thời tiết', w: 6, h: 4, minW: 3, minH: 2, defaults: { showSeconds: true, showDate: true, showWeather: true } },
+  { type: 'analog', cat: 'Time', icon: '🕰', name: 'Đồng hồ kim', desc: 'Đồng hồ kim cổ điển vẽ vector mượt', w: 3, h: 3, minW: 2, minH: 2, defaults: { showSeconds: true } },
+  { type: 'worldclock', cat: 'Time', icon: '🌍', name: 'Giờ thế giới', desc: 'Giờ nhiều thành phố trên thế giới', w: 4, h: 2, minW: 3, minH: 2, defaults: { zones: 'Tokyo=9,London=0,New York=-5' } },
+  { type: 'calendar', cat: 'Time', icon: '📅', name: 'Lịch tháng', desc: 'Lịch tháng, đánh dấu ngày hôm nay', w: 4, h: 4, minW: 3, minH: 3, defaults: {} },
+  { type: 'pomodoro', cat: 'Productivity', icon: '🍅', name: 'Đồng hồ Pomodoro', desc: 'Đếm ngược tập trung / nghỉ ngơi', w: 3, h: 3, minW: 2, minH: 2, defaults: { focusMin: 25, breakMin: 5 } },
+  { type: 'stopwatch', cat: 'Productivity', icon: '⏱', name: 'Bấm giờ', desc: 'Đồng hồ bấm giờ chạm để chạy / dừng', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'notes', cat: 'Productivity', icon: '📝', name: 'Ghi chú & Việc cần làm', desc: 'Danh sách việc cần làm, chạm để tick hoàn thành', w: 4, h: 3, minW: 3, minH: 2, defaults: {} },
+  { type: 'media', cat: 'Media', icon: '🎵', name: 'Trình phát nhạc', desc: 'Nhạc hợp nhất từ PC & Điện thoại kèm tua ±10s / ±30s', w: 6, h: 4, minW: 4, minH: 2, defaults: { source: 'auto', showVolume: true } },
+  { type: 'photo', cat: 'Media', icon: '🖼️', name: 'Ảnh / GIF', desc: 'Hiển thị ảnh từ URL hoặc import trực tiếp từ Laptop', w: 4, h: 3, minW: 2, minH: 2, defaults: { url: '', fit: 'cover' } },
+  { type: 'memory', cat: 'Hardware', icon: '🧠', name: 'Bộ nhớ (RAM & VRAM)', desc: 'Thẻ Bộ nhớ hợp nhất hiển thị thanh RAM + VRAM', w: 4, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'stat', cat: 'Computer', icon: '📈', name: 'Ô thông số', desc: 'Ô thông số CPU, GPU, RAM, Mạng, Ổ cứng hoặc Ping', w: 3, h: 2, minW: 2, minH: 2, defaults: { metric: 'cpu', label: 'CPU', color: '#00f0ff' } },
+  { type: 'weather', cat: 'Time', icon: '⛅', name: 'Thẻ thời tiết', desc: 'Thẻ thời tiết chi tiết, độ ẩm & đổi thành phố 1 chạm', w: 4, h: 2, minW: 3, minH: 2, defaults: { humidity: true } },
+  { type: 'shortcuts', cat: 'Control Deck', icon: '🎛️', name: 'Lưới phím tắt', desc: 'Bảng nút bấm cảm ứng mở App, URL, Media, Khóa PC', w: 6, h: 4, minW: 3, minH: 2, defaults: { columns: 3 } },
+  { type: 'button', cat: 'Control Deck', icon: '🔘', name: 'Nút bấm lớn', desc: '1 nút bấm lớn thực thi nhanh 1 Phím tắt đã chọn', w: 3, h: 2, minW: 2, minH: 1, defaults: { actionId: 'mute-toggle' } },
+  { type: 'volume', cat: 'Control Deck', icon: '🔊', name: 'Mức âm thanh', desc: 'Hiển thị thiết bị âm thanh, mức peak & chỉnh âm lượng PC', w: 3, h: 2, minW: 2, minH: 1, defaults: {} },
+  { type: 'power', cat: 'Control Deck', icon: '⏻', name: 'Điều khiển nguồn', desc: 'Khóa máy · Tắt màn hình · Ngủ (chạm 2 lần để xác nhận)', w: 4, h: 2, minW: 3, minH: 1, defaults: {} },
+  { type: 'topprocs', cat: 'Computer', icon: '⚙️', name: 'Tiến trình PC', desc: 'Danh sách tiến trình đang dùng nhiều RAM/CPU nhất', w: 6, h: 3, minW: 4, minH: 2, defaults: {} },
+  { type: 'notifications', cat: 'Web & data', icon: '🔔', name: 'Thông báo', desc: 'Lịch sử thông báo & giá trị đẩy từ Webhook', w: 4, h: 3, minW: 3, minH: 2, defaults: {} },
+  { type: 'push', cat: 'Web & data', icon: '📌', name: 'Giá trị Webhook', desc: 'Hiển thị 1 giá trị theo key gửi tới /api/push/{key}', w: 3, h: 2, minW: 2, minH: 1, defaults: { key: 'demo', title: 'Trạng thái' } }
 ];
 
 let cfg = null;
@@ -1290,6 +1290,11 @@ function renderInspector() {
     html += swOpt('showSeconds', 'Hiển thị giây (:ss)', w.options.showSeconds !== false);
     html += swOpt('showDate', 'Hiển thị thứ & ngày tháng', w.options.showDate !== false);
     html += swOpt('showWeather', 'Hiển thị dòng thời tiết bên dưới', w.options.showWeather !== false);
+    const clkColors = ['#f4f6ff','#00f0ff','#38bdf8','#d946ef','#ff2a6d','#39ff14','#fcee0a','#f97316'];
+    html += '<label style="margin-top:8px;">Màu chữ Giờ (HH)</label><div class="swatches">' +
+      clkColors.map(c => '<div class="swatch' + ((w.options.hourColor || '').toLowerCase() === c ? ' active' : '') + '" style="background:' + c + '" onclick="setWOpt(\'hourColor\',\'' + c + '\',true)"></div>').join('') + '</div>';
+    html += '<label style="margin-top:8px;">Màu chữ Phút (mm)</label><div class="swatches">' +
+      clkColors.map(c => '<div class="swatch' + ((w.options.minuteColor || '').toLowerCase() === c ? ' active' : '') + '" style="background:' + c + '" onclick="setWOpt(\'minuteColor\',\'' + c + '\',true)"></div>').join('') + '</div>';
   } else if (w.type === 'media') {
     const s = w.options.source || 'auto';
     html += '<label>Nguồn phát</label><select onchange="setWOpt(\'source\', this.value)">' +

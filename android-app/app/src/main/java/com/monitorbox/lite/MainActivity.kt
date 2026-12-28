@@ -19,11 +19,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -386,8 +391,9 @@ class MainActivity : ComponentActivity() {
                 state = pagerState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical))
                     .offset(x = shiftX, y = shiftY)
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
             ) { pageIndex ->
                 val page = activePages[pageIndex]
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -809,16 +815,20 @@ private fun ConnectionCornerPill(
     val density = LocalDensity.current
     val padTopPx = with(density) { 10.dp.toPx() }
     val padEndPx = with(density) { 14.dp.toPx() }
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val maxDragLeftPx = with(density) { -(cfg.screenWidthDp.dp.toPx() - 180.dp.toPx()).coerceAtLeast(180f) }
+    val maxDragDownPx = with(density) { (cfg.screenHeightDp.dp.toPx() - 72.dp.toPx()).coerceAtLeast(120f) }
 
     Row(
         modifier = modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End))
             .padding(top = 10.dp, end = 14.dp)
             .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
             .alpha(pillAlpha)
             .clip(RoundedCornerShape(999.dp))
             .background(bg.copy(alpha = 0.92f))
             .border(1.dp, borderCol, RoundedCornerShape(999.dp))
-            .pointerInput(Unit) {
+            .pointerInput(maxDragLeftPx, maxDragDownPx) {
                 detectDragGestures(
                     onDragStart = {
                         lastInteractMs = System.currentTimeMillis()
@@ -826,8 +836,8 @@ private fun ConnectionCornerPill(
                     onDrag = { change, dragAmount ->
                         change.consume()
                         lastInteractMs = System.currentTimeMillis()
-                        offsetX = (offsetX + dragAmount.x).coerceIn(-900f, padEndPx)
-                        offsetY = (offsetY + dragAmount.y).coerceIn(-padTopPx, 480f)
+                        offsetX = (offsetX + dragAmount.x).coerceIn(maxDragLeftPx, padEndPx * 0.5f)
+                        offsetY = (offsetY + dragAmount.y).coerceIn(-padTopPx * 0.5f, maxDragDownPx)
                     }
                 )
             }

@@ -525,7 +525,7 @@ fun MetersWidgetTile(
                 Triple("GPU", gpuTxt, (metrics.gpuPercent / 100.0).toFloat() to AccentLime),
                 Triple("VRAM", vramTxt, (metrics.gpuVramPercent / 100.0).toFloat() to AccentCyan),
                 Triple("RAM", if (isConnected) String.format(Locale.US, "%.1f/%.0fG", metrics.ramUsedGb, metrics.ramTotalGb) else "—", (metrics.ramPercent / 100.0).toFloat() to AccentPurple),
-                Triple("DISK", if (isConnected) "${metrics.diskUsedPercent.toInt()}%" else "—", (metrics.diskUsedPercent / 100.0).toFloat() to AccentAmber)
+                Triple("Ổ CỨNG", if (isConnected) "${metrics.diskUsedPercent.toInt()}%" else "—", (metrics.diskUsedPercent / 100.0).toFloat() to AccentAmber)
             )
             rows.forEach { (lbl, txt, bar) ->
                 Column {
@@ -1098,6 +1098,16 @@ fun MemoryWidgetTile(
             if (!isConnected) {
                 Text("—", color = TextMuted, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             } else {
+                val animRam by animateFloatAsState(
+                    targetValue = (metrics.ramPercent / 100.0).toFloat().coerceIn(0f, 1f),
+                    animationSpec = tween(420),
+                    label = "ramBar"
+                )
+                val animVram by animateFloatAsState(
+                    targetValue = (metrics.gpuVramPercent / 100.0).toFloat().coerceIn(0f, 1f),
+                    animationSpec = tween(420),
+                    label = "vramBar"
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1109,7 +1119,7 @@ fun MemoryWidgetTile(
                             )
                         }
                         LinearProgressIndicator(
-                            progress = { (metrics.ramPercent / 100.0).toFloat().coerceIn(0f, 1f) },
+                            progress = { animRam },
                             modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
                             color = AccentPurple,
                             trackColor = Color(0xFF1B2531)
@@ -1127,7 +1137,7 @@ fun MemoryWidgetTile(
                                 )
                             }
                             LinearProgressIndicator(
-                                progress = { (metrics.gpuVramPercent / 100.0).toFloat().coerceIn(0f, 1f) },
+                                progress = { animVram },
                                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
                                 color = AccentLime,
                                 trackColor = Color(0xFF1B2531)

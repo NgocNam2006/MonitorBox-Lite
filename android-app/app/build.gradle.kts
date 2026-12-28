@@ -12,8 +12,8 @@ android {
         applicationId = "com.monitorbox.lite"
         minSdk = 26
         targetSdk = 35
-        versionCode = 129
-        versionName = "1.2.9"
+        versionCode = 200
+        versionName = "2.0"
     }
 
     buildTypes {
