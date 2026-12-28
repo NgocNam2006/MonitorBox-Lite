@@ -1,12 +1,16 @@
-## MonitorBox Lite v2.0.1 — Tùy chọn Pin Laptop / Pin Điện thoại trên Widget Đồng hồ
+## MonitorBox Lite v2.0.2 — Ký số Release Keystore cho Android & Xác minh chữ ký số Authenticode + Gói ZIP cho Windows
 
-### Điểm cập nhật trong `v2.0.1`
-- **Tùy chọn nguồn Pin trên Widget Đồng hồ (`clock`):**
-  - Trong trình chỉnh sửa trên Windows, bạn có thể chọn hiển thị **Pin Laptop (Máy tính)**, **Pin Điện thoại**, hoặc **Ẩn pin** ngay trên dòng trạng thái của đồng hồ.
-- Bao gồm toàn bộ nâng cấp từ `v2.0` (Việt hóa toàn bộ app, chỉnh màu riêng Giờ & Phút, căn lề an toàn `safeDrawing`, hiệu ứng Cyberpunk mượt mà).
+### Điểm nâng cấp trong `v2.0.2`
+- **Ký số Android Release Keystore (`MonitorBox-Lite-v2.0.2.apk`):**
+  - Build bản **Release APK** ký bằng Keystore riêng (`monitorbox-release.jks` lưu bảo mật trong GitHub Secrets) và kiểm tra chữ ký tự động bằng `apksigner verify` — giúp cài đặt & cập nhật mượt mà trên Android.
+- **Xác minh & Đóng gói Windows Agent (`MonitorBox-Lite-Windows-v2.0.2.zip` + `.exe`):**
+  - Nhúng đầy đủ thông tin **PE VersionInfo & Manifest (`asInvoker`)** (`winres.json`) vào `monitorbox-agent-windows-amd64.exe`.
+  - Ký số **Authenticode SHA256 + Timestamp DigiCert** bằng `signtool.exe`.
+  - Đính kèm gói **`MonitorBox-Lite-Windows-v2.0.2.zip`** (giúp trình duyệt tải nhanh ít bị cảnh báo hơn tải file `.exe` trần) kèm chứng chỉ `MonitorBox-Lite-Cert.cer` và script `Cai-Chung-Chi-Tin-Cay.bat` (chạy bằng quyền Admin 1 lần để Windows tin cậy tuyệt đối chữ ký số của ứng dụng).
 
 ### Các tệp đính kèm
+- `MonitorBox-Lite-Windows-v2.0.2.zip` *(khuyên tải trên trình duyệt)*
 - `monitorbox-agent-windows-amd64.exe`
-- `MonitorBox-Lite-v2.0.1.apk`
+- `MonitorBox-Lite-v2.0.2.apk` *(bản Release đã ký Keystore)*
 - `HUONG-DAN-SU-DUNG.txt`
 - `config.example.json` & `SHA256SUMS.txt`
