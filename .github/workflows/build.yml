@@ -33,12 +33,14 @@ jobs:
       - name: Run unit tests
         run: go test -v ./...
 
-      - name: Build Windows amd64 binary
+      - name: Embed Windows .exe icon & Build amd64 binary
         env:
           GOOS: windows
           GOARCH: amd64
           CGO_ENABLED: 0
         run: |
+          go install github.com/tc-hib/go-winres@v0.3.1
+          & "$(go env GOPATH)\bin\go-winres.exe" simply --icon cmd/agent/icon.ico --out cmd/agent/rsrc
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           go build -trimpath -ldflags="-H=windowsgui -s -w -X main.version=${{ github.ref_name }}" -o dist/monitorbox-agent-windows-amd64.exe ./cmd/agent
           Copy-Item config.example.json dist/config.example.json

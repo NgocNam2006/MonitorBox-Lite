@@ -3,8 +3,10 @@ package monitor
 import (
 	"context"
 	"math"
+	"net"
 	"os/exec"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -13,27 +15,37 @@ import (
 	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/mem"
-	"github.com/shirou/gopsutil/v4/net"
+	gnet "github.com/shirou/gopsutil/v4/net"
+	"github.com/shirou/gopsutil/v4/process"
 
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/desktop"
 )
 
+type ProcInfo struct {
+	Name  string  `json:"name"`
+	CPU   float64 `json:"cpu"`
+	MemMB float64 `json:"memMb"`
+}
+
 type Metrics struct {
-	CPUPercent      float64 `json:"cpuPercent"`
-	RAMUsedGB       float64 `json:"ramUsedGb"`
-	RAMTotalGB      float64 `json:"ramTotalGb"`
-	RAMPercent      float64 `json:"ramPercent"`
-	GPUPercent      float64 `json:"gpuPercent"`
-	GPUTempC        float64 `json:"gpuTempC"`
-	GPUName         string  `json:"gpuName"`
-	DiskUsedPercent float64 `json:"diskUsedPercent"`
-	DiskFreeGB      float64 `json:"diskFreeGb"`
-	NetDownMbps     float64 `json:"netDownMbps"`
-	NetUpMbps       float64 `json:"netUpMbps"`
+	CPUPercent      float64    `json:"cpuPercent"`
+	RAMUsedGB       float64    `json:"ramUsedGb"`
+	RAMTotalGB      float64    `json:"ramTotalGb"`
+	RAMPercent      float64    `json:"ramPercent"`
+	GPUPercent      float64    `json:"gpuPercent"`
+	GPUTempC        float64    `json:"gpuTempC"`
+	GPUName         string     `json:"gpuName"`
+	DiskUsedPercent float64    `json:"diskUsedPercent"`
+	DiskFreeGB      float64    `json:"diskFreeGb"`
+	NetDownMbps     float64    `json:"netDownMbps"`
+	NetUpMbps       float64    `json:"netUpMbps"`
+	PingMs          float64    `json:"pingMs"`
+	TopProcs        []ProcInfo `json:"topProcs,omitempty"`
 }
 
 type Sampler struct {
 	mu           sync.Mutex
+	pingHost     string
 	lastNetRecv  uint64
 	lastNetSent  uint64
 	lastNetAt    time.Time
@@ -41,6 +53,10 @@ type Sampler struct {
 	lastGPUAt    time.Time
 	cachedGPU    gpuReading
 	hasNvidiaSMI *bool
+	lastPingAt   time.Time
+	cachedPingMs float64
+	lastProcsAt  time.Time
+	cachedProcs  []ProcInfo
 }
 
 type gpuReading struct {
@@ -50,7 +66,13 @@ type gpuReading struct {
 }
 
 func NewSampler() *Sampler {
-	return &Sampler{}
+	return &Sampler{pingHost: "1.1.1.1"}
+}
+
+func (s *Sampler) SetPingHost(host string) {
+	s.mu.Lock()
+	s.pingHost = strings.TrimSpace(host)
+	s.mu.Unlock()
 }
 
 func (s *Sampler) Sample(ctx context.Context) Metrics {
@@ -77,7 +99,7 @@ func (s *Sampler) Sample(ctx context.Context) Metrics {
 		m.DiskFreeGB = round1(float64(du.Free) / gb)
 	}
 
-	if ios, err := net.IOCountersWithContext(ctx, false); err == nil && len(ios) > 0 {
+	if ios, err := gnet.IOCountersWithContext(ctx, false); err == nil && len(ios) > 0 {
 		now := time.Now()
 		recv := ios[0].BytesRecv
 		sent := ios[0].BytesSent
@@ -106,7 +128,107 @@ func (s *Sampler) Sample(ctx context.Context) Metrics {
 	m.GPUPercent = round1(gpu.percent)
 	m.GPUTempC = round1(gpu.tempC)
 
+	m.PingMs = s.samplePing()
+	m.TopProcs = s.sampleTopProcs(ctx)
+
 	return m
+}
+
+func (s *Sampler) samplePing() float64 {
+	s.mu.Lock()
+	host := s.pingHost
+	if host == "" {
+		s.mu.Unlock()
+		return 0
+	}
+	if time.Since(s.lastPingAt) < 5*time.Second {
+		val := s.cachedPingMs
+		s.mu.Unlock()
+		return val
+	}
+	s.lastPingAt = time.Now()
+	prev := s.cachedPingMs
+	s.mu.Unlock()
+
+	target := host
+	if !strings.Contains(target, ":") {
+		target = net.JoinHostPort(host, "443")
+	}
+	start := time.Now()
+	conn, err := net.DialTimeout("tcp", target, 1200*time.Millisecond)
+	if err != nil {
+		// Fallback port 53 (DNS) for hosts like 1.1.1.1 / 8.8.8.8
+		if !strings.Contains(host, ":") {
+			start = time.Now()
+			conn, err = net.DialTimeout("tcp", net.JoinHostPort(host, "53"), 1200*time.Millisecond)
+		}
+	}
+	ms := prev
+	if err == nil && conn != nil {
+		ms = round1(float64(time.Since(start).Microseconds()) / 1000.0)
+		_ = conn.Close()
+	} else {
+		ms = -1
+	}
+
+	s.mu.Lock()
+	s.cachedPingMs = ms
+	s.mu.Unlock()
+	return ms
+}
+
+func (s *Sampler) sampleTopProcs(ctx context.Context) []ProcInfo {
+	s.mu.Lock()
+	if time.Since(s.lastProcsAt) < 5*time.Second && len(s.cachedProcs) > 0 {
+		cp := make([]ProcInfo, len(s.cachedProcs))
+		copy(cp, s.cachedProcs)
+		s.mu.Unlock()
+		return cp
+	}
+	s.lastProcsAt = time.Now()
+	s.mu.Unlock()
+
+	procs, err := process.ProcessesWithContext(ctx)
+	if err != nil || len(procs) == 0 {
+		return nil
+	}
+	list := make([]ProcInfo, 0, 32)
+	limit := len(procs)
+	if limit > 120 {
+		limit = 120
+	}
+	for i := 0; i < limit; i++ {
+		p := procs[i]
+		mi, err := p.MemoryInfoWithContext(ctx)
+		if err != nil || mi == nil {
+			continue
+		}
+		mb := float64(mi.RSS) / (1024.0 * 1024.0)
+		if mb < 25 {
+			continue
+		}
+		name, err := p.NameWithContext(ctx)
+		if err != nil || name == "" {
+			continue
+		}
+		c, _ := p.CPUPercentWithContext(ctx)
+		list = append(list, ProcInfo{
+			Name:  name,
+			CPU:   round1(c),
+			MemMB: round1(mb),
+		})
+	}
+	sort.Slice(list, func(i, j int) bool {
+		return list[i].MemMB > list[j].MemMB
+	})
+	if len(list) > 5 {
+		list = list[:5]
+	}
+
+	s.mu.Lock()
+	s.cachedProcs = list
+	s.mu.Unlock()
+	return list
 }
 
 func (s *Sampler) sampleGPU(ctx context.Context) gpuReading {

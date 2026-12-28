@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -25,10 +26,20 @@ import (
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/webhook"
 )
 
+//go:embed icon.ico
+var appIconICO []byte
+
 type Envelope struct {
 	Type string `json:"type"`
 	TS   int64  `json:"ts"`
 	Data any    `json:"data"`
+}
+
+type ConnectedPhone struct {
+	ID          string `json:"id"`
+	RemoteAddr  string `json:"remoteAddr"`
+	UserAgent   string `json:"userAgent"`
+	ConnectedAt int64  `json:"connectedAt"`
 }
 
 type Server struct {
@@ -45,7 +56,7 @@ type Server struct {
 
 	upgrader websocket.Upgrader
 	mu       sync.RWMutex
-	clients  map[*wsClient]struct{}
+	clients  map[*wsClient]ConnectedPhone
 }
 
 type wsClient struct {
@@ -58,6 +69,7 @@ func New(cfg *config.Config, cfgPath string, version string, sampler *monitor.Sa
 	if host == "" {
 		host = "Windows-PC"
 	}
+	sampler.SetPingHost(cfg.Ping.Host)
 	return &Server{
 		cfg:      cfg,
 		cfgPath:  cfgPath,
@@ -70,22 +82,25 @@ func New(cfg *config.Config, cfgPath string, version string, sampler *monitor.Sa
 		onQuit:   onQuit,
 		upgrader: websocket.Upgrader{
 			ReadBufferSize:  1024,
-			WriteBufferSize: 4096,
+			WriteBufferSize: 8192,
 			CheckOrigin:     func(r *http.Request) bool { return true },
 		},
-		clients: make(map[*wsClient]struct{}),
+		clients: make(map[*wsClient]ConnectedPhone),
 	}
 }
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	// Public health check
+	// Public health & favicon
 	mux.HandleFunc("GET /api/health", s.handleHealth)
+	mux.HandleFunc("GET /favicon.ico", s.handleFavicon)
 
 	// Local-only Desktop App UI & management APIs (127.0.0.1 only)
 	mux.HandleFunc("GET /", s.handleDesktopApp)
 	mux.HandleFunc("GET /pair", s.handleDesktopApp)
 	mux.HandleFunc("GET /api/local/status", s.requireLocal(s.handleLocalStatus))
+	mux.HandleFunc("GET /api/local/full-config", s.requireLocal(s.handleLocalGetFullConfig))
+	mux.HandleFunc("POST /api/local/full-config", s.requireLocal(s.handleLocalSaveFullConfig))
 	mux.HandleFunc("GET /api/local/qr", s.requireLocal(s.handleLocalQR))
 	mux.HandleFunc("POST /api/local/token/rotate", s.requireLocal(s.handleLocalRotateToken))
 	mux.HandleFunc("GET /api/local/deck", s.requireLocal(s.handleLocalGetDeck))
@@ -93,35 +108,38 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/local/deck/test/{id}", s.requireLocal(s.handleDeckTrigger))
 	mux.HandleFunc("POST /api/local/test-notify", s.requireLocal(s.handleNotify))
 	mux.HandleFunc("POST /api/local/test-push", s.requireLocal(s.handleLocalTestPush))
+	mux.HandleFunc("DELETE /api/local/pushes", s.requireLocal(s.handleLocalClearPushes))
+	mux.HandleFunc("POST /api/local/goto/{page}", s.requireLocal(s.handleGotoPage))
+	mux.HandleFunc("POST /api/local/refresh-panel", s.requireLocal(s.handleLocalRefreshPanel))
 	mux.HandleFunc("GET /api/local/settings", s.requireLocal(s.handleLocalGetSettings))
 	mux.HandleFunc("POST /api/local/settings", s.requireLocal(s.handleLocalSaveSettings))
 	mux.HandleFunc("POST /api/local/autostart", s.requireLocal(s.handleLocalAutoStart))
 	mux.HandleFunc("POST /api/local/quit", s.requireLocal(s.handleLocalQuit))
 
-	// Authenticated Tailscale / Android APIs
+	// Authenticated Tailscale / Android / Webhook APIs
 	mux.HandleFunc("GET /api/config/public", s.requireAuth(s.handlePublicConfig))
 	mux.HandleFunc("GET /api/ws", s.requireAuth(s.handleWS))
 	mux.HandleFunc("POST /api/media/command", s.requireAuth(s.handleMediaCommand))
 	mux.HandleFunc("POST /api/deck/trigger/{id}", s.requireAuth(s.handleDeckTrigger))
 	mux.HandleFunc("POST /api/notify", s.requireAuth(s.handleNotify))
 	mux.HandleFunc("POST /api/push/{key}", s.requireAuth(s.handlePush))
+	mux.HandleFunc("POST /api/goto/{page}", s.requireAuth(s.handleGotoPage))
 	return mux
 }
 
 func (s *Server) StartLoops(ctx context.Context) {
-	interval := time.Duration(s.cfg.PollIntervalMs) * time.Millisecond
-	if interval < 500*time.Millisecond {
-		interval = 1500 * time.Millisecond
-	}
-
 	go func() {
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
 		for {
+			s.cfgMu.RLock()
+			ms := s.cfg.PollIntervalMs
+			s.cfgMu.RUnlock()
+			if ms < 500 {
+				ms = 1500
+			}
 			select {
 			case <-ctx.Done():
 				return
-			case <-ticker.C:
+			case <-time.After(time.Duration(ms) * time.Millisecond):
 				if s.ClientCount() == 0 {
 					continue
 				}
@@ -139,6 +157,16 @@ func (s *Server) ClientCount() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return len(s.clients)
+}
+
+func (s *Server) ConnectedPhones() []ConnectedPhone {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]ConnectedPhone, 0, len(s.clients))
+	for _, info := range s.clients {
+		out = append(out, info)
+	}
+	return out
 }
 
 func (s *Server) Broadcast(msgType string, data any) {
@@ -193,6 +221,12 @@ func extractToken(r *http.Request) string {
 	return strings.TrimSpace(r.URL.Query().Get("token"))
 }
 
+func (s *Server) handleFavicon(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "image/x-icon")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	_, _ = w.Write(appIconICO)
+}
+
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":       true,
@@ -224,17 +258,66 @@ func (s *Server) handleLocalStatus(w http.ResponseWriter, r *http.Request) {
 	if tsIP == "" {
 		tsURL = fmt.Sprintf("http://<your-tailscale-ip>:%s", port)
 	}
+	pushes, notifs := s.webhooks.Snapshot()
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"hostname":          s.hostname,
 		"version":           s.version,
 		"clients":           s.ClientCount(),
+		"phones":            s.ConnectedPhones(),
 		"port":              port,
 		"tailscaleDetected": tsIP != "",
 		"tailscaleUrl":      tsURL,
 		"token":             token,
 		"metrics":           s.sampler.Sample(r.Context()),
+		"pcMedia":           s.media.Snapshot(r.Context()),
+		"pushes":            pushes,
+		"notifications":     notifs,
 	})
+}
+
+func (s *Server) handleLocalGetFullConfig(w http.ResponseWriter, _ *http.Request) {
+	s.cfgMu.RLock()
+	cp := *s.cfg
+	s.cfgMu.RUnlock()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"config":    cp,
+		"autoStart": desktop.IsAutoStartEnabled(),
+	})
+}
+
+func (s *Server) handleLocalSaveFullConfig(w http.ResponseWriter, r *http.Request) {
+	var incoming config.Config
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 524288)).Decode(&incoming); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid config json: " + err.Error()})
+		return
+	}
+
+	s.cfgMu.Lock()
+	// Preserve existing token if caller didn't send one
+	if strings.TrimSpace(incoming.APIToken) == "" {
+		incoming.APIToken = s.cfg.APIToken
+	}
+	incoming.Customized = true
+	incoming.Normalize()
+	*s.cfg = incoming
+	cfgCopy := *s.cfg
+	cfgPath := s.cfgPath
+	s.cfgMu.Unlock()
+
+	s.sampler.SetPingHost(cfgCopy.Ping.Host)
+	s.deck.UpdateConfig(&cfgCopy)
+
+	if cfgPath != "" {
+		if err := config.Save(cfgPath, &cfgCopy); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+	}
+
+	// Push updated 12x6 layout, shortcuts, appearance & settings to all phones live!
+	s.Broadcast("snapshot", s.snapshotData())
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "config": cfgCopy})
 }
 
 func (s *Server) handleLocalQR(w http.ResponseWriter, r *http.Request) {
@@ -347,11 +430,32 @@ func (s *Server) handleLocalTestPush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(p.Key) == "" {
-		p.Key = "status"
+		p.Key = "demo"
 	}
 	saved := s.webhooks.SetPush(p)
 	s.Broadcast("push", saved)
 	writeJSON(w, http.StatusOK, saved)
+}
+
+func (s *Server) handleLocalClearPushes(w http.ResponseWriter, _ *http.Request) {
+	s.webhooks.ClearPushes()
+	s.Broadcast("snapshot", s.snapshotData())
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleGotoPage(w http.ResponseWriter, r *http.Request) {
+	page := strings.TrimSpace(r.PathValue("page"))
+	if page == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "page required"})
+		return
+	}
+	s.Broadcast("goto", map[string]string{"page": page})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "page": page})
+}
+
+func (s *Server) handleLocalRefreshPanel(w http.ResponseWriter, _ *http.Request) {
+	s.Broadcast("snapshot", s.snapshotData())
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (s *Server) handleLocalQuit(w http.ResponseWriter, _ *http.Request) {
@@ -367,11 +471,26 @@ func (s *Server) handleLocalQuit(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) snapshotData() map[string]any {
 	s.cfgMu.RLock()
 	pubDeck := s.cfg.PublicDeck()
+	enabledPages := s.cfg.EnabledPages()
+	customized := s.cfg.Customized
+	weather := s.cfg.Weather
+	ping := s.cfg.Ping
+	nowPlaying := s.cfg.NowPlaying
+	appearance := s.cfg.Appearance
+	device := s.cfg.Device
 	s.cfgMu.RUnlock()
+
 	pushes, notifs := s.webhooks.Snapshot()
 	return map[string]any{
 		"hostname":      s.hostname,
+		"customized":    customized,
+		"pages":         enabledPages,
 		"deckActions":   pubDeck,
+		"weather":       weather,
+		"ping":          ping,
+		"nowPlaying":    nowPlaying,
+		"appearance":    appearance,
+		"device":        device,
 		"pushes":        pushes,
 		"notifications": notifs,
 	}
@@ -413,7 +532,7 @@ func (s *Server) handleLocalSaveDeck(w http.ResponseWriter, r *http.Request) {
 		}
 		seen[a.ID] = true
 		if strings.TrimSpace(a.Color) == "" {
-			a.Color = "#38bdf8"
+			a.Color = "#2dd4bf"
 		}
 		switch strings.TrimSpace(a.Type) {
 		case "app", "url", "media_key", "lock":
@@ -427,9 +546,12 @@ func (s *Server) handleLocalSaveDeck(w http.ResponseWriter, r *http.Request) {
 
 	s.cfgMu.Lock()
 	s.cfg.DeckActions = cleaned
+	s.cfg.Customized = true
 	cfgCopy := *s.cfg
 	cfgPath := s.cfgPath
 	s.cfgMu.Unlock()
+
+	s.deck.UpdateConfig(&cfgCopy)
 
 	if cfgPath != "" {
 		if err := config.Save(cfgPath, &cfgCopy); err != nil {
@@ -452,8 +574,15 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		send: make(chan []byte, 32),
 	}
 
+	info := ConnectedPhone{
+		ID:          fmt.Sprintf("p-%d", time.Now().UnixMilli()),
+		RemoteAddr:  r.RemoteAddr,
+		UserAgent:   r.Header.Get("User-Agent"),
+		ConnectedAt: time.Now().UnixMilli(),
+	}
+
 	s.mu.Lock()
-	s.clients[client] = struct{}{}
+	s.clients[client] = info
 	s.mu.Unlock()
 
 	defer func() {

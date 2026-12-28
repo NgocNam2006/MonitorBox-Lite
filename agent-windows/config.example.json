@@ -2,54 +2,27 @@
   "listen": ":5353",
   "api_token": "CHANGE_ME_OR_LEAVE_EMPTY_TO_AUTO_GENERATE",
   "poll_interval_ms": 1500,
-  "deck_actions": [
-    {
-      "id": "mute-toggle",
-      "label": "Mute PC",
-      "icon": "volume_off",
-      "color": "#ef4444",
-      "type": "media_key",
-      "target": "mute"
-    },
-    {
-      "id": "play-pause",
-      "label": "Play / Pause",
-      "icon": "play_pause",
-      "color": "#3b82f6",
-      "type": "media_key",
-      "target": "play_pause"
-    },
-    {
-      "id": "open-taskmgr",
-      "label": "Task Mgr",
-      "icon": "memory",
-      "color": "#10b981",
-      "type": "app",
-      "target": "taskmgr.exe"
-    },
-    {
-      "id": "open-terminal",
-      "label": "Terminal",
-      "icon": "terminal",
-      "color": "#8b5cf6",
-      "type": "app",
-      "target": "wt.exe"
-    },
-    {
-      "id": "open-youtube",
-      "label": "YouTube",
-      "icon": "public",
-      "color": "#f97316",
-      "type": "url",
-      "target": "https://www.youtube.com"
-    },
-    {
-      "id": "lock-pc",
-      "label": "Lock PC",
-      "icon": "lock",
-      "color": "#64748b",
-      "type": "lock",
-      "target": ""
-    }
-  ]
+  "customized": false,
+  "weather": {
+    "cityName": "Hà Nội",
+    "admin1": "",
+    "country": "Việt Nam",
+    "latitude": 21.0285,
+    "longitude": 105.8542
+  },
+  "ping": {
+    "host": "1.1.1.1",
+    "speedUnit": "Mbps"
+  },
+  "nowPlaying": {
+    "defaultSource": "auto",
+    "showVolume": true
+  },
+  "appearance": {
+    "theme": "oled",
+    "accentColor": "#2dd4bf",
+    "cornerRadius": 20,
+    "widgetSpacing": 10,
+    "bgOpacity": 100
+  }
 }

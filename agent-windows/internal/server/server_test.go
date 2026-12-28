@@ -66,7 +66,22 @@ func TestHealthAndAuthAndDesktopAPIs(t *testing.T) {
 		t.Fatalf("expected 403 for remote local/status, got %d", rec.Code)
 	}
 
-	// 5. Desktop App UI and QR endpoint work on 127.0.0.1
+	// 5. Desktop App UI, favicon, full-config and QR endpoint work on 127.0.0.1
+	req = httptest.NewRequest(http.MethodGet, "/favicon.ico", nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Body.Len() == 0 {
+		t.Fatalf("expected 200 favicon.ico, got %d", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/local/full-config", nil)
+	req.RemoteAddr = "127.0.0.1:50000"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"pages"`) {
+		t.Fatalf("expected 200 full-config with pages, got %d", rec.Code)
+	}
+
 	req = httptest.NewRequest(http.MethodGet, "/", nil)
 	req.RemoteAddr = "127.0.0.1:50000"
 	rec = httptest.NewRecorder()

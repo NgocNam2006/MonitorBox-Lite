@@ -4,7 +4,7 @@ package deck
 
 import "fmt"
 
-func launchApp(target string) error {
+func launchApp(target, _, _ string) error {
 	return fmt.Errorf("launchApp(%s) is only supported on Windows", target)
 }
 

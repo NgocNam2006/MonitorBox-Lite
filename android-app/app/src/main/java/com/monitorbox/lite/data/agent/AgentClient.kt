@@ -1,11 +1,18 @@
 package com.monitorbox.lite.data.agent
 
+import com.monitorbox.lite.data.model.AppearanceConfig
 import com.monitorbox.lite.data.model.ConnectionStatus
 import com.monitorbox.lite.data.model.DeckAction
+import com.monitorbox.lite.data.model.DeviceConfig
 import com.monitorbox.lite.data.model.MediaInfo
+import com.monitorbox.lite.data.model.PageLayout
 import com.monitorbox.lite.data.model.PcMetrics
+import com.monitorbox.lite.data.model.ProcInfo
 import com.monitorbox.lite.data.model.PushValue
+import com.monitorbox.lite.data.model.WeatherCity
 import com.monitorbox.lite.data.model.WebhookNotification
+import com.monitorbox.lite.data.model.WidgetItem
+import com.monitorbox.lite.data.model.minimalDefaultPage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,11 +51,32 @@ class AgentClient(private val scope: CoroutineScope) {
     private val _status = MutableStateFlow(ConnectionStatus.DISCONNECTED)
     val status: StateFlow<ConnectionStatus> = _status.asStateFlow()
 
-    private val _statusMessage = MutableStateFlow("Chưa kết nối")
+    private val _statusMessage = MutableStateFlow("PC chưa kết nối")
     val statusMessage: StateFlow<String> = _statusMessage.asStateFlow()
 
     private val _hostname = MutableStateFlow("Windows PC")
     val hostname: StateFlow<String> = _hostname.asStateFlow()
+
+    private val _customized = MutableStateFlow(false)
+    val customized: StateFlow<Boolean> = _customized.asStateFlow()
+
+    private val _pages = MutableStateFlow(listOf(minimalDefaultPage()))
+    val pages: StateFlow<List<PageLayout>> = _pages.asStateFlow()
+
+    private val _appearance = MutableStateFlow(AppearanceConfig())
+    val appearance: StateFlow<AppearanceConfig> = _appearance.asStateFlow()
+
+    private val _deviceConfig = MutableStateFlow(DeviceConfig())
+    val deviceConfig: StateFlow<DeviceConfig> = _deviceConfig.asStateFlow()
+
+    private val _remoteCity = MutableStateFlow<WeatherCity?>(null)
+    val remoteCity: StateFlow<WeatherCity?> = _remoteCity.asStateFlow()
+
+    private val _speedUnit = MutableStateFlow("Mbps")
+    val speedUnit: StateFlow<String> = _speedUnit.asStateFlow()
+
+    private val _gotoPageEvent = MutableStateFlow<Pair<String, Long>?>(null)
+    val gotoPageEvent: StateFlow<Pair<String, Long>?> = _gotoPageEvent.asStateFlow()
 
     private val _metrics = MutableStateFlow(PcMetrics())
     val metrics: StateFlow<PcMetrics> = _metrics.asStateFlow()
@@ -78,7 +106,7 @@ class AgentClient(private val scope: CoroutineScope) {
 
         if (baseUrl.isBlank() || token.isBlank()) {
             _status.value = ConnectionStatus.DISCONNECTED
-            _statusMessage.value = "Nhập Tailscale URL và Token để kết nối"
+            _statusMessage.value = "PC chưa kết nối"
             return
         }
         openWebSocket()
@@ -90,7 +118,7 @@ class AgentClient(private val scope: CoroutineScope) {
         socket?.close(1000, "disconnect")
         socket = null
         _status.value = ConnectionStatus.DISCONNECTED
-        _statusMessage.value = "Đã ngắt kết nối"
+        _statusMessage.value = "PC chưa kết nối"
     }
 
     fun dismissBanner() {
@@ -129,7 +157,7 @@ class AgentClient(private val scope: CoroutineScope) {
     private fun openWebSocket() {
         if (!shouldRun) return
         _status.value = ConnectionStatus.CONNECTING
-        _statusMessage.value = "Đang kết nối tới $baseUrl..."
+        _statusMessage.value = "Đang kết nối..."
 
         val wsUrl = toWsUrl(baseUrl, token)
         val req = Request.Builder()
@@ -140,7 +168,7 @@ class AgentClient(private val scope: CoroutineScope) {
         socket = http.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 _status.value = ConnectionStatus.CONNECTED
-                _statusMessage.value = "Đã kết nối Tailscale"
+                _statusMessage.value = _hostname.value
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -150,17 +178,14 @@ class AgentClient(private val scope: CoroutineScope) {
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 val code = response?.code
                 _status.value = ConnectionStatus.ERROR
-                _statusMessage.value = when (code) {
-                    401 -> "Sai API Token (401)"
-                    else -> "Mất kết nối (${t.message ?: "network"}), đang thử lại..."
-                }
+                _statusMessage.value = if (code == 401) "Sai Token (401)" else "PC chưa kết nối"
                 scheduleReconnect()
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (shouldRun) {
                     _status.value = ConnectionStatus.DISCONNECTED
-                    _statusMessage.value = "Kết nối đóng, đang thử lại..."
+                    _statusMessage.value = "PC chưa kết nối"
                     scheduleReconnect()
                 }
             }
@@ -183,12 +208,66 @@ class AgentClient(private val scope: CoroutineScope) {
 
         when (type) {
             "snapshot" -> {
-                _hostname.value = data.optString("hostname", "Windows PC")
+                val host = data.optString("hostname", "Windows PC")
+                _hostname.value = host
+                if (_status.value == ConnectionStatus.CONNECTED) {
+                    _statusMessage.value = host
+                }
+                val isCust = data.optBoolean("customized", false)
+                _customized.value = isCust
+
+                val parsedPages = parsePages(data.optJSONArray("pages"))
+                _pages.value = if (isCust && parsedPages.isNotEmpty()) parsedPages else listOf(minimalDefaultPage())
+
                 _deckActions.value = parseDeckActions(data.optJSONArray("deckActions"))
                 _pushes.value = parsePushes(data.optJSONArray("pushes"))
                 _notifications.value = parseNotifications(data.optJSONArray("notifications"))
+
+                data.optJSONObject("appearance")?.let { ap ->
+                    _appearance.value = AppearanceConfig(
+                        theme = ap.optString("theme", "oled"),
+                        accentColor = ap.optString("accentColor", "#2dd4bf"),
+                        cornerRadius = ap.optInt("cornerRadius", 20),
+                        widgetSpacing = ap.optInt("widgetSpacing", 10),
+                        bgOpacity = ap.optInt("bgOpacity", 100)
+                    )
+                }
+                data.optJSONObject("device")?.let { dv ->
+                    _deviceConfig.value = DeviceConfig(
+                        nightMode = dv.optBoolean("nightMode", false),
+                        nightDimPercent = dv.optInt("nightDimPercent", 55),
+                        oledProtection = dv.optBoolean("oledProtection", false),
+                        autoRotatePages = dv.optBoolean("autoRotatePages", false),
+                        rotateEverySec = dv.optInt("rotateEverySec", 15),
+                        backHomeSec = dv.optInt("backHomeSec", 0)
+                    )
+                }
+                data.optJSONObject("ping")?.let { pg ->
+                    _speedUnit.value = pg.optString("speedUnit", "Mbps")
+                }
+                data.optJSONObject("weather")?.let { w ->
+                    val name = w.optString("cityName")
+                    if (isCust && name.isNotBlank()) {
+                        _remoteCity.value = WeatherCity(
+                            name = name,
+                            admin1 = w.optString("admin1"),
+                            country = w.optString("country"),
+                            latitude = w.optDouble("latitude", 21.0285),
+                            longitude = w.optDouble("longitude", 105.8542)
+                        )
+                    }
+                }
             }
             "metrics" -> {
+                val procsArr = data.optJSONArray("topProcs")
+                val procs = if (procsArr == null) emptyList() else (0 until procsArr.length()).mapNotNull { i ->
+                    val p = procsArr.optJSONObject(i) ?: return@mapNotNull null
+                    ProcInfo(
+                        name = p.optString("name"),
+                        cpu = p.optDouble("cpu", 0.0),
+                        memMb = p.optDouble("memMb", 0.0)
+                    )
+                }
                 _metrics.value = PcMetrics(
                     cpuPercent = data.optDouble("cpuPercent", 0.0),
                     ramUsedGb = data.optDouble("ramUsedGb", 0.0),
@@ -200,7 +279,9 @@ class AgentClient(private val scope: CoroutineScope) {
                     diskUsedPercent = data.optDouble("diskUsedPercent", 0.0),
                     diskFreeGb = data.optDouble("diskFreeGb", 0.0),
                     netDownMbps = data.optDouble("netDownMbps", 0.0),
-                    netUpMbps = data.optDouble("netUpMbps", 0.0)
+                    netUpMbps = data.optDouble("netUpMbps", 0.0),
+                    pingMs = data.optDouble("pingMs", -1.0),
+                    topProcs = procs
                 )
             }
             "pc_media" -> {
@@ -222,6 +303,12 @@ class AgentClient(private val scope: CoroutineScope) {
                 val updated = _pushes.value.filterNot { it.key == p.key } + p
                 _pushes.value = updated.sortedByDescending { it.updatedAt }
             }
+            "goto" -> {
+                val page = data.optString("page")
+                if (page.isNotBlank()) {
+                    _gotoPageEvent.value = page to System.currentTimeMillis()
+                }
+            }
         }
     }
 
@@ -238,6 +325,42 @@ class AgentClient(private val scope: CoroutineScope) {
             return "$wsBase/api/ws?token=$enc"
         }
 
+        internal fun parsePages(arr: JSONArray?): List<PageLayout> {
+            if (arr == null) return emptyList()
+            return (0 until arr.length()).mapNotNull { i ->
+                val p = arr.optJSONObject(i) ?: return@mapNotNull null
+                val wArr = p.optJSONArray("widgets")
+                val widgets = if (wArr == null) emptyList() else (0 until wArr.length()).mapNotNull { j ->
+                    val w = wArr.optJSONObject(j) ?: return@mapNotNull null
+                    val optsObj = w.optJSONObject("options")
+                    val opts = mutableMapOf<String, String>()
+                    if (optsObj != null) {
+                        val keys = optsObj.keys()
+                        while (keys.hasNext()) {
+                            val k = keys.next()
+                            opts[k] = optsObj.opt(k)?.toString() ?: ""
+                        }
+                    }
+                    WidgetItem(
+                        id = w.optString("id", "w-$j"),
+                        type = w.optString("type", "stat"),
+                        x = w.optInt("x", 0).coerceIn(0, 11),
+                        y = w.optInt("y", 0).coerceIn(0, 5),
+                        w = w.optInt("w", 3).coerceIn(1, 12),
+                        h = w.optInt("h", 2).coerceIn(1, 6),
+                        options = opts
+                    )
+                }
+                PageLayout(
+                    id = p.optString("id", "page-$i"),
+                    name = p.optString("name", "Home"),
+                    enabled = p.optBoolean("enabled", true),
+                    isHome = p.optBoolean("isHome", i == 0),
+                    widgets = widgets
+                )
+            }
+        }
+
         private fun parseDeckActions(arr: JSONArray?): List<DeckAction> {
             if (arr == null) return emptyList()
             return (0 until arr.length()).mapNotNull { i ->
@@ -245,8 +368,8 @@ class AgentClient(private val scope: CoroutineScope) {
                 DeckAction(
                     id = o.optString("id"),
                     label = o.optString("label"),
-                    icon = o.optString("icon"),
-                    color = o.optString("color", "#3b82f6")
+                    icon = o.optString("icon", "⚡"),
+                    color = o.optString("color", "#2dd4bf")
                 )
             }
         }

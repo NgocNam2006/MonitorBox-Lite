@@ -12,8 +12,14 @@ enum class ConnectionStatus {
 enum class MediaSourceMode(val label: String) {
     AUTO("Auto"),
     PC("PC"),
-    PHONE("Điện thoại")
+    PHONE("ĐT")
 }
+
+data class ProcInfo(
+    val name: String,
+    val cpu: Double,
+    val memMb: Double
+)
 
 data class PcMetrics(
     val cpuPercent: Double = 0.0,
@@ -26,7 +32,9 @@ data class PcMetrics(
     val diskUsedPercent: Double = 0.0,
     val diskFreeGb: Double = 0.0,
     val netDownMbps: Double = 0.0,
-    val netUpMbps: Double = 0.0
+    val netUpMbps: Double = 0.0,
+    val pingMs: Double = -1.0,
+    val topProcs: List<ProcInfo> = emptyList()
 )
 
 data class MediaInfo(
@@ -43,8 +51,48 @@ data class MediaInfo(
 data class DeckAction(
     val id: String,
     val label: String,
-    val icon: String,
-    val color: String
+    val icon: String = "⚡",
+    val color: String = "#2dd4bf"
+)
+
+data class WidgetItem(
+    val id: String,
+    val type: String,
+    val x: Int,
+    val y: Int,
+    val w: Int,
+    val h: Int,
+    val options: Map<String, String> = emptyMap()
+) {
+    fun optString(key: String, default: String = ""): String = options[key]?.takeIf { it.isNotBlank() } ?: default
+    fun optBool(key: String, default: Boolean = true): Boolean =
+        options[key]?.let { it.equals("true", true) || it == "1" } ?: default
+    fun optInt(key: String, default: Int = 3): Int = options[key]?.toDoubleOrNull()?.toInt() ?: default
+}
+
+data class PageLayout(
+    val id: String,
+    val name: String,
+    val enabled: Boolean = true,
+    val isHome: Boolean = false,
+    val widgets: List<WidgetItem> = emptyList()
+)
+
+data class AppearanceConfig(
+    val theme: String = "oled",
+    val accentColor: String = "#2dd4bf",
+    val cornerRadius: Int = 20,
+    val widgetSpacing: Int = 10,
+    val bgOpacity: Int = 100
+)
+
+data class DeviceConfig(
+    val nightMode: Boolean = false,
+    val nightDimPercent: Int = 55,
+    val oledProtection: Boolean = false,
+    val autoRotatePages: Boolean = false,
+    val rotateEverySec: Int = 15,
+    val backHomeSec: Int = 0
 )
 
 data class WebhookNotification(
@@ -90,4 +138,19 @@ data class WeatherInfo(
     val tempMaxC: Double,
     val tempMinC: Double,
     val updatedAt: Long = System.currentTimeMillis()
+)
+
+fun minimalDefaultPage(): PageLayout = PageLayout(
+    id = "home",
+    name = "Home",
+    enabled = true,
+    isHome = true,
+    widgets = listOf(
+        WidgetItem("w-clock", "clock", 0, 0, 6, 4, mapOf("showSeconds" to "true", "showDate" to "true", "showWeather" to "true")),
+        WidgetItem("w-media", "media", 6, 0, 6, 4, mapOf("source" to "auto", "showVolume" to "true")),
+        WidgetItem("w-cpu", "stat", 0, 4, 3, 2, mapOf("metric" to "cpu", "label" to "CPU", "color" to "#2dd4bf")),
+        WidgetItem("w-gpu", "stat", 3, 4, 3, 2, mapOf("metric" to "gpu", "label" to "GPU", "color" to "#84cc16")),
+        WidgetItem("w-ram", "stat", 6, 4, 3, 2, mapOf("metric" to "ram", "label" to "RAM", "color" to "#a78bfa")),
+        WidgetItem("w-net", "stat", 9, 4, 3, 2, mapOf("metric" to "net", "label" to "Mạng", "color" to "#f59e0b"))
+    )
 )

@@ -1,0 +1,916 @@
+package com.monitorbox.lite.ui.widgets
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryStd
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.VolumeDown
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.monitorbox.lite.data.model.DeckAction
+import com.monitorbox.lite.data.model.MediaInfo
+import com.monitorbox.lite.data.model.MediaSourceMode
+import com.monitorbox.lite.data.model.PcMetrics
+import com.monitorbox.lite.data.model.PushValue
+import com.monitorbox.lite.data.model.WeatherCity
+import com.monitorbox.lite.data.model.WeatherInfo
+import com.monitorbox.lite.data.model.WebhookNotification
+import com.monitorbox.lite.data.model.WidgetItem
+import com.monitorbox.lite.ui.theme.AccentAmber
+import com.monitorbox.lite.ui.theme.AccentCyan
+import com.monitorbox.lite.ui.theme.AccentGreen
+import com.monitorbox.lite.ui.theme.AccentLime
+import com.monitorbox.lite.ui.theme.AccentPurple
+import com.monitorbox.lite.ui.theme.AccentRed
+import com.monitorbox.lite.ui.theme.AccentTeal
+import com.monitorbox.lite.ui.theme.CardBorder
+import com.monitorbox.lite.ui.theme.CardDark
+import com.monitorbox.lite.ui.theme.TextMuted
+import com.monitorbox.lite.ui.theme.TextPrimary
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun ClockWidgetTile(
+    widget: WidgetItem,
+    isConnected: Boolean,
+    hostname: String,
+    batteryPercent: Int,
+    city: WeatherCity,
+    weather: WeatherInfo?,
+    onChangeCityClick: () -> Unit,
+    onStatusClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+
+    val showSeconds = widget.optBool("showSeconds", true)
+    val showDate = widget.optBool("showDate", true)
+    val showWeather = widget.optBool("showWeather", true)
+
+    val timeStr = remember(nowMs) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nowMs)) }
+    val secStr = remember(nowMs) { SimpleDateFormat("ss", Locale.getDefault()).format(Date(nowMs)) }
+    val dateStr = remember(nowMs) { formatVietnameseDate(nowMs) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        // Top status line: dot + PC status + phone battery %
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clickable { onStatusClick() }
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (isConnected) AccentGreen else AccentRed)
+            )
+            Spacer(modifier = Modifier.width(7.dp))
+            Text(
+                text = if (isConnected) hostname else "PC chưa kết nối",
+                color = TextMuted,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            if (batteryPercent in 1..100) {
+                Text(text = "  ·  ", color = TextMuted, fontSize = 13.sp)
+                Icon(
+                    imageVector = Icons.Default.BatteryStd,
+                    contentDescription = null,
+                    tint = TextMuted,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(2.dp))
+                Text(
+                    text = "$batteryPercent%",
+                    color = TextMuted,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+
+        // Giant digital time + top-aligned seconds (matches reference screenshot)
+        Row(verticalAlignment = Alignment.Top) {
+            Text(
+                text = timeStr,
+                color = TextPrimary,
+                fontSize = 76.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-2).sp
+            )
+            if (showSeconds) {
+                Text(
+                    text = secStr,
+                    color = TextMuted,
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 8.dp, top = 14.dp)
+                )
+            }
+        }
+
+        if (showDate) {
+            Text(
+                text = dateStr,
+                color = TextMuted,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+
+        if (showWeather) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onChangeCityClick() }
+                    .padding(vertical = 3.dp, horizontal = 2.dp)
+            ) {
+                Text(text = "•  ", color = TextMuted, fontSize = 15.sp)
+                if (weather != null) {
+                    Text(
+                        text = String.format(Locale.US, "%.0f°", weather.tempC),
+                        color = TextPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "${weather.description} · ${city.name}",
+                        color = TextMuted,
+                        fontSize = 14.sp
+                    )
+                } else {
+                    Text(
+                        text = "--°  ",
+                        color = TextPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Đang tải... (${city.name})",
+                        color = TextMuted,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MediaWidgetTile(
+    widget: WidgetItem,
+    isConnected: Boolean,
+    pcMedia: MediaInfo,
+    phoneMedia: MediaInfo,
+    sourceMode: MediaSourceMode,
+    hasPhonePermission: Boolean,
+    cardColor: Color,
+    cornerRadius: Dp,
+    onSelectSource: (MediaSourceMode) -> Unit,
+    onGrantPhonePermission: () -> Unit,
+    onOpenPairDialog: () -> Unit,
+    onPlayPause: (isPhone: Boolean) -> Unit,
+    onNext: (isPhone: Boolean) -> Unit,
+    onPrev: (isPhone: Boolean) -> Unit,
+    onVolumeDown: (isPhone: Boolean) -> Unit,
+    onVolumeUp: (isPhone: Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val active = resolveActiveMedia(pcMedia, phoneMedia, sourceMode)
+    val isPhone = active.source == "phone"
+    val showVolume = widget.optBool("showVolume", true)
+    val showDisconnectedOverlay = !isConnected && !phoneMedia.hasContent && sourceMode != MediaSourceMode.PHONE
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Underlying media player surface (dimmed when PC disconnected & no phone music)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (showDisconnectedOverlay) 0.16f else 1f)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isPhone) "TRUYỀN THÔNG · ĐIỆN THOẠI" else "TRUYỀN THÔNG · PC",
+                        color = if (isPhone) AccentTeal else AccentCyan,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        MediaSourceMode.entries.forEach { mode ->
+                            val sel = mode == sourceMode
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(if (sel) AccentTeal.copy(alpha = 0.22f) else Color(0xFF151E27))
+                                    .clickable(enabled = !showDisconnectedOverlay) { onSelectSource(mode) }
+                                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = mode.label,
+                                    color = if (sel) AccentTeal else TextMuted,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(58.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(Color(0xFF121B23)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val bmp = active.artwork
+                        if (bmp != null) {
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.MusicNote,
+                                contentDescription = null,
+                                tint = TextMuted,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (active.hasContent) active.title.ifBlank { "Đang phát" } else "Không có gì đang phát",
+                            color = TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        val sub = listOf(active.artist, active.appName).filter { it.isNotBlank() }.joinToString(" · ")
+                        Text(
+                            text = sub.ifBlank {
+                                if (!hasPhonePermission && sourceMode != MediaSourceMode.PC) "Chạm bên dưới để cấp quyền đọc nhạc ĐT"
+                                else "Spotify · YouTube Music · Trình duyệt"
+                            },
+                            color = TextMuted,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                if (!hasPhonePermission && !showDisconnectedOverlay && sourceMode != MediaSourceMode.PC) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(AccentAmber.copy(alpha = 0.16f))
+                            .clickable { onGrantPhonePermission() }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "⚡ Cấp quyền đọc thông báo để nhận nhạc đang phát trên điện thoại →",
+                            color = AccentAmber,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (showVolume) {
+                        SmallMediaBtn(Icons.Default.VolumeDown) { onVolumeDown(isPhone) }
+                    }
+                    SmallMediaBtn(Icons.Default.SkipPrevious) { onPrev(isPhone) }
+                    FilledTonalIconButton(
+                        onClick = { onPlayPause(isPhone) },
+                        modifier = Modifier.size(44.dp),
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = Color(0xFF1F2A36),
+                            contentColor = TextPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = if (active.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = "Play/Pause"
+                        )
+                    }
+                    SmallMediaBtn(Icons.Default.SkipNext) { onNext(isPhone) }
+                    if (showVolume) {
+                        SmallMediaBtn(Icons.Default.VolumeUp) { onVolumeUp(isPhone) }
+                    }
+                }
+            }
+
+            // Disconnected guidance overlay (matches reference screenshot closely)
+            if (showDisconnectedOverlay) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Máy tính chưa kết nối",
+                        color = TextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Agent MonitorBox Lite có đang chạy không? Trong ứng dụng trên máy tính Windows, chọn Tailscale & Mã QR và quét mã QR bằng camera điện thoại này.",
+                        color = TextMuted,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 16.sp
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color(0xFF1A232D))
+                                .border(1.dp, Color(0xFF2B3948), RoundedCornerShape(11.dp))
+                                .clickable { onOpenPairDialog() }
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Tailscale / QR",
+                                color = TextPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (!hasPhonePermission) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(Color(0xFF141D25))
+                                    .border(1.dp, CardBorder, RoundedCornerShape(11.dp))
+                                    .clickable { onGrantPhonePermission() }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "Bật nhạc ĐT",
+                                    color = AccentTeal,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmallMediaBtn(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(36.dp),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = Color(0xFF141D26),
+            contentColor = TextPrimary
+        )
+    ) {
+        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(19.dp))
+    }
+}
+
+@Composable
+fun MetricWidgetTile(
+    widget: WidgetItem,
+    isConnected: Boolean,
+    metrics: PcMetrics,
+    speedUnit: String,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    val kind = widget.optString("metric", "cpu").lowercase()
+    val defaultColor = when (kind) {
+        "cpu" -> AccentTeal
+        "gpu" -> AccentLime
+        "ram" -> AccentPurple
+        "net" -> AccentAmber
+        else -> AccentCyan
+    }
+    val accent = parseHexColor(widget.optString("color", ""), defaultColor)
+    val label = widget.optString("label", when (kind) {
+        "net" -> "Mạng"
+        "disk" -> "Ổ cứng"
+        "ping" -> "Ping"
+        else -> kind.uppercase()
+    })
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = label,
+                color = accent,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp
+            )
+
+            if (!isConnected) {
+                Text(
+                    text = "—",
+                    color = TextPrimary,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+            } else {
+                val (mainVal, subVal, pct) = formatMetricReading(kind, metrics, speedUnit)
+                Column {
+                    Text(
+                        text = mainVal,
+                        color = TextPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (subVal.isNotBlank()) {
+                        Text(
+                            text = subVal,
+                            color = TextMuted,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (pct != null) {
+                    LinearProgressIndicator(
+                        progress = { pct.coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp)),
+                        color = accent,
+                        trackColor = Color(0xFF17212B)
+                    )
+                } else {
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+            }
+        }
+    }
+}
+
+private fun formatMetricReading(kind: String, m: PcMetrics, speedUnit: String): Triple<String, String, Float?> {
+    return when (kind) {
+        "cpu" -> Triple(
+            String.format(Locale.US, "%.0f%%", m.cpuPercent),
+            "Vi xử lý",
+            (m.cpuPercent / 100.0).toFloat()
+        )
+        "gpu" -> Triple(
+            String.format(Locale.US, "%.0f%%", m.gpuPercent),
+            if (m.gpuTempC > 0) String.format(Locale.US, "%.0f°C · %s", m.gpuTempC, m.gpuName.ifBlank { "GPU" })
+            else m.gpuName.ifBlank { "Đồ họa" },
+            (m.gpuPercent / 100.0).toFloat()
+        )
+        "ram" -> Triple(
+            String.format(Locale.US, "%.1f GB", m.ramUsedGb),
+            String.format(Locale.US, "%.0f%% / %.0f GB", m.ramPercent, m.ramTotalGb),
+            (m.ramPercent / 100.0).toFloat()
+        )
+        "disk" -> Triple(
+            String.format(Locale.US, "%.0f%%", m.diskUsedPercent),
+            String.format(Locale.US, "Trống %.0f GB", m.diskFreeGb),
+            (m.diskUsedPercent / 100.0).toFloat()
+        )
+        "ping" -> Triple(
+            if (m.pingMs >= 0) String.format(Locale.US, "%.0f ms", m.pingMs) else "—",
+            "Độ trễ mạng",
+            null
+        )
+        else -> {
+            if (speedUnit.equals("MB/s", true)) {
+                Triple(
+                    String.format(Locale.US, "↓ %.2f MB/s", m.netDownMbps / 8.0),
+                    String.format(Locale.US, "↑ %.2f MB/s", m.netUpMbps / 8.0),
+                    null
+                )
+            } else {
+                Triple(
+                    String.format(Locale.US, "↓ %.1f Mbps", m.netDownMbps),
+                    String.format(Locale.US, "↑ %.1f Mbps", m.netUpMbps),
+                    null
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun WeatherWidgetTile(
+    city: WeatherCity,
+    weather: WeatherInfo?,
+    cardColor: Color,
+    cornerRadius: Dp,
+    onChangeCityClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .fillMaxSize()
+            .clickable { onChangeCityClick() },
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(text = city.name.uppercase(), color = AccentCyan, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text(text = "Đổi vị trí", color = TextMuted, fontSize = 11.sp)
+            }
+            if (weather != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.WbSunny, contentDescription = null, tint = AccentAmber, modifier = Modifier.size(26.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(String.format(Locale.US, "%.0f°C", weather.tempC), color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    text = "${weather.description} · Ẩm ${weather.humidity}% · Gió ${weather.windKmh.toInt()} km/h",
+                    color = TextMuted,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                Text(text = "Đang tải thời tiết...", color = TextMuted, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun ShortcutsWidgetTile(
+    widget: WidgetItem,
+    actions: List<DeckAction>,
+    cardColor: Color,
+    cornerRadius: Dp,
+    onTrigger: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cols = widget.optInt("columns", 3).coerceIn(2, 6)
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        if (actions.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize().padding(14.dp), contentAlignment = Alignment.Center) {
+                Text("Chưa có Shortcut nào. Cấu hình tại mục Shortcuts trên Windows.", color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
+            }
+        } else {
+            val rows = actions.chunked(cols)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rows.forEach { rowItems ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowItems.forEach { item ->
+                            val tint = parseHexColor(item.color, AccentTeal)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(tint.copy(alpha = 0.16f))
+                                    .border(1.dp, tint.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
+                                    .clickable { onTrigger(item.id) }
+                                    .padding(6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(text = item.icon.ifBlank { "⚡" }, fontSize = 18.sp)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = item.label,
+                                    color = TextPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        repeat(cols - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BigButtonWidgetTile(
+    widget: WidgetItem,
+    actions: List<DeckAction>,
+    cornerRadius: Dp,
+    onTrigger: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val actionId = widget.optString("actionId", "")
+    val item = actions.firstOrNull { it.id == actionId } ?: actions.firstOrNull()
+    val tint = parseHexColor(item?.color ?: "#2dd4bf", AccentTeal)
+
+    Card(
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(enabled = item != null) { item?.let { onTrigger(it.id) } },
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = tint.copy(alpha = 0.18f)),
+        border = BorderStroke(1.5.dp, tint.copy(alpha = 0.55f))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(text = item?.icon ?: "⚡", fontSize = 24.sp)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = item?.label ?: "Shortcut",
+                color = TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+fun TopProcsWidgetTile(
+    isConnected: Boolean,
+    metrics: PcMetrics,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+            Text("TIẾN TRÌNH PC", color = AccentCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(6.dp))
+            if (!isConnected || metrics.topProcs.isEmpty()) {
+                Text(
+                    text = if (isConnected) "Đang thu thập danh sách tiến trình..." else "—",
+                    color = TextMuted,
+                    fontSize = 12.sp
+                )
+            } else {
+                metrics.topProcs.take(5).forEach { p ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(p.name, color = TextPrimary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(
+                            String.format(Locale.US, "%.0f MB", p.memMb),
+                            color = TextMuted,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NotificationsWidgetTile(
+    pushes: List<PushValue>,
+    notifications: List<WebhookNotification>,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+            Text("THÔNG BÁO & WEBHOOK", color = AccentTeal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(6.dp))
+            if (pushes.isEmpty() && notifications.isEmpty()) {
+                Text("Chưa có thông báo mới.", color = TextMuted, fontSize = 12.sp)
+            } else {
+                pushes.take(2).forEach { p ->
+                    val col = parseHexColor(p.color, AccentCyan)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(p.label, color = TextMuted, fontSize = 12.sp)
+                        Text(p.value, color = col, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                notifications.take(3).forEach { n ->
+                    Text(
+                        text = "• ${n.title}: ${n.message}",
+                        color = TextPrimary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PushValueWidgetTile(
+    widget: WidgetItem,
+    pushes: List<PushValue>,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    val key = widget.optString("key", "demo")
+    val found = pushes.firstOrNull { it.key.equals(key, true) }
+    val col = parseHexColor(found?.color ?: "#2dd4bf", AccentTeal)
+    val title = widget.optString("title", found?.label ?: key.uppercase())
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(title, color = col, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = found?.value ?: "—",
+                color = TextPrimary,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+private fun formatVietnameseDate(nowMs: Long): String {
+    val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
+    val dow = when (cal.get(Calendar.DAY_OF_WEEK)) {
+        Calendar.MONDAY -> "Thứ Hai"
+        Calendar.TUESDAY -> "Thứ Ba"
+        Calendar.WEDNESDAY -> "Thứ Tư"
+        Calendar.THURSDAY -> "Thứ Năm"
+        Calendar.FRIDAY -> "Thứ Sáu"
+        Calendar.SATURDAY -> "Thứ Bảy"
+        else -> "Chủ Nhật"
+    }
+    val day = cal.get(Calendar.DAY_OF_MONTH)
+    val month = cal.get(Calendar.MONTH) + 1
+    return "$dow, $day tháng $month"
+}

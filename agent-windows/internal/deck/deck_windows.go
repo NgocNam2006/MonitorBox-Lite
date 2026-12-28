@@ -16,12 +16,19 @@ var (
 	procLockStation = user32Deck.NewProc("LockWorkStation")
 )
 
-func launchApp(target string) error {
+func launchApp(target, args, workDir string) error {
 	target = strings.TrimSpace(target)
 	if target == "" {
 		return fmt.Errorf("empty app target")
 	}
-	cmd := exec.Command("cmd", "/C", "start", "", target)
+	cmdArgs := []string{"/C", "start", "", target}
+	if strings.TrimSpace(args) != "" {
+		cmdArgs = append(cmdArgs, strings.Fields(args)...)
+	}
+	cmd := exec.Command("cmd", cmdArgs...)
+	if strings.TrimSpace(workDir) != "" {
+		cmd.Dir = strings.TrimSpace(workDir)
+	}
 	desktop.HideCommandWindow(cmd)
 	return cmd.Start()
 }

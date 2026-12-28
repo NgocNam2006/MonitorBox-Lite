@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestLoadOrCreateAndPublicDeck(t *testing.T) {
+func TestLoadOrCreatePagesAndPublicDeck(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.json")
 
@@ -19,6 +19,9 @@ func TestLoadOrCreateAndPublicDeck(t *testing.T) {
 	if len(cfg.APIToken) < 16 {
 		t.Fatalf("expected generated token, got %q", cfg.APIToken)
 	}
+	if len(cfg.Pages) < 1 || len(cfg.EnabledPages()) != 1 {
+		t.Fatalf("expected 1 enabled home page by default, got %d", len(cfg.EnabledPages()))
+	}
 
 	pub := cfg.PublicDeck()
 	if len(pub) == 0 {
@@ -29,13 +32,7 @@ func TestLoadOrCreateAndPublicDeck(t *testing.T) {
 	}
 
 	cfg2, created2, err := LoadOrCreate(path)
-	if err != nil {
-		t.Fatalf("second LoadOrCreate error: %v", err)
-	}
-	if created2 {
-		t.Fatalf("expected created=false on second run")
-	}
-	if cfg2.APIToken != cfg.APIToken {
-		t.Fatalf("token should persist across reloads")
+	if err != nil || created2 || cfg2.APIToken != cfg.APIToken {
+		t.Fatalf("reload mismatch: err=%v created2=%v", err, created2)
 	}
 }

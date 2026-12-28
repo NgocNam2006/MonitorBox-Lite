@@ -73,6 +73,12 @@ func (s *Store) SetPush(p PushValue) PushValue {
 	return p
 }
 
+func (s *Store) ClearPushes() {
+	s.mu.Lock()
+	s.pushes = make(map[string]PushValue)
+	s.mu.Unlock()
+}
+
 func (s *Store) Snapshot() ([]PushValue, []Notification) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

@@ -1,70 +1,81 @@
 package com.monitorbox.lite
 
-import android.content.res.Configuration
+import android.content.Context
+import android.os.BatteryManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.monitorbox.lite.data.agent.AgentClient
 import com.monitorbox.lite.data.media.PhoneMediaMonitor
 import com.monitorbox.lite.data.model.ConnectionStatus
+import com.monitorbox.lite.data.model.PageLayout
 import com.monitorbox.lite.data.model.WeatherInfo
 import com.monitorbox.lite.data.prefs.AppPrefs
 import com.monitorbox.lite.data.weather.WeatherRepository
 import com.monitorbox.lite.ui.dialogs.ConnectionDialog
 import com.monitorbox.lite.ui.dialogs.WeatherSearchDialog
-import com.monitorbox.lite.ui.theme.AccentAmber
-import com.monitorbox.lite.ui.theme.AccentCyan
 import com.monitorbox.lite.ui.theme.AccentGreen
-import com.monitorbox.lite.ui.theme.AccentRed
+import com.monitorbox.lite.ui.theme.AccentTeal
 import com.monitorbox.lite.ui.theme.BgDark
+import com.monitorbox.lite.ui.theme.BgSlate
+import com.monitorbox.lite.ui.theme.CardBorder
 import com.monitorbox.lite.ui.theme.CardDark
 import com.monitorbox.lite.ui.theme.MonitorBoxTheme
 import com.monitorbox.lite.ui.theme.TextMuted
-import com.monitorbox.lite.ui.theme.TextPrimary
-import com.monitorbox.lite.ui.widgets.ControlDeckCard
-import com.monitorbox.lite.ui.widgets.MediaCard
+import com.monitorbox.lite.ui.widgets.BigButtonWidgetTile
+import com.monitorbox.lite.ui.widgets.ClockWidgetTile
+import com.monitorbox.lite.ui.widgets.MediaWidgetTile
+import com.monitorbox.lite.ui.widgets.MetricWidgetTile
 import com.monitorbox.lite.ui.widgets.NotificationOverlay
-import com.monitorbox.lite.ui.widgets.PcStatsCard
-import com.monitorbox.lite.ui.widgets.WeatherClockCard
-import com.monitorbox.lite.ui.widgets.WebhookCard
+import com.monitorbox.lite.ui.widgets.NotificationsWidgetTile
+import com.monitorbox.lite.ui.widgets.PushValueWidgetTile
+import com.monitorbox.lite.ui.widgets.ShortcutsWidgetTile
+import com.monitorbox.lite.ui.widgets.TopProcsWidgetTile
+import com.monitorbox.lite.ui.widgets.WeatherWidgetTile
+import com.monitorbox.lite.ui.widgets.parseHexColor
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
@@ -75,22 +86,25 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        enableImmersiveFullscreen()
 
         prefs = AppPrefs(this)
         agentClient = AgentClient(lifecycleScope)
-        agentClient.connect(prefs.agentUrl, prefs.apiToken)
+        if (prefs.apiToken.isNotBlank()) {
+            agentClient.connect(prefs.agentUrl, prefs.apiToken)
+        }
         PhoneMediaMonitor.attach(this)
 
         setContent {
             MonitorBoxTheme {
-                DashboardRoot()
+                DeskPanelRoot()
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
-        // Re-sync permission & active phone music sessions whenever user returns from Settings
+        enableImmersiveFullscreen()
         PhoneMediaMonitor.attach(this)
     }
 
@@ -99,11 +113,29 @@ class MainActivity : ComponentActivity() {
         agentClient.disconnect()
     }
 
+    private fun enableImmersiveFullscreen() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    private fun readBatteryPercent(): Int {
+        val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return -1
+        return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    }
+
     @Composable
-    private fun DashboardRoot() {
+    private fun DeskPanelRoot() {
         val status by agentClient.status.collectAsState()
-        val statusMsg by agentClient.statusMessage.collectAsState()
         val hostname by agentClient.hostname.collectAsState()
+        val pages by agentClient.pages.collectAsState()
+        val appearance by agentClient.appearance.collectAsState()
+        val deviceCfg by agentClient.deviceConfig.collectAsState()
+        val remoteCity by agentClient.remoteCity.collectAsState()
+        val speedUnit by agentClient.speedUnit.collectAsState()
+        val gotoEvent by agentClient.gotoPageEvent.collectAsState()
         val metrics by agentClient.metrics.collectAsState()
         val pcMedia by agentClient.pcMedia.collectAsState()
         val deckActions by agentClient.deckActions.collectAsState()
@@ -114,14 +146,34 @@ class MainActivity : ComponentActivity() {
         val phoneMedia by PhoneMediaMonitor.phoneMedia.collectAsState()
         val hasPhonePerm by PhoneMediaMonitor.hasPermission.collectAsState()
 
+        val isConnected = status == ConnectionStatus.CONNECTED
         var sourceMode by remember { mutableStateOf(prefs.mediaSourceMode) }
         var city by remember { mutableStateOf(prefs.weatherCity) }
         var weather by remember { mutableStateOf<WeatherInfo?>(null) }
+        var batteryPct by remember { mutableIntStateOf(readBatteryPercent()) }
 
         var showConnDialog by remember { mutableStateOf(false) }
         var showWeatherDialog by remember { mutableStateOf(false) }
 
-        // Fetch weather immediately on city change and refresh every 15 minutes
+        // Sync city when configured & saved from Windows
+        LaunchedEffect(remoteCity) {
+            remoteCity?.let { rc ->
+                if (rc.name != city.name || rc.latitude != city.latitude) {
+                    city = rc
+                    prefs.weatherCity = rc
+                }
+            }
+        }
+
+        // Refresh battery % every 30s
+        LaunchedEffect(Unit) {
+            while (true) {
+                batteryPct = readBatteryPercent()
+                delay(30_000L)
+            }
+        }
+
+        // Fetch weather immediately and every 15 minutes
         LaunchedEffect(city) {
             while (true) {
                 weather = weatherRepo.fetchWeather(city)
@@ -129,55 +181,97 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+        // OLED pixel shift protection (±3.dp slow orbit every 60s when enabled)
+        var shiftStep by remember { mutableIntStateOf(0) }
+        LaunchedEffect(deviceCfg.oledProtection) {
+            if (!deviceCfg.oledProtection) {
+                shiftStep = 0
+                return@LaunchedEffect
+            }
+            while (true) {
+                delay(60_000L)
+                shiftStep = (shiftStep + 1) % 4
+            }
+        }
+        val shiftX = when (shiftStep) { 1 -> 2.dp; 3 -> (-2).dp; else -> 0.dp }
+        val shiftY = when (shiftStep) { 2 -> 2.dp; 3 -> (-1).dp; else -> 0.dp }
+
+        val activePages: List<PageLayout> = pages.ifEmpty { listOf(com.monitorbox.lite.data.model.minimalDefaultPage()) }
+        val pagerState = rememberPagerState(pageCount = { activePages.size })
+
+        // Remote page switch (/api/goto/{page})
+        LaunchedEffect(gotoEvent) {
+            val target = gotoEvent?.first ?: return@LaunchedEffect
+            val idx = activePages.indexOfFirst { it.id.equals(target, true) || it.name.equals(target, true) }
+            if (idx in activePages.indices) {
+                pagerState.animateScrollToPage(idx)
+            }
+        }
+
+        // Optional automatic page rotation
+        LaunchedEffect(deviceCfg.autoRotatePages, deviceCfg.rotateEverySec, activePages.size) {
+            if (!deviceCfg.autoRotatePages || activePages.size <= 1) return@LaunchedEffect
+            val waitMs = deviceCfg.rotateEverySec.coerceAtLeast(5) * 1000L
+            while (true) {
+                delay(waitMs)
+                val next = (pagerState.currentPage + 1) % activePages.size
+                pagerState.animateScrollToPage(next)
+            }
+        }
+
+        val bgBrush = when (appearance.theme) {
+            "slate" -> Brush.radialGradient(listOf(Color(0xFF0E1A22), BgSlate))
+            else -> Brush.radialGradient(listOf(Color(0xFF071317), BgDark))
+        }
+        val cardColor = CardDark.copy(alpha = (appearance.bgOpacity.coerceIn(40, 100) / 100f))
+        val cornerRadius = appearance.cornerRadius.coerceIn(8, 32).dp
+        val gap = appearance.widgetSpacing.coerceIn(4, 20).dp
+        val accent = parseHexColor(appearance.accentColor, AccentTeal)
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(BgDark)
+                .background(bgBrush)
         ) {
-            Column(
+            HorizontalPager(
+                state = pagerState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(14.dp)
-            ) {
-                TopStatusBar(
-                    status = status,
-                    statusMessage = statusMsg,
-                    onOpenSettings = { showConnDialog = true }
-                )
+                    .offset(x = shiftX, y = shiftY)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) { pageIndex ->
+                val page = activePages[pageIndex]
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val cellW = maxWidth / 12f
+                    val cellH = maxHeight / 6f
 
-                Spacer(modifier = Modifier.height(10.dp))
+                    page.widgets.forEach { w ->
+                        val tileMod = Modifier
+                            .offset(x = cellW * w.x, y = cellH * w.y)
+                            .size(width = cellW * w.w, height = cellH * w.h)
+                            .padding(gap / 2f)
 
-                if (isLandscape) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            WeatherClockCard(
+                        when (w.type) {
+                            "clock" -> ClockWidgetTile(
+                                widget = w,
+                                isConnected = isConnected,
+                                hostname = hostname,
+                                batteryPercent = batteryPct,
                                 city = city,
                                 weather = weather,
-                                onChangeCityClick = { showWeatherDialog = true }
+                                onChangeCityClick = { showWeatherDialog = true },
+                                onStatusClick = { showConnDialog = true },
+                                modifier = tileMod
                             )
-                            PcStatsCard(hostname = hostname, metrics = metrics)
-                        }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            MediaCard(
+                            "media" -> MediaWidgetTile(
+                                widget = w,
+                                isConnected = isConnected,
                                 pcMedia = pcMedia,
                                 phoneMedia = phoneMedia,
                                 sourceMode = sourceMode,
                                 hasPhonePermission = hasPhonePerm,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
                                 onSelectSource = {
                                     sourceMode = it
                                     prefs.mediaSourceMode = it
@@ -185,89 +279,123 @@ class MainActivity : ComponentActivity() {
                                 onGrantPhonePermission = {
                                     PhoneMediaMonitor.openNotificationAccessSettings(this@MainActivity)
                                 },
+                                onOpenPairDialog = { showConnDialog = true },
                                 onPlayPause = { isPhone ->
-                                    if (isPhone) PhoneMediaMonitor.playPause()
-                                    else agentClient.sendMediaCommand("play_pause")
+                                    if (isPhone) PhoneMediaMonitor.playPause() else agentClient.sendMediaCommand("play_pause")
                                 },
                                 onNext = { isPhone ->
-                                    if (isPhone) PhoneMediaMonitor.next()
-                                    else agentClient.sendMediaCommand("next")
+                                    if (isPhone) PhoneMediaMonitor.next() else agentClient.sendMediaCommand("next")
                                 },
                                 onPrev = { isPhone ->
-                                    if (isPhone) PhoneMediaMonitor.previous()
-                                    else agentClient.sendMediaCommand("prev")
+                                    if (isPhone) PhoneMediaMonitor.previous() else agentClient.sendMediaCommand("prev")
                                 },
                                 onVolumeDown = { isPhone ->
-                                    if (isPhone) PhoneMediaMonitor.adjustVolume(false)
-                                    else agentClient.sendMediaCommand("vol_down")
+                                    if (isPhone) PhoneMediaMonitor.adjustVolume(false) else agentClient.sendMediaCommand("vol_down")
                                 },
                                 onVolumeUp = { isPhone ->
-                                    if (isPhone) PhoneMediaMonitor.adjustVolume(true)
-                                    else agentClient.sendMediaCommand("vol_up")
-                                }
+                                    if (isPhone) PhoneMediaMonitor.adjustVolume(true) else agentClient.sendMediaCommand("vol_up")
+                                },
+                                modifier = tileMod
                             )
-                            ControlDeckCard(
+                            "stat" -> MetricWidgetTile(
+                                widget = w,
+                                isConnected = isConnected,
+                                metrics = metrics,
+                                speedUnit = speedUnit,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "weather" -> WeatherWidgetTile(
+                                city = city,
+                                weather = weather,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                onChangeCityClick = { showWeatherDialog = true },
+                                modifier = tileMod
+                            )
+                            "shortcuts" -> ShortcutsWidgetTile(
+                                widget = w,
                                 actions = deckActions,
-                                onTrigger = { agentClient.triggerDeckAction(it) }
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                onTrigger = { agentClient.triggerDeckAction(it) },
+                                modifier = tileMod
                             )
-                            WebhookCard(pushes = pushes, notifications = notifications)
+                            "button" -> BigButtonWidgetTile(
+                                widget = w,
+                                actions = deckActions,
+                                cornerRadius = cornerRadius,
+                                onTrigger = { agentClient.triggerDeckAction(it) },
+                                modifier = tileMod
+                            )
+                            "topprocs" -> TopProcsWidgetTile(
+                                isConnected = isConnected,
+                                metrics = metrics,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "notifications" -> NotificationsWidgetTile(
+                                pushes = pushes,
+                                notifications = notifications,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "push" -> PushValueWidgetTile(
+                                widget = w,
+                                pushes = pushes,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
                         }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        WeatherClockCard(
-                            city = city,
-                            weather = weather,
-                            onChangeCityClick = { showWeatherDialog = true }
-                        )
-                        MediaCard(
-                            pcMedia = pcMedia,
-                            phoneMedia = phoneMedia,
-                            sourceMode = sourceMode,
-                            hasPhonePermission = hasPhonePerm,
-                            onSelectSource = {
-                                sourceMode = it
-                                prefs.mediaSourceMode = it
-                            },
-                            onGrantPhonePermission = {
-                                PhoneMediaMonitor.openNotificationAccessSettings(this@MainActivity)
-                            },
-                            onPlayPause = { isPhone ->
-                                if (isPhone) PhoneMediaMonitor.playPause()
-                                else agentClient.sendMediaCommand("play_pause")
-                            },
-                            onNext = { isPhone ->
-                                if (isPhone) PhoneMediaMonitor.next()
-                                else agentClient.sendMediaCommand("next")
-                            },
-                            onPrev = { isPhone ->
-                                if (isPhone) PhoneMediaMonitor.previous()
-                                else agentClient.sendMediaCommand("prev")
-                            },
-                            onVolumeDown = { isPhone ->
-                                if (isPhone) PhoneMediaMonitor.adjustVolume(false)
-                                else agentClient.sendMediaCommand("vol_down")
-                            },
-                            onVolumeUp = { isPhone ->
-                                if (isPhone) PhoneMediaMonitor.adjustVolume(true)
-                                else agentClient.sendMediaCommand("vol_up")
-                            }
-                        )
-                        PcStatsCard(hostname = hostname, metrics = metrics)
-                        ControlDeckCard(
-                            actions = deckActions,
-                            onTrigger = { agentClient.triggerDeckAction(it) }
-                        )
-                        WebhookCard(pushes = pushes, notifications = notifications)
                     }
                 }
             }
 
+            // Top-right connection status pill (matches reference mobile screenshot)
+            ConnectionCornerPill(
+                isConnected = isConnected,
+                hostname = hostname,
+                onClick = { showConnDialog = true },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 12.dp, end = 16.dp)
+            )
+
+            // Subtle page dots when multiple pages are enabled from Windows
+            if (activePages.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    repeat(activePages.size) { idx ->
+                        val active = idx == pagerState.currentPage
+                        Box(
+                            modifier = Modifier
+                                .size(width = if (active) 16.dp else 6.dp, height = 6.dp)
+                                .clip(CircleShape)
+                                .background(if (active) accent else TextMuted.copy(alpha = 0.35f))
+                        )
+                    }
+                }
+            }
+
+            // Night mode dimming layer
+            if (deviceCfg.nightMode) {
+                val dimAlpha = (deviceCfg.nightDimPercent.coerceIn(10, 85) / 100f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = dimAlpha))
+                )
+            }
+
+            // Floating watch-style webhook notification banner
             activeBanner?.let { banner ->
                 NotificationOverlay(
                     notification = banner,
@@ -307,57 +435,37 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun TopStatusBar(
-    status: ConnectionStatus,
-    statusMessage: String,
-    onOpenSettings: () -> Unit
+private fun ConnectionCornerPill(
+    isConnected: Boolean,
+    hostname: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val dotColor = when (status) {
-        ConnectionStatus.CONNECTED -> AccentGreen
-        ConnectionStatus.CONNECTING -> AccentAmber
-        ConnectionStatus.ERROR -> AccentRed
-        ConnectionStatus.DISCONNECTED -> TextMuted
-    }
+    val bg = if (isConnected) Color(0xFF0E1D1B) else Color(0xFF2B1316)
+    val borderCol = if (isConnected) AccentGreen.copy(alpha = 0.45f) else Color(0xFF6B232B)
+    val fg = if (isConnected) AccentGreen else Color(0xFFF87171)
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(CardDark)
-            .clickable { onOpenSettings() }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(bg)
+            .border(1.dp, borderCol, RoundedCornerShape(999.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 11.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Text(
-                    text = "MonitorBox Lite",
-                    color = AccentCyan,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = statusMessage,
-                    color = TextMuted,
-                    fontSize = 11.sp
-                )
-            }
-        }
-
-        IconButton(onClick = onOpenSettings) {
-            Icon(
-                imageVector = Icons.Default.Settings,
-                contentDescription = "Cấu hình Tailscale",
-                tint = TextPrimary
-            )
-        }
+        Icon(
+            imageVector = if (isConnected) Icons.Default.Wifi else Icons.Default.WifiOff,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(13.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = if (isConnected) hostname else "PC chưa kết nối",
+            color = fg,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
