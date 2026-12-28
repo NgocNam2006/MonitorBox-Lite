@@ -39,11 +39,19 @@ type DiskInfo struct {
 
 type Metrics struct {
 	CPUPercent      float64          `json:"cpuPercent"`
+	CPUTempC        float64          `json:"cpuTempC"`
+	CPUFreqGHz      float64          `json:"cpuFreqGhz"`
+	CPUMaxFreqGHz   float64          `json:"cpuMaxFreqGhz"`
 	RAMUsedGB       float64          `json:"ramUsedGb"`
 	RAMTotalGB      float64          `json:"ramTotalGb"`
 	RAMPercent      float64          `json:"ramPercent"`
 	GPUPercent      float64          `json:"gpuPercent"`
 	GPUTempC        float64          `json:"gpuTempC"`
+	GPUFreqGHz      float64          `json:"gpuFreqGhz"`
+	GPUMaxFreqGHz   float64          `json:"gpuMaxFreqGhz"`
+	GPUVramUsedGB   float64          `json:"gpuVramUsedGb"`
+	GPUVramTotalGB  float64          `json:"gpuVramTotalGb"`
+	GPUVramPercent  float64          `json:"gpuVramPercent"`
 	GPUName         string           `json:"gpuName"`
 	DiskUsedPercent float64          `json:"diskUsedPercent"`
 	DiskFreeGB      float64          `json:"diskFreeGb"`
@@ -67,6 +75,8 @@ type Sampler struct {
 	lastGPUAt    time.Time
 	cachedGPU    gpuReading
 	hasNvidiaSMI *bool
+	lastCPUTemp  time.Time
+	cachedCPUTmp float64
 	lastPingAt   time.Time
 	cachedPingMs float64
 	lastProcsAt  time.Time
@@ -77,9 +87,14 @@ type Sampler struct {
 }
 
 type gpuReading struct {
-	name    string
-	percent float64
-	tempC   float64
+	name        string
+	percent     float64
+	tempC       float64
+	freqGHz     float64
+	maxFreqGHz  float64
+	vramUsedGB  float64
+	vramTotalGB float64
+	vramPercent float64
 }
 
 func NewSampler() *Sampler {
@@ -101,6 +116,8 @@ func (s *Sampler) Sample(ctx context.Context) Metrics {
 	if pcts, err := cpu.PercentWithContext(ctx, 0, false); err == nil && len(pcts) > 0 {
 		m.CPUPercent = round1(pcts[0])
 	}
+	m.CPUFreqGHz, m.CPUMaxFreqGHz = readCPUClocksGHz()
+	m.CPUTempC = s.sampleCPUTemp()
 
 	if vm, err := mem.VirtualMemoryWithContext(ctx); err == nil && vm != nil {
 		const gb = 1024.0 * 1024.0 * 1024.0
@@ -143,6 +160,11 @@ func (s *Sampler) Sample(ctx context.Context) Metrics {
 	m.GPUName = gpu.name
 	m.GPUPercent = round1(gpu.percent)
 	m.GPUTempC = round1(gpu.tempC)
+	m.GPUFreqGHz = gpu.freqGHz
+	m.GPUMaxFreqGHz = gpu.maxFreqGHz
+	m.GPUVramUsedGB = gpu.vramUsedGB
+	m.GPUVramTotalGB = gpu.vramTotalGB
+	m.GPUVramPercent = gpu.vramPercent
 
 	m.PingMs = s.samplePing()
 	m.Batteries = s.batReader.Read()
@@ -301,13 +323,30 @@ func (s *Sampler) sampleTopProcs(ctx context.Context) []ProcInfo {
 	return list
 }
 
+func (s *Sampler) sampleCPUTemp() float64 {
+	s.mu.Lock()
+	if time.Since(s.lastCPUTemp) < 6*time.Second {
+		v := s.cachedCPUTmp
+		s.mu.Unlock()
+		return v
+	}
+	s.lastCPUTemp = time.Now()
+	s.mu.Unlock()
+
+	t := readCPUTempC()
+	s.mu.Lock()
+	s.cachedCPUTmp = t
+	s.mu.Unlock()
+	return t
+}
+
 func (s *Sampler) sampleGPU(ctx context.Context) gpuReading {
 	s.mu.Lock()
 	if s.hasNvidiaSMI != nil && !*s.hasNvidiaSMI {
 		s.mu.Unlock()
 		return gpuReading{}
 	}
-	if time.Since(s.lastGPUAt) < 3*time.Second && s.cachedGPU.name != "" {
+	if time.Since(s.lastGPUAt) < 2*time.Second && s.cachedGPU.name != "" {
 		g := s.cachedGPU
 		s.mu.Unlock()
 		return g
@@ -320,7 +359,7 @@ func (s *Sampler) sampleGPU(ctx context.Context) gpuReading {
 	cmd := exec.CommandContext(
 		tctx,
 		"nvidia-smi",
-		"--query-gpu=name,utilization.gpu,temperature.gpu",
+		"--query-gpu=name,utilization.gpu,temperature.gpu,clocks.current.graphics,clocks.max.graphics,memory.used,memory.total",
 		"--format=csv,noheader,nounits",
 	)
 	desktop.HideCommandWindow(cmd)
@@ -343,6 +382,21 @@ func (s *Sampler) sampleGPU(ctx context.Context) gpuReading {
 		g.name = strings.TrimSpace(parts[0])
 		g.percent, _ = strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
 		g.tempC, _ = strconv.ParseFloat(strings.TrimSpace(parts[2]), 64)
+	}
+	if len(parts) >= 5 {
+		curMhz, _ := strconv.ParseFloat(strings.TrimSpace(parts[3]), 64)
+		maxMhz, _ := strconv.ParseFloat(strings.TrimSpace(parts[4]), 64)
+		g.freqGHz = round2(curMhz / 1000.0)
+		g.maxFreqGHz = round2(maxMhz / 1000.0)
+	}
+	if len(parts) >= 7 {
+		usedMiB, _ := strconv.ParseFloat(strings.TrimSpace(parts[5]), 64)
+		totalMiB, _ := strconv.ParseFloat(strings.TrimSpace(parts[6]), 64)
+		if totalMiB > 0 {
+			g.vramUsedGB = round1(usedMiB / 1024.0)
+			g.vramTotalGB = round1(totalMiB / 1024.0)
+			g.vramPercent = round1((usedMiB / totalMiB) * 100.0)
+		}
 	}
 
 	s.mu.Lock()

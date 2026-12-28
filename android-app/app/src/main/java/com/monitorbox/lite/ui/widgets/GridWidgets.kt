@@ -563,16 +563,38 @@ fun MetricWidgetTile(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 13.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = label,
-                color = accent,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.6.sp
-            )
+            // Header row: metric label on left, live temperature badge on right
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    color = accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp
+                )
+                val tempBadge = if (!isConnected) "" else when (kind) {
+                    "cpu" -> if (metrics.cpuTempC > 0) String.format(Locale.US, "%.0f°C", metrics.cpuTempC) else ""
+                    "gpu" -> if (metrics.gpuTempC > 0) String.format(Locale.US, "%.0f°C", metrics.gpuTempC) else ""
+                    else -> ""
+                }
+                if (tempBadge.isNotBlank()) {
+                    val tempVal = if (kind == "cpu") metrics.cpuTempC else metrics.gpuTempC
+                    val tempCol = if (tempVal >= 82.0) AccentRed else if (tempVal >= 70.0) AccentAmber else TextMuted
+                    Text(
+                        text = tempBadge,
+                        color = tempCol,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
 
             if (!isConnected) {
                 Text(
@@ -585,36 +607,72 @@ fun MetricWidgetTile(
             } else {
                 val (mainVal, subVal, pct) = formatMetricReading(kind, metrics, speedUnit)
                 Column {
-                    Text(
-                        text = mainVal,
-                        color = TextPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (subVal.isNotBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
                         Text(
-                            text = subVal,
-                            color = TextMuted,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = mainVal,
+                            color = TextPrimary,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
+                        if (subVal.isNotBlank()) {
+                            Text(
+                                text = subVal,
+                                color = TextMuted,
+                                fontSize = 10.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(bottom = 2.dp)
+                            )
+                        }
                     }
                 }
-                if (pct != null) {
-                    LinearProgressIndicator(
-                        progress = { pct.coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp)),
-                        color = accent,
-                        trackColor = Color(0xFF17212B)
-                    )
-                } else {
-                    Spacer(modifier = Modifier.height(4.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (pct != null) {
+                        LinearProgressIndicator(
+                            progress = { pct.coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp)),
+                            color = accent,
+                            trackColor = Color(0xFF17212B)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+
+                    // Dedicated VRAM progress bar for GPU (matching clock/utilization bar style)
+                    if (kind == "gpu" && metrics.gpuVramTotalGb > 0.0) {
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("VRAM", color = AccentCyan, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    String.format(Locale.US, "%.1f/%.1f GB", metrics.gpuVramUsedGb, metrics.gpuVramTotalGb),
+                                    color = TextMuted,
+                                    fontSize = 9.5.sp
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            LinearProgressIndicator(
+                                progress = { (metrics.gpuVramPercent / 100.0).toFloat().coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp)),
+                                color = AccentCyan,
+                                trackColor = Color(0xFF17212B)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -623,17 +681,30 @@ fun MetricWidgetTile(
 
 private fun formatMetricReading(kind: String, m: PcMetrics, speedUnit: String): Triple<String, String, Float?> {
     return when (kind) {
-        "cpu" -> Triple(
-            String.format(Locale.US, "%.0f%%", m.cpuPercent),
-            "Vi xử lý",
-            (m.cpuPercent / 100.0).toFloat()
-        )
-        "gpu" -> Triple(
-            String.format(Locale.US, "%.0f%%", m.gpuPercent),
-            if (m.gpuTempC > 0) String.format(Locale.US, "%.0f°C · %s", m.gpuTempC, m.gpuName.ifBlank { "GPU" })
-            else m.gpuName.ifBlank { "Đồ họa" },
-            (m.gpuPercent / 100.0).toFloat()
-        )
+        "cpu" -> {
+            val clockText = if (m.cpuMaxFreqGhz > 0.0) {
+                String.format(Locale.US, "%.1f/%.1f GHz", m.cpuFreqGhz, m.cpuMaxFreqGhz)
+            } else {
+                "Vi xử lý"
+            }
+            Triple(
+                String.format(Locale.US, "%.0f%%", m.cpuPercent),
+                clockText,
+                (m.cpuPercent / 100.0).toFloat()
+            )
+        }
+        "gpu" -> {
+            val clockText = if (m.gpuMaxFreqGhz > 0.0) {
+                String.format(Locale.US, "%.1f/%.1f GHz", m.gpuFreqGhz, m.gpuMaxFreqGhz)
+            } else {
+                m.gpuName.ifBlank { "Đồ họa" }
+            }
+            Triple(
+                String.format(Locale.US, "%.0f%%", m.gpuPercent),
+                clockText,
+                (m.gpuPercent / 100.0).toFloat()
+            )
+        }
         "ram" -> Triple(
             String.format(Locale.US, "%.1f GB", m.ramUsedGb),
             String.format(Locale.US, "%.0f%% / %.0f GB", m.ramPercent, m.ramTotalGb),

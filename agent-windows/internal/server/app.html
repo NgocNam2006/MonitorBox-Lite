@@ -1122,14 +1122,23 @@ function renderLiveTileHTML(w, meta) {
     const kind = opts.metric || 'cpu';
     const col = opts.color || '#2dd4bf';
     let val = '—';
-    if (kind === 'cpu') val = (m.cpuPercent || 0).toFixed(0) + '%';
-    else if (kind === 'gpu') val = (m.gpuPercent || 0).toFixed(0) + '%';
-    else if (kind === 'ram') val = (m.ramUsedGb || 0).toFixed(1) + ' GB';
+    let sub = '';
+    if (kind === 'cpu') {
+      val = (m.cpuPercent || 0).toFixed(0) + '%';
+      if (m.cpuTempC > 0) val += ' · ' + m.cpuTempC.toFixed(0) + '°C';
+      if (m.cpuMaxFreqGhz > 0) sub = (m.cpuFreqGhz || 0).toFixed(1) + '/' + m.cpuMaxFreqGhz.toFixed(1) + ' GHz';
+    } else if (kind === 'gpu') {
+      val = (m.gpuPercent || 0).toFixed(0) + '%';
+      if (m.gpuTempC > 0) val += ' · ' + m.gpuTempC.toFixed(0) + '°C';
+      if (m.gpuMaxFreqGhz > 0) sub = (m.gpuFreqGhz || 0).toFixed(1) + '/' + m.gpuMaxFreqGhz.toFixed(1) + ' GHz';
+      if (m.gpuVramTotalGb > 0) sub += (sub ? ' · ' : '') + 'VRAM ' + (m.gpuVramUsedGb || 0).toFixed(1) + '/' + m.gpuVramTotalGb.toFixed(1) + 'G';
+    } else if (kind === 'ram') val = (m.ramUsedGb || 0).toFixed(1) + ' GB';
     else if (kind === 'disk') val = (m.diskUsedPercent || 0).toFixed(0) + '%';
     else if (kind === 'net') val = '↓ ' + (m.netDownMbps || 0).toFixed(1) + ' Mbps';
     else if (kind === 'ping') val = (m.pingMs >= 0 ? (m.pingMs || 0).toFixed(0) + ' ms' : '—');
     return '<div style="font-size:11px;font-weight:700;color:' + esc(col) + ';">' + esc(opts.label || kind.toUpperCase()) + '</div>' +
-           '<div style="font-size:20px;font-weight:700;margin-top:4px;">' + esc(val) + '</div>';
+           '<div style="font-size:17px;font-weight:700;margin-top:3px;">' + esc(val) + '</div>' +
+           (sub ? '<div class="w-sub">' + esc(sub) + '</div>' : '');
   }
   if (w.type === 'media') {
     const pm = liveData.pcMedia || {};

@@ -451,11 +451,25 @@ fun MetersWidgetTile(
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Text("CHỈ SỐ HỆ THỐNG", color = AccentTeal, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            val cpuTxt = if (!isConnected) "—" else buildString {
+                append("${metrics.cpuPercent.toInt()}%")
+                if (metrics.cpuTempC > 0) append(" · ${metrics.cpuTempC.toInt()}°C")
+                if (metrics.cpuMaxFreqGhz > 0) append(String.format(Locale.US, " · %.1f/%.1fG", metrics.cpuFreqGhz, metrics.cpuMaxFreqGhz))
+            }
+            val gpuTxt = if (!isConnected) "—" else buildString {
+                append("${metrics.gpuPercent.toInt()}%")
+                if (metrics.gpuTempC > 0) append(" · ${metrics.gpuTempC.toInt()}°C")
+                if (metrics.gpuMaxFreqGhz > 0) append(String.format(Locale.US, " · %.1f/%.1fG", metrics.gpuFreqGhz, metrics.gpuMaxFreqGhz))
+            }
+            val vramTxt = if (!isConnected) "—" else if (metrics.gpuVramTotalGb > 0) {
+                String.format(Locale.US, "%.1f/%.1f GB", metrics.gpuVramUsedGb, metrics.gpuVramTotalGb)
+            } else "—"
             val rows = listOf(
-                Triple("CPU", if (isConnected) "${metrics.cpuPercent.toInt()}%" else "—", (metrics.cpuPercent / 100.0).toFloat() to AccentTeal),
-                Triple("GPU", if (isConnected) "${metrics.gpuPercent.toInt()}%" else "—", (metrics.gpuPercent / 100.0).toFloat() to AccentLime),
+                Triple("CPU", cpuTxt, (metrics.cpuPercent / 100.0).toFloat() to AccentTeal),
+                Triple("GPU", gpuTxt, (metrics.gpuPercent / 100.0).toFloat() to AccentLime),
+                Triple("VRAM", vramTxt, (metrics.gpuVramPercent / 100.0).toFloat() to AccentCyan),
                 Triple("RAM", if (isConnected) String.format(Locale.US, "%.1f/%.0fG", metrics.ramUsedGb, metrics.ramTotalGb) else "—", (metrics.ramPercent / 100.0).toFloat() to AccentPurple),
-                Triple("DISK", if (isConnected) "${metrics.diskUsedPercent.toInt()}%" else "—", (metrics.diskUsedPercent / 100.0).toFloat() to AccentCyan)
+                Triple("DISK", if (isConnected) "${metrics.diskUsedPercent.toInt()}%" else "—", (metrics.diskUsedPercent / 100.0).toFloat() to AccentAmber)
             )
             rows.forEach { (lbl, txt, bar) ->
                 Column {
