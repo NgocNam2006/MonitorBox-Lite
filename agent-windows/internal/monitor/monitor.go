@@ -85,6 +85,8 @@ type Sampler struct {
 	lastDisksAt  time.Time
 	cachedDisks  []DiskInfo
 	cachedUptime uint64
+	cpuNameOnce  sync.Once
+	cpuName      string
 }
 
 type gpuReading struct {
@@ -96,9 +98,6 @@ type gpuReading struct {
 	vramUsedGB  float64
 	vramTotalGB float64
 	vramPercent float64
-
-	cpuNameOnce sync.Once
-	cpuName     string
 }
 
 func NewSampler() *Sampler {
