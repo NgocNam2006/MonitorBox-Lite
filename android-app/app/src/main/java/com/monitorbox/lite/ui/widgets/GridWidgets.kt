@@ -225,6 +225,7 @@ fun ClockWidgetTile(
 fun MediaWidgetTile(
     widget: WidgetItem,
     isConnected: Boolean,
+    statusMessage: String,
     pcMedia: MediaInfo,
     phoneMedia: MediaInfo,
     sourceMode: MediaSourceMode,
@@ -233,6 +234,7 @@ fun MediaWidgetTile(
     cornerRadius: Dp,
     onSelectSource: (MediaSourceMode) -> Unit,
     onGrantPhonePermission: () -> Unit,
+    onScanQrDirect: () -> Unit,
     onOpenPairDialog: () -> Unit,
     onPlayPause: (isPhone: Boolean) -> Unit,
     onNext: (isPhone: Boolean) -> Unit,
@@ -406,34 +408,49 @@ fun MediaWidgetTile(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "Máy tính chưa kết nối",
-                        color = TextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        text = if (statusMessage.isNotBlank() && statusMessage != "PC chưa kết nối") statusMessage else "Máy tính chưa kết nối",
+                        color = if (statusMessage.startsWith("Timeout") || statusMessage.startsWith("Sai") || statusMessage.startsWith("Từ chối")) AccentAmber else TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Agent MonitorBox Lite có đang chạy không? Trong ứng dụng trên máy tính Windows, chọn Tailscale & Mã QR và quét mã QR bằng camera điện thoại này.",
+                        text = "Trên Windows App, mở mục Tailscale & Mã QR (bấm Mở Firewall 5353 nếu chưa mở), sau đó bấm Quét QR ngay bên dưới.",
                         color = TextMuted,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         textAlign = TextAlign.Center,
-                        lineHeight = 16.sp
+                        lineHeight = 15.sp
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(AccentTeal)
+                                .clickable { onScanQrDirect() }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Quét QR ngay",
+                                color = Color(0xFF042F2E),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(11.dp))
                                 .background(Color(0xFF1A232D))
                                 .border(1.dp, Color(0xFF2B3948), RoundedCornerShape(11.dp))
                                 .clickable { onOpenPairDialog() }
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .padding(horizontal = 13.dp, vertical = 8.dp)
                         ) {
                             Text(
-                                text = "Tailscale / QR",
+                                text = "Nhập tay",
                                 color = TextPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                         if (!hasPhonePermission) {
@@ -443,10 +460,10 @@ fun MediaWidgetTile(
                                     .background(Color(0xFF141D25))
                                     .border(1.dp, CardBorder, RoundedCornerShape(11.dp))
                                     .clickable { onGrantPhonePermission() }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .padding(horizontal = 11.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    text = "Bật nhạc ĐT",
+                                    text = "Nhạc ĐT",
                                     color = AccentTeal,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold

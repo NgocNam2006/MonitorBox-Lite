@@ -30,7 +30,10 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 import java.net.URLEncoder
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 class AgentClient(private val scope: CoroutineScope) {
@@ -156,14 +159,21 @@ class AgentClient(private val scope: CoroutineScope) {
 
     private fun openWebSocket() {
         if (!shouldRun) return
+        val shortHost = baseUrl.removePrefix("http://").removePrefix("https://")
         _status.value = ConnectionStatus.CONNECTING
-        _statusMessage.value = "Đang kết nối..."
+        _statusMessage.value = "Đang kết nối $shortHost..."
 
         val wsUrl = toWsUrl(baseUrl, token)
-        val req = Request.Builder()
-            .url(wsUrl)
-            .header("Authorization", "Bearer $token")
-            .build()
+        val req = runCatching {
+            Request.Builder()
+                .url(wsUrl)
+                .header("Authorization", "Bearer $token")
+                .build()
+        }.getOrElse {
+            _status.value = ConnectionStatus.ERROR
+            _statusMessage.value = "URL không hợp lệ: $shortHost"
+            return
+        }
 
         socket = http.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -178,14 +188,20 @@ class AgentClient(private val scope: CoroutineScope) {
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 val code = response?.code
                 _status.value = ConnectionStatus.ERROR
-                _statusMessage.value = if (code == 401) "Sai Token (401)" else "PC chưa kết nối"
+                _statusMessage.value = when {
+                    code == 401 -> "Sai Token (401) — Quét lại QR"
+                    t is SocketTimeoutException -> "Timeout $shortHost (Mở Firewall 5353 trên PC)"
+                    t is ConnectException -> "Từ chối kết nối $shortHost"
+                    t is UnknownHostException -> "Không tìm thấy $shortHost (Kiểm tra Tailscale)"
+                    else -> "Lỗi kết nối $shortHost"
+                }
                 scheduleReconnect()
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (shouldRun) {
                     _status.value = ConnectionStatus.DISCONNECTED
-                    _statusMessage.value = "PC chưa kết nối"
+                    _statusMessage.value = "Mất kết nối $shortHost, đang thử lại..."
                     scheduleReconnect()
                 }
             }

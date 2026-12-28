@@ -1,6 +1,5 @@
 package com.monitorbox.lite.ui.dialogs
 
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,12 +37,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import com.monitorbox.lite.data.model.WeatherCity
 import com.monitorbox.lite.data.weather.WeatherRepository
 import com.monitorbox.lite.ui.theme.AccentCyan
-import com.monitorbox.lite.ui.theme.AccentRed
 import com.monitorbox.lite.ui.theme.CardBorder
 import com.monitorbox.lite.ui.theme.CardDark
 import com.monitorbox.lite.ui.theme.TextMuted
@@ -55,25 +51,13 @@ import org.json.JSONObject
 fun ConnectionDialog(
     initialUrl: String,
     initialToken: String,
+    statusNote: String = "",
+    onScanQrClick: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (url: String, token: String) -> Unit
 ) {
-    var url by remember { mutableStateOf(initialUrl) }
-    var token by remember { mutableStateOf(initialToken) }
-    var qrError by remember { mutableStateOf<String?>(null) }
-
-    val qrLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
-        val contents = result.contents ?: return@rememberLauncherForActivityResult
-        val parsed = parsePairingQr(contents)
-        if (parsed != null) {
-            url = parsed.first
-            token = parsed.second
-            qrError = null
-            onSave(parsed.first, parsed.second)
-        } else {
-            qrError = "Mã QR không đúng định dạng MonitorBox Lite"
-        }
-    }
+    var url by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var token by remember(initialToken) { mutableStateOf(initialToken) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -82,22 +66,22 @@ fun ConnectionDialog(
             Text("Kết nối Windows Agent (Tailscale)", color = TextPrimary, fontWeight = FontWeight.Bold)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (statusNote.isNotBlank()) {
+                    Text(
+                        text = "Trạng thái: $statusNote",
+                        color = AccentCyan,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 Text(
-                    text = "Mở http://127.0.0.1:5353/pair trên máy tính Windows để quét mã QR hoặc sao chép thông tin.",
+                    text = "Mở mục Tailscale & Mã QR trên Windows App (nhớ bấm Mở Firewall 5353 trên PC nếu chưa mở) rồi quét mã QR:",
                     color = TextMuted,
                     fontSize = 12.sp
                 )
                 OutlinedButton(
-                    onClick = {
-                        val opts = ScanOptions().apply {
-                            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                            setPrompt("Quét mã QR trên http://127.0.0.1:5353/pair")
-                            setBeepEnabled(false)
-                            setOrientationLocked(false)
-                        }
-                        qrLauncher.launch(opts)
-                    },
+                    onClick = onScanQrClick,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -109,13 +93,10 @@ fun ConnectionDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Quét mã QR ghép nối nhanh", color = AccentCyan, fontWeight = FontWeight.SemiBold)
                 }
-                if (qrError != null) {
-                    Text(text = qrError!!, color = AccentRed, fontSize = 12.sp)
-                }
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
-                    label = { Text("Tailscale URL") },
+                    label = { Text("Tailscale / LAN URL") },
                     placeholder = { Text("http://100.x.y.z:5353") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -140,7 +121,7 @@ fun ConnectionDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Hủy", color = TextMuted)
+                Text("Đóng", color = TextMuted)
             }
         }
     )
@@ -214,7 +195,7 @@ fun WeatherSearchDialog(
                         CircularProgressIndicator(color = AccentCyan)
                     }
                 } else if (results.isNotEmpty()) {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp)) {
                         items(results) { city ->
                             Column(
                                 modifier = Modifier
@@ -247,9 +228,13 @@ fun WeatherSearchDialog(
 }
 
 fun parsePairingQr(raw: String): Pair<String, String>? {
-    val obj = runCatching { JSONObject(raw.trim()) }.getOrNull() ?: return null
-    val url = obj.optString("url").trim()
+    val trimmed = raw.trim()
+    val obj = runCatching { JSONObject(trimmed) }.getOrNull() ?: return null
+    var url = obj.optString("url").trim().trimEnd('/')
     val token = obj.optString("token").trim()
-    if (url.isBlank() || token.isBlank()) return null
+    if (url.isBlank() || token.isBlank() || url.contains("<")) return null
+    if (!url.startsWith("http://") && !url.startsWith("https://")) {
+        url = "http://$url"
+    }
     return url to token
 }

@@ -1,20 +1,18 @@
-## MonitorBox Lite v1.0.0 — Giao diện Visual Editor 12×6 & Màn hình phụ Landscape OLED
+## MonitorBox Lite v1.0.1 — Sửa triệt để Quét QR, Tự động nhận diện IP Tailscale 4 lớp & Mở Firewall 1 Click
 
-### Điểm mới nổi bật trong bản chính thức `v1.0.0`
-- **Windows Desktop App giao diện mới (lấy cảm hứng từ PhoneBox):**
-  - **Pages (Trình kéo-thả trực quan lưới 12×6):** Di chuyển, đổi kích thước module trực tiếp trên khung điện thoại ngang, chuyển đổi giữa chế độ **Layout** và **Live preview**, bật/tắt nhiều trang (`Shown`), bấm **Lưu (Save)** là đồng bộ tức thì xuống điện thoại.
-  - **Shortcuts (Control Deck dạng lưới ô màu):** Tùy chỉnh nhãn, biểu tượng Emoji, bảng màu, mẫu lệnh có sẵn (Preset), sắp xếp thứ tự và nút **`▷ Test`** chạy thử ngay trên máy tính.
-  - **Đầy đủ các mục quản lý:** `Setup guide` (chọn nhanh bộ giao diện mẫu), `Weather` (tìm kiếm thành phố trực tiếp), `Ping & Mạng` (đo độ trễ mỗi 5s), `Now playing`, `Display & Appearance` (bo góc, khoảng cách, chủ đề OLED), `Night mode`, `OLED burn-in protection`, `Page switching`, `Tailscale & Mã QR`, `Phones`, `Webhooks` và `System (cổng 5353 + Khởi động cùng Windows)`.
-  - Chạy hoàn toàn dạng ứng dụng GUI Windows (`-H=windowsgui`) + **System Tray** ở góc đồng hồ, không hiện cửa sổ CMD.
-- **Android App `v1.0.0` (Kotlin + Jetpack Compose):**
-  - **Bắt buộc màn hình nằm ngang (`sensorLandscape`)** + toàn màn hình ẩn thanh điều hướng, giữ sáng màn hình liên tục.
-  - **Giao diện tối thiểu mặc định chuẩn chỉnh:** Khi chưa kết nối hoặc chưa tùy biến trên Windows, hiển thị bố cục tối giản (Đồng hồ số lớn + giây + ngày tiếng Việt + phần trăm pin + thời tiết chạm đổi thành phố, thẻ Media kèm hướng dẫn ghép nối nhanh `Tailscale / QR` & đọc nhạc điện thoại, 4 ô `CPU` · `GPU` · `RAM` · `Mạng`).
-  - **Hiển thị động 100% theo tùy biến từ Windows:** Chỉ những trang bật `Shown` và các module được đặt trên lưới 12×6 từ Windows mới xuất hiện trên Android đúng vị trí, kích thước và màu sắc đã thiết kế.
-- **Icon ứng dụng riêng đồng bộ** cho cả tệp `.exe` / System Tray trên Windows và Adaptive Icon trên Android.
+### Các sửa lỗi & nâng cấp quan trọng trong `v1.0.1`
+- **Sửa triệt để lỗi không nhận IP Tailscale trên Windows (`<your-tailscale-ip>`):**
+  - Bổ sung cơ chế **dò IP Tailscale 4 lớp** (`Tailscale` interface → `net.InterfaceAddrs()` bỏ qua cờ Wintun → `tailscale.exe ip -4` → quét `ipconfig`).
+  - Loại bỏ hoàn toàn chuỗi giả `<your-tailscale-ip>`; ô URL và **mã QR tự động cập nhật live sau 2 giây** ngay khi Tailscale kết nối (kèm nút chọn nhanh giữa **IP Tailscale `100.x.y.z`** và **IP Wi-Fi LAN `192.168.x.x`**).
+- **Sửa triệt để lỗi quét QR trên Android tự thoát ra mà không kết nối:**
+  - Chuyển bộ nhận kết quả Camera QR (`registerForActivityResult`) lên cấp `MainActivity` và khóa đầy đủ `configChanges` → giữ 100% dữ liệu sau khi đóng Camera, tự lưu URL + Token và kết nối tức thì.
+  - Thêm nút **`Quét QR ngay`** trực tiếp trên thẻ Media khi chưa kết nối và hiển thị rõ trạng thái chẩn đoán (`Đang kết nối...`, `Timeout — Mở Firewall 5353 trên PC`, `Sai Token`).
+- **Tích hợp nút `🛡 Mở Firewall 5353 tự động (1 click)` ngay trên Windows App:**
+  - Tự kiểm tra quy tắc Windows Defender Firewall cho cổng TCP `5353` và cho phép mở 1 click (hỗ trợ cả mạng Public của Tailscale mà không cần mở PowerShell gõ lệnh tay).
 
-### Các tệp đính kèm trong bản phát hành
-- `monitorbox-agent-windows-amd64.exe` — Ứng dụng Desktop cho Windows 10/11 (64-bit, có nhúng icon riêng).
-- `MonitorBox-Lite-v1.0.0.apk` — Ứng dụng màn hình phụ ngang cho Android 8.0+.
-- `HUONG-DAN-SU-DUNG.txt` — Hướng dẫn cài đặt, kết nối Tailscale & tùy biến lưới 12×6 chi tiết.
+### Các tệp đính kèm
+- `monitorbox-agent-windows-amd64.exe` — Ứng dụng Desktop cho Windows 10/11 (64-bit, có icon riêng).
+- `MonitorBox-Lite-v1.0.1.apk` — Ứng dụng màn hình phụ ngang cho Android 8.0+.
+- `HUONG-DAN-SU-DUNG.txt` — Hướng dẫn cài đặt, kết nối Tailscale & tùy biến lưới 12×6.
 - `config.example.json` — Tệp cấu hình mẫu.
 - `SHA256SUMS.txt` — Mã kiểm tra toàn vẹn SHA-256.

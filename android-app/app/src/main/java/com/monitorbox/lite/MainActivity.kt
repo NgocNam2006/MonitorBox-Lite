@@ -4,8 +4,12 @@ import android.content.Context
 import android.os.BatteryManager
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import com.monitorbox.lite.ui.dialogs.parsePairingQr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +61,7 @@ import com.monitorbox.lite.data.prefs.AppPrefs
 import com.monitorbox.lite.data.weather.WeatherRepository
 import com.monitorbox.lite.ui.dialogs.ConnectionDialog
 import com.monitorbox.lite.ui.dialogs.WeatherSearchDialog
+import com.monitorbox.lite.ui.theme.AccentAmber
 import com.monitorbox.lite.ui.theme.AccentGreen
 import com.monitorbox.lite.ui.theme.AccentTeal
 import com.monitorbox.lite.ui.theme.BgDark
@@ -83,12 +88,57 @@ class MainActivity : ComponentActivity() {
     private lateinit var agentClient: AgentClient
     private val weatherRepo = WeatherRepository()
 
+    private val showConnDialogState = mutableStateOf(false)
+    private val savedUrlState = mutableStateOf("")
+    private val savedTokenState = mutableStateOf("")
+
+    // Registered at Activity level so QR scan results NEVER get dropped when returning from Camera!
+    private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
+        val contents = result.contents
+        if (contents.isNullOrBlank()) {
+            return@registerForActivityResult
+        }
+        val parsed = parsePairingQr(contents)
+        if (parsed != null) {
+            val (scannedUrl, scannedToken) = parsed
+            prefs.agentUrl = scannedUrl
+            prefs.apiToken = scannedToken
+            savedUrlState.value = scannedUrl
+            savedTokenState.value = scannedToken
+            showConnDialogState.value = false
+            Toast.makeText(
+                this,
+                "Đã quét QR: $scannedUrl — Đang kết nối...",
+                Toast.LENGTH_LONG
+            ).show()
+            agentClient.connect(scannedUrl, scannedToken)
+        } else {
+            Toast.makeText(
+                this,
+                "Mã QR không hợp lệ (hãy kiểm tra IP Tailscale trên PC)",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun launchQrScanner() {
+        val opts = ScanOptions().apply {
+            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            setPrompt("Hướng camera vào mã QR trên MonitorBox Lite (Windows)")
+            setBeepEnabled(false)
+            setOrientationLocked(true)
+        }
+        qrScanLauncher.launch(opts)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableImmersiveFullscreen()
 
         prefs = AppPrefs(this)
+        savedUrlState.value = prefs.agentUrl
+        savedTokenState.value = prefs.apiToken
         agentClient = AgentClient(lifecycleScope)
         if (prefs.apiToken.isNotBlank()) {
             agentClient.connect(prefs.agentUrl, prefs.apiToken)
@@ -129,6 +179,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun DeskPanelRoot() {
         val status by agentClient.status.collectAsState()
+        val statusMessage by agentClient.statusMessage.collectAsState()
         val hostname by agentClient.hostname.collectAsState()
         val pages by agentClient.pages.collectAsState()
         val appearance by agentClient.appearance.collectAsState()
@@ -152,7 +203,7 @@ class MainActivity : ComponentActivity() {
         var weather by remember { mutableStateOf<WeatherInfo?>(null) }
         var batteryPct by remember { mutableIntStateOf(readBatteryPercent()) }
 
-        var showConnDialog by remember { mutableStateOf(false) }
+        var showConnDialog by showConnDialogState
         var showWeatherDialog by remember { mutableStateOf(false) }
 
         // Sync city when configured & saved from Windows
@@ -266,6 +317,7 @@ class MainActivity : ComponentActivity() {
                             "media" -> MediaWidgetTile(
                                 widget = w,
                                 isConnected = isConnected,
+                                statusMessage = statusMessage,
                                 pcMedia = pcMedia,
                                 phoneMedia = phoneMedia,
                                 sourceMode = sourceMode,
@@ -279,6 +331,7 @@ class MainActivity : ComponentActivity() {
                                 onGrantPhonePermission = {
                                     PhoneMediaMonitor.openNotificationAccessSettings(this@MainActivity)
                                 },
+                                onScanQrDirect = { launchQrScanner() },
                                 onOpenPairDialog = { showConnDialog = true },
                                 onPlayPause = { isPhone ->
                                     if (isPhone) PhoneMediaMonitor.playPause() else agentClient.sendMediaCommand("play_pause")
@@ -355,9 +408,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Top-right connection status pill (matches reference mobile screenshot)
+            // Top-right connection status pill (matches reference mobile screenshot + live connecting/error feedback)
             ConnectionCornerPill(
-                isConnected = isConnected,
+                status = status,
+                statusMessage = statusMessage,
                 hostname = hostname,
                 onClick = { showConnDialog = true },
                 modifier = Modifier
@@ -407,12 +461,16 @@ class MainActivity : ComponentActivity() {
 
         if (showConnDialog) {
             ConnectionDialog(
-                initialUrl = prefs.agentUrl,
-                initialToken = prefs.apiToken,
+                initialUrl = savedUrlState.value,
+                initialToken = savedTokenState.value,
+                statusNote = statusMessage,
+                onScanQrClick = { launchQrScanner() },
                 onDismiss = { showConnDialog = false },
                 onSave = { url, token ->
                     prefs.agentUrl = url
                     prefs.apiToken = token
+                    savedUrlState.value = url
+                    savedTokenState.value = token
                     agentClient.connect(url, token)
                     showConnDialog = false
                 }
@@ -436,14 +494,34 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ConnectionCornerPill(
-    isConnected: Boolean,
+    status: ConnectionStatus,
+    statusMessage: String,
     hostname: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bg = if (isConnected) Color(0xFF0E1D1B) else Color(0xFF2B1316)
-    val borderCol = if (isConnected) AccentGreen.copy(alpha = 0.45f) else Color(0xFF6B232B)
-    val fg = if (isConnected) AccentGreen else Color(0xFFF87171)
+    val isConnected = status == ConnectionStatus.CONNECTED
+    val isConnecting = status == ConnectionStatus.CONNECTING
+    val bg = when {
+        isConnected -> Color(0xFF0E1D1B)
+        isConnecting -> Color(0xFF281F0E)
+        else -> Color(0xFF2B1316)
+    }
+    val borderCol = when {
+        isConnected -> AccentGreen.copy(alpha = 0.45f)
+        isConnecting -> AccentAmber.copy(alpha = 0.5f)
+        else -> Color(0xFF6B232B)
+    }
+    val fg = when {
+        isConnected -> AccentGreen
+        isConnecting -> AccentAmber
+        else -> Color(0xFFF87171)
+    }
+    val text = when {
+        isConnected -> hostname
+        isConnecting -> statusMessage.ifBlank { "Đang kết nối..." }
+        else -> statusMessage.ifBlank { "PC chưa kết nối" }
+    }
 
     Row(
         modifier = modifier
@@ -462,7 +540,7 @@ private fun ConnectionCornerPill(
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = if (isConnected) hostname else "PC chưa kết nối",
+            text = text,
             color = fg,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold

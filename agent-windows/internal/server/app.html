@@ -534,17 +534,30 @@
     <section id="sec-tailscale" class="section">
       <h1 class="sec-title">Tailscale & Mã QR ghép nối</h1>
       <p class="sec-desc">Quét mã QR bằng ứng dụng MonitorBox Lite trên Android (đã đăng nhập cùng mạng Tailscale).</p>
+
+      <div class="card" id="fwAlertCard" style="display:none;border-color:rgba(245,158,11,0.55);background:rgba(245,158,11,0.08);">
+        <h3>
+          <span style="color:var(--amber);">🛡 Cần mở cổng Windows Firewall (TCP 5353) cho Tailscale</span>
+          <button class="btn btn-save btn-sm" onclick="openFirewallOneClick()">Mở Firewall 5353 tự động (1 click)</button>
+        </h3>
+        <div style="font-size:12.5px;color:var(--text);">Windows 11 mặc định chặn kết nối từ điện thoại qua mạng Tailscale vào cổng <code>5353</code>. Bấm nút bên phải và chọn <b>Yes</b> ở hộp thoại Windows để thông kết nối vĩnh viễn.</div>
+      </div>
+
       <div class="card">
         <h3>
           <span>Thông tin kết nối Tailscale</span>
-          <button class="btn btn-sm" onclick="refreshLiveStatus(true)">Làm mới IP Tailscale</button>
+          <div class="row">
+            <button class="btn btn-sm" onclick="openFirewallOneClick()">🛡 Mở Firewall 5353</button>
+            <button class="btn btn-sm" onclick="refreshLiveStatus(true)">Làm mới IP Tailscale</button>
+          </div>
         </h3>
         <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:center;">
           <div class="qr-box"><img id="qrImg" alt="QR Pairing"></div>
           <div style="flex:1;min-width:260px;">
-            <label>Tailscale URL (có thể sửa tay nếu dùng MagicDNS)</label>
+            <div id="urlCandidates" class="row" style="flex-wrap:wrap;margin-bottom:6px;"></div>
+            <label>Tailscale / LAN URL (có thể chọn nhanh ở trên hoặc sửa tay)</label>
             <div class="row">
-              <input type="text" id="tsUrlInput" oninput="refreshQR()">
+              <input type="text" id="tsUrlInput" oninput="userEditedUrl=true;refreshQR()">
               <button class="btn btn-sm" onclick="copyText(document.getElementById('tsUrlInput').value)">Copy</button>
             </div>
             <label>API Token</label>
@@ -661,6 +674,7 @@ let selectedWidgetId = null;
 let selectedScIdx = 0;
 let canvasMode = 'layout';
 let activeCat = 'All';
+let userEditedUrl = false;
 let liveData = { metrics: {}, pcMedia: {}, pushes: [], phones: [], port: '5353', token: '', tailscaleUrl: '' };
 
 function toast(msg) {
@@ -1293,7 +1307,9 @@ async function refreshLiveStatus(forceUrl) {
     document.getElementById('nbPhones').textContent = count;
 
     const urlIn = document.getElementById('tsUrlInput');
-    if (forceUrl || !urlIn.value) {
+    if (forceUrl) userEditedUrl = false;
+    const autoUpgradeToTailscale = !userEditedUrl && d.tailscaleUrl && urlIn.value !== d.tailscaleUrl;
+    if (forceUrl || !urlIn.value || urlIn.value.includes('<') || urlIn.value.includes('127.0.0.1') || autoUpgradeToTailscale) {
       urlIn.value = d.tailscaleUrl;
       refreshQR();
     }
@@ -1302,9 +1318,19 @@ async function refreshLiveStatus(forceUrl) {
       refreshQR();
       renderWebhookSnippets(d.port, d.token);
     }
+    const fwCard = document.getElementById('fwAlertCard');
+    if (fwCard) fwCard.style.display = d.firewallAllowed ? 'none' : 'block';
+
+    const candBox = document.getElementById('urlCandidates');
+    if (candBox && Array.isArray(d.candidateUrls)) {
+      candBox.innerHTML = d.candidateUrls.map(u =>
+        '<button type="button" class="btn btn-sm" onclick="document.getElementById(\'tsUrlInput\').value=\'' + esc(u) + '\';refreshQR()">' +
+        (u.includes('http://100.') ? '🔗 Tailscale: ' : '📶 Wi-Fi LAN: ') + esc(u) + '</button>'
+      ).join('');
+    }
     document.getElementById('tsWarn').textContent = d.tailscaleDetected
-      ? ''
-      : 'Chưa phát hiện IP Tailscale (100.x.y.z). Hãy bật Tailscale trên PC rồi bấm "Làm mới IP Tailscale".';
+      ? '✅ Đã nhận diện IP Tailscale: ' + d.tailscaleIp
+      : (d.lanIp ? '⚠️ Chưa thấy IP Tailscale (100.x.y.z), đang dùng tạm IP Wi-Fi LAN: ' + d.lanIp : '⚠️ Chưa phát hiện IP Tailscale. Hãy bật Tailscale trên PC rồi bấm "Làm mới IP Tailscale".');
 
     if (d.metrics) {
       const pms = d.metrics.pingMs;
@@ -1418,6 +1444,17 @@ async function toggleAutoStart(enabled) {
     body: JSON.stringify({ enabled })
   });
   toast(res.ok ? (enabled ? 'Đã bật khởi động cùng Windows' : 'Đã tắt khởi động cùng Windows') : 'Không thể cập nhật Registry');
+}
+
+async function openFirewallOneClick() {
+  toast('Đang mở hộp thoại xác nhận quyền Windows (UAC)...');
+  const res = await fetch('/api/local/firewall', { method: 'POST' });
+  if (res.ok) {
+    toast('Đã mở cổng Windows Firewall 5353 cho Tailscale!');
+    refreshLiveStatus(false);
+  } else {
+    toast('Không mở được Firewall (bạn có thể đã bấm Cancel ở hộp thoại UAC).');
+  }
 }
 
 async function quitAgent() {

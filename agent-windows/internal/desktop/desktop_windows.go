@@ -9,7 +9,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -138,6 +140,129 @@ func IsAutoStartEnabled() bool {
 	cmd := exec.Command("reg", "query", autoStartRegPath, "/v", autoStartRegName)
 	HideCommandWindow(cmd)
 	return cmd.Run() == nil
+}
+
+var (
+	probeMu       sync.Mutex
+	fwCachePort   string
+	fwCacheVal    bool
+	fwCacheAt     time.Time
+	tsCliCacheVal string
+	tsCliCacheAt  time.Time
+)
+
+// IsFirewallAllowed checks whether a Windows Firewall inbound allow rule for MonitorBox Lite exists (cached 6s).
+func IsFirewallAllowed(port string) bool {
+	probeMu.Lock()
+	if port == fwCachePort && time.Since(fwCacheAt) < 6*time.Second {
+		v := fwCacheVal
+		probeMu.Unlock()
+		return v
+	}
+	probeMu.Unlock()
+
+	ruleName := "MonitorBox Lite " + port
+	cmd := exec.Command("netsh", "advfirewall", "firewall", "show", "rule", "name="+ruleName)
+	HideCommandWindow(cmd)
+	ok := cmd.Run() == nil
+	if !ok {
+		cmd2 := exec.Command("netsh", "advfirewall", "firewall", "show", "rule", "name=MonitorBox Lite")
+		HideCommandWindow(cmd2)
+		ok = cmd2.Run() == nil
+	}
+
+	probeMu.Lock()
+	fwCachePort = port
+	fwCacheVal = ok
+	fwCacheAt = time.Now()
+	probeMu.Unlock()
+	return ok
+}
+
+// AllowFirewallPort prompts UAC once via PowerShell Start-Process -Verb RunAs to open TCP port across all profiles (including Tailscale Public).
+func AllowFirewallPort(port string) error {
+	port = strings.TrimSpace(port)
+	if port == "" {
+		port = "5353"
+	}
+	ruleName := "MonitorBox Lite " + port
+	netshArgs := fmt.Sprintf(`advfirewall firewall add rule name="%s" dir=in action=allow protocol=TCP localport=%s profile=any`, ruleName, port)
+	ps := fmt.Sprintf(`Start-Process -FilePath "netsh.exe" -ArgumentList '%s' -Verb RunAs -WindowStyle Hidden -Wait`, netshArgs)
+	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
+	HideCommandWindow(cmd)
+	err := cmd.Run()
+	probeMu.Lock()
+	fwCacheAt = time.Time{} // invalidate cache immediately
+	probeMu.Unlock()
+	return err
+}
+
+// DetectTailscaleCLI queries tailscale.exe ip -4 (and ipconfig fallback) on Windows Wintun adapters (cached 5s).
+func DetectTailscaleCLI() string {
+	probeMu.Lock()
+	if time.Since(tsCliCacheAt) < 5*time.Second {
+		v := tsCliCacheVal
+		probeMu.Unlock()
+		return v
+	}
+	probeMu.Unlock()
+
+	found := detectTailscaleUncached()
+
+	probeMu.Lock()
+	tsCliCacheVal = found
+	tsCliCacheAt = time.Now()
+	probeMu.Unlock()
+	return found
+}
+
+func detectTailscaleUncached() string {
+	localApp := os.Getenv("LOCALAPPDATA")
+	candidates := []string{
+		`C:\Program Files\Tailscale\tailscale.exe`,
+		`C:\Program Files (x86)\Tailscale\tailscale.exe`,
+	}
+	if localApp != "" {
+		candidates = append(candidates, filepath.Join(localApp, "Tailscale", "tailscale.exe"))
+	}
+	candidates = append(candidates, "tailscale.exe")
+
+	for _, bin := range candidates {
+		cmd := exec.Command(bin, "ip", "-4")
+		HideCommandWindow(cmd)
+		out, err := cmd.Output()
+		if err == nil {
+			for _, rawLine := range strings.Split(string(out), "\n") {
+				line := strings.TrimSpace(rawLine)
+				if isTailscaleIPv4String(line) {
+					return line
+				}
+			}
+		}
+	}
+
+	// Fallback: parse ipconfig output for any 100.64.0.0/10 CGNAT Tailscale address
+	ipCmd := exec.Command("ipconfig")
+	HideCommandWindow(ipCmd)
+	if out, err := ipCmd.Output(); err == nil {
+		for _, field := range strings.Fields(string(out)) {
+			clean := strings.Trim(field, "():;,\r\n")
+			if isTailscaleIPv4String(clean) {
+				return clean
+			}
+		}
+	}
+	return ""
+}
+
+func isTailscaleIPv4String(s string) bool {
+	parts := strings.Split(s, ".")
+	if len(parts) != 4 || parts[0] != "100" {
+		return false
+	}
+	var second int
+	_, err := fmt.Sscanf(parts[1], "%d", &second)
+	return err == nil && second >= 64 && second <= 127
 }
 
 // SetAutoStart enables or disables running MonitorBox Lite at Windows sign-in.

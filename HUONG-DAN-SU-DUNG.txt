@@ -1,5 +1,5 @@
 ====================================================================
-         MONITORBOX LITE v1.0.0 - HƯỚNG DẪN SỬ DỤNG & KẾT NỐI
+         MONITORBOX LITE v1.0.1 - HƯỚNG DẪN SỬ DỤNG & KẾT NỐI
 ====================================================================
 
 MonitorBox Lite biến điện thoại Android (chế độ nằm ngang cố định)
@@ -34,15 +34,16 @@ BƯỚC 2: CHẠY ỨNG DỤNG DESKTOP TRÊN WINDOWS (127.0.0.1:5353)
 --------------------------------------------------------------------
 BƯỚC 3: KẾT NỐI ĐIỆN THOẠI ANDROID (MÀN HÌNH NẰM NGANG)
 --------------------------------------------------------------------
-1. Cài đặt MonitorBox-Lite-v1.0.0.apk lên điện thoại Android.
+1. Cài đặt MonitorBox-Lite-v1.0.1.apk lên điện thoại Android.
 2. Mở ứng dụng — màn hình tự động xoay ngang toàn màn hình với giao
-   diện tối thiểu mặc định (Đồng hồ lớn, Thời tiết, Media, CPU, GPU,
-   RAM, Mạng).
-3. Bấm nút "Tailscale / QR" trên thẻ Media (hoặc chạm nút "PC chưa
-   kết nối" ở góc trên bên phải).
-4. Trên Windows App, mở mục "Tailscale & Mã QR" ở thanh bên trái ->
-   trên điện thoại bấm "Quét mã QR ghép nối nhanh" và hướng camera
-   vào mã QR trên màn hình máy tính.
+   diện tối thiểu mặc định.
+3. Trên Windows App, mở mục "Tailscale & Mã QR" ở thanh bên trái:
+   - Nếu thấy khung vàng cảnh báo Firewall, bấm nút "Mở Firewall 5353
+     tự động (1 click)" và chọn Yes để mở cổng kết nối cho Tailscale.
+   - Mã QR sẽ tự động nhận diện IP Tailscale (http://100.x.y.z:5353).
+4. Trên điện thoại Android, bấm thẳng nút "Quét QR ngay" trên thẻ
+   Media và hướng camera vào mã QR trên màn hình máy tính -> app tự
+   động lưu và kết nối ngay lập tức!
 
 --------------------------------------------------------------------
 BƯỚC 4: TÙY BIẾN BỐ CỤC LƯỚI 12×6 TỪ WINDOWS XUỐNG ĐIỆN THOẠI

@@ -114,6 +114,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/local/settings", s.requireLocal(s.handleLocalGetSettings))
 	mux.HandleFunc("POST /api/local/settings", s.requireLocal(s.handleLocalSaveSettings))
 	mux.HandleFunc("POST /api/local/autostart", s.requireLocal(s.handleLocalAutoStart))
+	mux.HandleFunc("POST /api/local/firewall", s.requireLocal(s.handleLocalFirewall))
 	mux.HandleFunc("POST /api/local/quit", s.requireLocal(s.handleLocalQuit))
 
 	// Authenticated Tailscale / Android / Webhook APIs
@@ -254,9 +255,21 @@ func (s *Server) handleLocalStatus(w http.ResponseWriter, r *http.Request) {
 
 	port := extractPort(listen)
 	tsIP := DetectTailscaleIP()
-	tsURL := fmt.Sprintf("http://%s:%s", tsIP, port)
-	if tsIP == "" {
-		tsURL = fmt.Sprintf("http://<your-tailscale-ip>:%s", port)
+	lanIP := DetectLanIP()
+	chosenIP := tsIP
+	if chosenIP == "" {
+		chosenIP = lanIP
+	}
+	tsURL := fmt.Sprintf("http://127.0.0.1:%s", port)
+	if chosenIP != "" {
+		tsURL = fmt.Sprintf("http://%s:%s", chosenIP, port)
+	}
+	candidates := make([]string, 0, 2)
+	if tsIP != "" {
+		candidates = append(candidates, fmt.Sprintf("http://%s:%s", tsIP, port))
+	}
+	if lanIP != "" && lanIP != tsIP {
+		candidates = append(candidates, fmt.Sprintf("http://%s:%s", lanIP, port))
 	}
 	pushes, notifs := s.webhooks.Snapshot()
 
@@ -267,6 +280,10 @@ func (s *Server) handleLocalStatus(w http.ResponseWriter, r *http.Request) {
 		"phones":            s.ConnectedPhones(),
 		"port":              port,
 		"tailscaleDetected": tsIP != "",
+		"tailscaleIp":       tsIP,
+		"lanIp":             lanIP,
+		"candidateUrls":     candidates,
+		"firewallAllowed":   desktop.IsFirewallAllowed(port),
 		"tailscaleUrl":      tsURL,
 		"token":             token,
 		"metrics":           s.sampler.Sample(r.Context()),
@@ -327,11 +344,14 @@ func (s *Server) handleLocalQR(w http.ResponseWriter, r *http.Request) {
 	s.cfgMu.RUnlock()
 
 	url := strings.TrimSpace(r.URL.Query().Get("url"))
-	if url == "" {
+	if url == "" || strings.Contains(url, "<") {
 		port := extractPort(listen)
-		tsIP := DetectTailscaleIP()
-		if tsIP != "" {
-			url = fmt.Sprintf("http://%s:%s", tsIP, port)
+		ip := DetectTailscaleIP()
+		if ip == "" {
+			ip = DetectLanIP()
+		}
+		if ip != "" {
+			url = fmt.Sprintf("http://%s:%s", ip, port)
 		} else {
 			url = fmt.Sprintf("http://127.0.0.1:%s", port)
 		}
@@ -421,6 +441,17 @@ func (s *Server) handleLocalAutoStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": body.Enabled})
+}
+
+func (s *Server) handleLocalFirewall(w http.ResponseWriter, _ *http.Request) {
+	s.cfgMu.RLock()
+	port := extractPort(s.cfg.Listen)
+	s.cfgMu.RUnlock()
+	if err := desktop.AllowFirewallPort(port); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "firewallAllowed": desktop.IsFirewallAllowed(port)})
 }
 
 func (s *Server) handleLocalTestPush(w http.ResponseWriter, r *http.Request) {
@@ -692,12 +723,44 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 
 func DetectTailscaleIP() string {
 	_, tsNet, _ := net.ParseCIDR("100.64.0.0/10")
+
+	// Layer 1: prefer interfaces explicitly named "Tailscale"
+	if ifaces, err := net.Interfaces(); err == nil {
+		for _, iface := range ifaces {
+			if !strings.Contains(strings.ToLower(iface.Name), "tailscale") {
+				continue
+			}
+			if addrs, err := iface.Addrs(); err == nil {
+				for _, a := range addrs {
+					if ip := extractIPv4(a); ip != nil && tsNet.Contains(ip) {
+						return ip.String()
+					}
+				}
+			}
+		}
+	}
+
+	// Layer 2: scan all system unicast addresses directly (ignores misleading adapter flags on Windows Wintun)
+	if addrs, err := net.InterfaceAddrs(); err == nil {
+		for _, a := range addrs {
+			if ip := extractIPv4(a); ip != nil && tsNet.Contains(ip) {
+				return ip.String()
+			}
+		}
+	}
+
+	// Layer 3 & 4: query tailscale.exe ip -4 and ipconfig fallback on Windows
+	return desktop.DetectTailscaleCLI()
+}
+
+func DetectLanIP() string {
+	_, tsNet, _ := net.ParseCIDR("100.64.0.0/10")
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return ""
 	}
 	for _, iface := range ifaces {
-		if iface.Flags&net.FlagUp == 0 {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
 			continue
 		}
 		addrs, err := iface.Addrs()
@@ -705,23 +768,27 @@ func DetectTailscaleIP() string {
 			continue
 		}
 		for _, a := range addrs {
-			var ip net.IP
-			switch v := a.(type) {
-			case *net.IPNet:
-				ip = v.IP
-			case *net.IPAddr:
-				ip = v.IP
-			}
-			if ip == nil {
-				continue
-			}
-			ip4 := ip.To4()
-			if ip4 != nil && tsNet.Contains(ip4) {
-				return ip4.String()
+			ip := extractIPv4(a)
+			if ip != nil && !ip.IsLoopback() && !tsNet.Contains(ip) && ip.IsPrivate() {
+				return ip.String()
 			}
 		}
 	}
 	return ""
+}
+
+func extractIPv4(a net.Addr) net.IP {
+	var ip net.IP
+	switch v := a.(type) {
+	case *net.IPNet:
+		ip = v.IP
+	case *net.IPAddr:
+		ip = v.IP
+	}
+	if ip == nil {
+		return nil
+	}
+	return ip.To4()
 }
 
 func isLoopback(remoteAddr string) bool {
