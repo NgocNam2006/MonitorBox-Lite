@@ -1,6 +1,6 @@
 # MonitorBox Lite (v2.0)
 
-**MonitorBox Lite** biến điện thoại Android thành màn hình phụ & bảng điều khiển **Cyberpunk Tech HUD** gọn nhẹ cho máy tính Windows, kết nối qua **cùng mạng Wi-Fi (tự quét LAN + 1 chạm ghép nối)** hoặc **Tailscale** với mã **QR**.
+**MonitorBox Lite** biến điện thoại Android thành màn hình phụ & bảng điều khiển **Cyber Tech HUD** gọn nhẹ cho máy tính Windows, kết nối qua **cùng mạng Wi-Fi (tự quét LAN + 1 chạm ghép nối)** hoặc **Tailscale** với mã **QR**.
 
 ## Tính năng nổi bật
 
