@@ -1,16 +1,21 @@
-## MonitorBox Lite v2.0.2 — Ký số Release Keystore cho Android & Xác minh chữ ký số Authenticode + Gói ZIP cho Windows
+## MonitorBox Lite v2.1.0 — Cập nhật giao diện Glassmorphic mới & Mở rộng bộ Widget tiếng Việt toàn diện
 
-### Điểm nâng cấp trong `v2.0.2`
-- **Ký số Android Release Keystore (`MonitorBox-Lite-v2.0.2.apk`):**
-  - Build bản **Release APK** ký bằng Keystore riêng (`monitorbox-release.jks` lưu bảo mật trong GitHub Secrets) và kiểm tra chữ ký tự động bằng `apksigner verify` — giúp cài đặt & cập nhật mượt mà trên Android.
-- **Xác minh & Đóng gói Windows Agent (`MonitorBox-Lite-Windows-v2.0.2.zip` + `.exe`):**
-  - Nhúng đầy đủ thông tin **PE VersionInfo & Manifest (`asInvoker`)** (`winres.json`) vào `monitorbox-agent-windows-amd64.exe`.
-  - Ký số **Authenticode SHA256 + Timestamp DigiCert** bằng `signtool.exe`.
-  - Đính kèm gói **`MonitorBox-Lite-Windows-v2.0.2.zip`** (giúp trình duyệt tải nhanh ít bị cảnh báo hơn tải file `.exe` trần) kèm chứng chỉ `MonitorBox-Lite-Cert.cer` và script `Cai-Chung-Chi-Tin-Cay.bat` (chạy bằng quyền Admin 1 lần để Windows tin cậy tuyệt đối chữ ký số của ứng dụng).
+### Điểm nâng cấp giao diện & tính năng trong `v2.1.0`
+- **Giao diện tối giản Glassmorphic mới trên Android:**
+  - Nền tối sâu (`#06080b`) kết hợp hiệu ứng ánh sáng tỏa dịu (`Ambient Radial Glow`) và các thẻ kính mờ (`rgba(255,255,255,0.05)`) viền mảnh tinh tế, hiển thị sắc nét và dịu mắt hơn khi đặt làm màn hình phụ.
+- **Mở rộng bộ Widget mới (100% Việt hóa):**
+  - **📆 Tiến trình thời gian (`progress`):** Hiển thị % đã trôi qua của Ngày, Tuần, Tháng, Năm.
+  - **⏳ Đếm ngược (`countdown`):** Đếm ngược ngày/giờ/phút tới sự kiện quan trọng tự chọn.
+  - **⏲️ Hẹn giờ nhanh (`timer`):** Chạm 1 lần để đếm ngược theo các mốc `1p, 3p, 5p, 10p, 15p, 25p`.
+  - **💧 Uống nước (`water`):** Theo dõi lượng nước uống hàng ngày (`ml`) với nút cộng nhanh `+200`, `+350`, `+500`.
+  - **🌦️ Dự báo thời tiết (`forecast`):** Dự báo nhiệt độ các khung giờ tiếp theo.
+  - **🌅 Mặt trời & Mặt trăng (`sun`):** Giờ Mặt trời mọc/lặn, thời gian ban ngày còn lại & pha trăng.
+  - **📶 Thanh phổ âm thanh (`spectrum`):** Widget phổ âm thanh 24 cột thời gian thực từ âm thanh máy tính.
+- Tiếp tục duy trì ký số **Release Keystore Android** và **Authenticode Windows + gói ZIP**.
 
 ### Các tệp đính kèm
-- `MonitorBox-Lite-Windows-v2.0.2.zip` *(khuyên tải trên trình duyệt)*
+- `MonitorBox-Lite-Windows-v2.1.0.zip` *(khuyên tải trên trình duyệt)*
 - `monitorbox-agent-windows-amd64.exe`
-- `MonitorBox-Lite-v2.0.2.apk` *(bản Release đã ký Keystore)*
+- `MonitorBox-Lite-v2.1.0.apk` *(bản Release đã ký Keystore)*
 - `HUONG-DAN-SU-DUNG.txt`
 - `config.example.json` & `SHA256SUMS.txt`

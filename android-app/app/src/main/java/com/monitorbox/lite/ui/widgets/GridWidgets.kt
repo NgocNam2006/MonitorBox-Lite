@@ -333,7 +333,7 @@ fun MediaWidgetTile(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, mediaAccent.copy(alpha = 0.30f))
+        border = BorderStroke(1.dp, CardBorder)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             // Underlying media player surface (dimmed when PC disconnected & no phone music)
@@ -664,35 +664,14 @@ fun MetricWidgetTile(
         else -> kind.uppercase()
     })
 
-    val glowTransition = rememberInfiniteTransition(label = "cardGlow")
-    val glowAlpha by glowTransition.animateFloat(
-        initialValue = 0.24f,
-        targetValue = 0.52f,
-        animationSpec = infiniteRepeatable(tween(2400), RepeatMode.Reverse),
-        label = "borderAlpha"
-    )
-
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, accent.copy(alpha = if (isConnected) glowAlpha else 0.22f))
+        border = BorderStroke(1.dp, CardBorder)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Subtle Tech HUD top glow accent bar
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.45f)
-                    .height(2.dp)
-                    .align(Alignment.TopStart)
-                    .padding(start = 14.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(accent.copy(alpha = 0.85f), Color.Transparent)
-                        )
-                    )
-            )
-            // Live filled sparkline area chart anchored at bottom (matching reference photo)
+            // Live filled sparkline area chart anchored at bottom (PhoneBox style)
             if (isConnected) {
                 val series = remember(history, kind, metrics) {
                     val src = if (history.size >= 2) history.takeLast(32) else listOf(metrics, metrics)

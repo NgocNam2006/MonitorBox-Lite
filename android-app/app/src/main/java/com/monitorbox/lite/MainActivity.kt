@@ -87,8 +87,8 @@ import com.monitorbox.lite.ui.theme.AccentGreen
 import com.monitorbox.lite.ui.theme.AccentTeal
 import com.monitorbox.lite.ui.theme.BgDark
 import com.monitorbox.lite.ui.theme.BgSlate
+import com.monitorbox.lite.ui.theme.CardBorder
 import com.monitorbox.lite.ui.theme.CardDark
-import com.monitorbox.lite.ui.theme.HudGridLine
 import com.monitorbox.lite.ui.theme.MonitorBoxTheme
 import com.monitorbox.lite.ui.theme.TextMuted
 import com.monitorbox.lite.ui.widgets.AnalogClockWidgetTile
@@ -98,13 +98,20 @@ import com.monitorbox.lite.ui.widgets.BigButtonWidgetTile
 import com.monitorbox.lite.ui.widgets.CalendarWidgetTile
 import com.monitorbox.lite.ui.widgets.ChartWidgetTile
 import com.monitorbox.lite.ui.widgets.ClockWidgetTile
+import com.monitorbox.lite.ui.widgets.CountdownWidgetTile
 import com.monitorbox.lite.ui.widgets.DisksWidgetTile
+import com.monitorbox.lite.ui.widgets.ForecastWidgetTile
 import com.monitorbox.lite.ui.widgets.GaugeWidgetTile
 import com.monitorbox.lite.ui.widgets.LaptopBatteryWidgetTile
 import com.monitorbox.lite.ui.widgets.MediaWidgetTile
 import com.monitorbox.lite.ui.widgets.MemoryWidgetTile
 import com.monitorbox.lite.ui.widgets.MetersWidgetTile
 import com.monitorbox.lite.ui.widgets.PhotoWidgetTile
+import com.monitorbox.lite.ui.widgets.QuickTimerWidgetTile
+import com.monitorbox.lite.ui.widgets.SpectrumWidgetTile
+import com.monitorbox.lite.ui.widgets.SunMoonWidgetTile
+import com.monitorbox.lite.ui.widgets.TimeProgressWidgetTile
+import com.monitorbox.lite.ui.widgets.WaterIntakeWidgetTile
 import com.monitorbox.lite.ui.widgets.MetricWidgetTile
 import com.monitorbox.lite.ui.widgets.NetworkWidgetTile
 import com.monitorbox.lite.ui.widgets.NotesWidgetTile
@@ -359,9 +366,9 @@ class MainActivity : ComponentActivity() {
             "slate" -> Brush.radialGradient(listOf(Color(0xFF150E2E), BgSlate))
             else -> Brush.radialGradient(listOf(Color(0xFF0E0822), BgDark))
         }
-        val effectiveBgAlpha = if (appearance.visualizerEnabled && appearance.bgOpacity > 88) 0.78f
-            else (appearance.bgOpacity.coerceIn(40, 100) / 100f)
-        val cardColor = CardDark.copy(alpha = effectiveBgAlpha)
+        val effectiveBgAlpha = if (appearance.visualizerEnabled && appearance.bgOpacity > 88) 0.055f
+            else ((appearance.bgOpacity.coerceIn(40, 100) / 100f) * 0.075f)
+        val cardColor = Color.White.copy(alpha = effectiveBgAlpha)
         val cornerRadius = appearance.cornerRadius.coerceIn(8, 32).dp
         val gap = appearance.widgetSpacing.coerceIn(4, 20).dp
         val accent = parseHexColor(appearance.accentColor, AccentTeal)
@@ -370,21 +377,24 @@ class MainActivity : ComponentActivity() {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(bgBrush)
+                .background(if (appearance.theme == "slate") BgSlate else BgDark)
         ) {
-            // Subtle Tech HUD grid lines behind visualizer & widgets
+            // PhoneBox signature ambient radial glow behind cards
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val step = 36.dp.toPx()
-                var x = 0f
-                while (x < size.width) {
-                    drawLine(HudGridLine.copy(alpha = 0.45f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
-                    x += step
-                }
-                var y = 0f
-                while (y < size.height) {
-                    drawLine(HudGridLine.copy(alpha = 0.45f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-                    y += step
-                }
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.16f), Color.Transparent),
+                        center = Offset(size.width * 0.78f, size.height * 0.30f),
+                        radius = size.maxDimension * 0.65f
+                    )
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.06f), Color.Transparent),
+                        center = Offset(size.width * 0.10f, size.height * 1.0f),
+                        radius = size.maxDimension * 0.55f
+                    )
+                )
             }
 
             // Bass audio visualizer sits BEHIND all widgets (only animates when music is playing)
@@ -683,6 +693,53 @@ class MainActivity : ComponentActivity() {
                                 cardColor = cardColor,
                                 cornerRadius = cornerRadius,
                                 onPowerAction = { agentClient.runPowerAction(it) },
+                                modifier = tileMod
+                            )
+                            "progress" -> TimeProgressWidgetTile(
+                                widget = w,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "countdown" -> CountdownWidgetTile(
+                                widget = w,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "timer" -> QuickTimerWidgetTile(
+                                widget = w,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "water", "water-intake" -> WaterIntakeWidgetTile(
+                                widget = w,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "forecast" -> ForecastWidgetTile(
+                                widget = w,
+                                city = city,
+                                weather = weather,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                onChangeCityClick = { showWeatherDialog = true },
+                                modifier = tileMod
+                            )
+                            "sun" -> SunMoonWidgetTile(
+                                widget = w,
+                                city = city,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "spectrum" -> SpectrumWidgetTile(
+                                widget = w,
+                                spectrum = audioSpectrum,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
                                 modifier = tileMod
                             )
                         }
