@@ -15,8 +15,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -354,7 +352,6 @@ class MainActivity : ComponentActivity() {
 
         val activePages: List<PageLayout> = pages.ifEmpty { listOf(com.monitorbox.lite.data.model.minimalDefaultPage()) }
         val pagerState = rememberPagerState(pageCount = { activePages.size })
-        val coroutineScope = rememberCoroutineScope()
 
         LaunchedEffect(gotoEvent) {
             val target = gotoEvent?.first ?: return@LaunchedEffect
@@ -436,12 +433,7 @@ class MainActivity : ComponentActivity() {
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical))
                     .offset(x = shiftX, y = shiftY)
-                    .padding(
-                        start = 10.dp,
-                        end = 10.dp,
-                        top = 8.dp,
-                        bottom = if (activePages.size > 1) 34.dp else 8.dp
-                    )
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
             ) { pageIndex ->
                 val page = activePages[pageIndex]
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -827,38 +819,17 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                        .padding(bottom = 6.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0xB3090C12))
-                        .border(1.dp, CardBorder, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    activePages.forEachIndexed { idx, pg ->
+                    repeat(activePages.size) { idx ->
                         val active = idx == pagerState.currentPage
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (active) accent.copy(alpha = 0.22f) else Color.Transparent)
-                                .border(
-                                    1.dp,
-                                    if (active) accent.copy(alpha = 0.55f) else Color.Transparent,
-                                    RoundedCornerShape(999.dp)
-                                )
-                                .clickable {
-                                    coroutineScope.launch { pagerState.animateScrollToPage(idx) }
-                                }
-                                .padding(horizontal = 10.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = pg.name.ifBlank { "Trang ${idx + 1}" },
-                                color = if (active) accent else TextMuted,
-                                fontSize = 11.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1
-                            )
-                        }
+                                .size(width = if (active) 16.dp else 6.dp, height = 6.dp)
+                                .clip(CircleShape)
+                                .background(if (active) accent else TextMuted.copy(alpha = 0.35f))
+                        )
                     }
                 }
             }
