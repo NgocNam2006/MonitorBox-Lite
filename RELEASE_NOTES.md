@@ -1,17 +1,12 @@
-## MonitorBox Lite v2.0 — Việt hóa toàn bộ, Đổi màu Giờ/Phút Đồng hồ, Căn lề an toàn mọi màn hình & Hiệu ứng Cyberpunk mượt mà
+## MonitorBox Lite v2.0.1 — Tùy chọn Pin Laptop / Pin Điện thoại trên Widget Đồng hồ
 
-### Điểm nâng cấp lớn trong `v2.0`
-- **Việt hóa toàn bộ ứng dụng (trên cả Windows & Android):**
-  - Toàn bộ danh sách Widget trên trình chỉnh sửa Windows (`Đồng hồ & Thời tiết`, `Trình phát nhạc`, `Bộ nhớ (RAM & VRAM)`, `Tốc độ Tải xuống`, `Tốc độ Tải lên`, `Độ trễ Ping`, `Ảnh / GIF`, `Tiến trình PC`, v.v.) và các nhãn trên Android đều đã được Việt hóa đồng nhất.
-- **Widget Đồng hồ thêm chỉnh màu riêng cho Giờ (`HH`) và Phút (`mm`):**
-  - Tùy chỉnh độc lập **Màu chữ Giờ**, **Màu chữ Phút** và **Màu Giây/Viền** ngay trên bảng điều khiển Windows.
-- **Tự động căn giới hạn theo từng màn hình trên Mobile:**
-  - Áp dụng `WindowInsets.safeDrawing` (tự tránh camera đục lỗ, tai thỏ, viền bo cong, thanh điều hướng) và tính toán giới hạn kéo thả viên thuốc kết nối theo đúng kích thước màn hình thực tế để không bị khuất ở mép màn hình.
-- **Hiệu ứng & Trực quan hơn:**
-  - Viền thẻ thông số phát sáng nhịp thở nhẹ nhàng (`rememberInfiniteTransition`) khi đang kết nối, thanh tiến trình RAM/VRAM chuyển động mượt (`animateFloatAsState`).
+### Điểm cập nhật trong `v2.0.1`
+- **Tùy chọn nguồn Pin trên Widget Đồng hồ (`clock`):**
+  - Trong trình chỉnh sửa trên Windows, bạn có thể chọn hiển thị **Pin Laptop (Máy tính)**, **Pin Điện thoại**, hoặc **Ẩn pin** ngay trên dòng trạng thái của đồng hồ.
+- Bao gồm toàn bộ nâng cấp từ `v2.0` (Việt hóa toàn bộ app, chỉnh màu riêng Giờ & Phút, căn lề an toàn `safeDrawing`, hiệu ứng Cyberpunk mượt mà).
 
 ### Các tệp đính kèm
 - `monitorbox-agent-windows-amd64.exe`
-- `MonitorBox-Lite-v2.0.apk`
+- `MonitorBox-Lite-v2.0.1.apk`
 - `HUONG-DAN-SU-DUNG.txt`
 - `config.example.json` & `SHA256SUMS.txt`

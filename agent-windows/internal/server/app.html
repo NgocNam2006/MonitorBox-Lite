@@ -1287,6 +1287,9 @@ function renderInspector() {
       optTag('battery','Pin Laptop (%)',curM) + '</select>';
     html += '<label>Nhãn tiêu đề</label><input type="text" value="' + esc(w.options.label || '') + '" oninput="setWOpt(\'label\', this.value)">';
   } else if (w.type === 'clock') {
+    const bs = w.options.batterySource || 'laptop';
+    html += '<label>Hiển thị % Pin trên đồng hồ</label><select onchange="setWOpt(\'batterySource\', this.value)">' +
+      optTag('laptop','Pin Laptop (Máy tính)',bs) + optTag('phone','Pin Điện thoại',bs) + optTag('none','Ẩn pin',bs) + '</select>';
     html += swOpt('showSeconds', 'Hiển thị giây (:ss)', w.options.showSeconds !== false);
     html += swOpt('showDate', 'Hiển thị thứ & ngày tháng', w.options.showDate !== false);
     html += swOpt('showWeather', 'Hiển thị dòng thời tiết bên dưới', w.options.showWeather !== false);

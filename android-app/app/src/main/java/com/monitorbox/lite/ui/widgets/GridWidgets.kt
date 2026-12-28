@@ -105,6 +105,8 @@ fun ClockWidgetTile(
     statusText: String,
     hostname: String,
     laptopBattery: BatterySnapshot,
+    phoneBatteryLevel: Int = -1,
+    phoneCharging: Boolean = false,
     city: WeatherCity,
     weather: WeatherInfo?,
     onChangeCityClick: () -> Unit,
@@ -171,18 +173,25 @@ fun ClockWidgetTile(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (isConnected && laptopBattery.hasLaptop && laptopBattery.laptopLevel in 0..100) {
+                val batSource = widget.optString("batterySource", "laptop").lowercase()
+                val showBat = when (batSource) {
+                    "none" -> false
+                    "phone" -> phoneBatteryLevel in 0..100
+                    else -> isConnected && laptopBattery.hasLaptop && laptopBattery.laptopLevel in 0..100
+                }
+                if (showBat) {
                     Spacer(modifier = Modifier.width(6.dp))
-                    val batCharging = laptopBattery.laptopCharging || laptopBattery.laptopPlugged
+                    val batLevel = if (batSource == "phone") phoneBatteryLevel else laptopBattery.laptopLevel
+                    val batCharging = if (batSource == "phone") phoneCharging else (laptopBattery.laptopCharging || laptopBattery.laptopPlugged)
                     val batColor = when {
-                        laptopBattery.laptopLevel <= 20 -> AccentRed
+                        batLevel <= 20 -> AccentRed
                         batCharging -> AccentTeal
                         else -> AccentGreen
                     }
                     val batIcon = when {
                         batCharging -> Icons.Rounded.BatteryChargingFull
-                        laptopBattery.laptopLevel > 65 -> Icons.Rounded.BatteryFull
-                        laptopBattery.laptopLevel > 25 -> Icons.Rounded.Battery5Bar
+                        batLevel > 65 -> Icons.Rounded.BatteryFull
+                        batLevel > 25 -> Icons.Rounded.Battery5Bar
                         else -> Icons.Rounded.Battery2Bar
                     }
                     Row(
@@ -201,7 +210,7 @@ fun ClockWidgetTile(
                         )
                         Spacer(modifier = Modifier.width(2.dp))
                         Text(
-                            text = "${laptopBattery.laptopLevel}%",
+                            text = "${batLevel}%",
                             color = batColor,
                             fontSize = if (compact) 10.sp else 11.5.sp,
                             fontWeight = FontWeight.Bold,

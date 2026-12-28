@@ -255,9 +255,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun readBatteryPercent(): Int {
-        val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return -1
-        return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    private fun readBatteryInfo(): Pair<Int, Boolean> {
+        val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return -1 to false
+        val lvl = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        return lvl to bm.isCharging
     }
 
     @Composable
@@ -324,6 +325,14 @@ class MainActivity : ComponentActivity() {
         }
         val shiftX = when (shiftStep) { 1 -> 2.dp; 3 -> (-2).dp; else -> 0.dp }
         val shiftY = when (shiftStep) { 2 -> 2.dp; 3 -> (-1).dp; else -> 0.dp }
+
+        var phoneBattery by remember { mutableStateOf(readBatteryInfo()) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                phoneBattery = readBatteryInfo()
+                delay(25_000L)
+            }
+        }
 
         val activePages: List<PageLayout> = pages.ifEmpty { listOf(com.monitorbox.lite.data.model.minimalDefaultPage()) }
         val pagerState = rememberPagerState(pageCount = { activePages.size })
@@ -413,6 +422,8 @@ class MainActivity : ComponentActivity() {
                                 statusText = statusMessage,
                                 hostname = hostname,
                                 laptopBattery = metrics.batteries,
+                                phoneBatteryLevel = phoneBattery.first,
+                                phoneCharging = phoneBattery.second,
                                 city = city,
                                 weather = weather,
                                 onChangeCityClick = { showWeatherDialog = true },
