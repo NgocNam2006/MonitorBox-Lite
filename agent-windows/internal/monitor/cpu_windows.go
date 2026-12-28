@@ -173,10 +173,6 @@ func readBaseMaxGHz() float64 {
 	return round2(float64(sumMax) / float64(valid) / 1000.0)
 }
 
-func round1(v float64) float64 {
-	return float64(int(v*10+0.5)) / 10.0
-}
-
 // readCPUTempC tries multiple non-admin & admin sources:
 // 1. Native PDH Thermal Zone counter
 // 2. LibreHardwareMonitor local web server (127.0.0.1:8085/data.json)
