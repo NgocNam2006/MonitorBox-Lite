@@ -82,6 +82,10 @@ func (w *windowsController) Execute(_ context.Context, cmd Command) error {
 		tapKey(vkVolumeUp)
 	case "vol_down":
 		tapKey(vkVolumeDown)
+	case "seek_back":
+		seekWindowsSMTC(-10)
+	case "seek_fwd":
+		seekWindowsSMTC(10)
 	default:
 		return fmt.Errorf("unsupported media action: %s", cmd.Action)
 	}
@@ -89,6 +93,25 @@ func (w *windowsController) Execute(_ context.Context, cmd Command) error {
 	w.lastAt = time.Time{} // refresh on next tick
 	w.mu.Unlock()
 	return nil
+}
+
+func seekWindowsSMTC(deltaSec int) {
+	ps := fmt.Sprintf(`
+$ErrorActionPreference = 'SilentlyContinue'
+[void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+$mgr = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync().GetAwaiter().GetResult()
+$s = $mgr.GetCurrentSession()
+if ($null -eq $s) { exit 0 }
+$tl = $s.GetTimelineProperties()
+if ($null -eq $tl) { exit 0 }
+$cur = $tl.Position.Ticks
+$delta = [TimeSpan]::FromSeconds(%d).Ticks
+$next = [Math]::Max($tl.StartTime.Ticks, [Math]::Min($tl.EndTime.Ticks, $cur + $delta))
+$null = $s.TryChangePlaybackPositionAsync([long]$next).GetAwaiter().GetResult()
+`, deltaSec)
+	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
+	desktop.HideCommandWindow(cmd)
+	_ = cmd.Run()
 }
 
 func tapKey(vk byte) {

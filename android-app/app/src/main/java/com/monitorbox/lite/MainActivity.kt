@@ -342,8 +342,8 @@ class MainActivity : ComponentActivity() {
         }
 
         val bgBrush = when (appearance.theme) {
-            "slate" -> Brush.radialGradient(listOf(Color(0xFF0E1A22), BgSlate))
-            else -> Brush.radialGradient(listOf(Color(0xFF071317), BgDark))
+            "slate" -> Brush.radialGradient(listOf(Color(0xFF150E2E), BgSlate))
+            else -> Brush.radialGradient(listOf(Color(0xFF0E0822), BgDark))
         }
         val effectiveBgAlpha = if (appearance.visualizerEnabled && appearance.bgOpacity > 88) 0.78f
             else (appearance.bgOpacity.coerceIn(40, 100) / 100f)
@@ -451,6 +451,12 @@ class MainActivity : ComponentActivity() {
                                 onPrev = { isPhone ->
                                     if (isPhone) PhoneMediaMonitor.previous() else agentClient.sendMediaCommand("prev")
                                 },
+                                onSeekBack = { isPhone ->
+                                    if (isPhone) PhoneMediaMonitor.seekBy(-10_000L) else agentClient.sendMediaCommand("seek_back")
+                                },
+                                onSeekForward = { isPhone ->
+                                    if (isPhone) PhoneMediaMonitor.seekBy(10_000L) else agentClient.sendMediaCommand("seek_fwd")
+                                },
                                 onVolumeDown = { isPhone ->
                                     if (isPhone) PhoneMediaMonitor.adjustVolume(false) else agentClient.sendMediaCommand("vol_down")
                                 },
@@ -461,6 +467,18 @@ class MainActivity : ComponentActivity() {
                             )
                             "stat" -> MetricWidgetTile(
                                 widget = w,
+                                isConnected = isConnected,
+                                metrics = metrics,
+                                history = metricsHistory,
+                                speedUnit = speedUnit,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "net_down", "net_up", "ping" -> MetricWidgetTile(
+                                widget = w.copy(
+                                    options = w.options + ("metric" to w.type)
+                                ),
                                 isConnected = isConnected,
                                 metrics = metrics,
                                 history = metricsHistory,

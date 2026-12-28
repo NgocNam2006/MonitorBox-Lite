@@ -103,6 +103,13 @@ object PhoneMediaMonitor {
         pickPrimaryController()?.transportControls?.skipToPrevious()
     }
 
+    fun seekBy(deltaMs: Long) {
+        val c = pickPrimaryController() ?: return
+        val curPos = c.playbackState?.position ?: 0L
+        val nextPos = (curPos + deltaMs).coerceAtLeast(0L)
+        c.transportControls.seekTo(nextPos)
+    }
+
     fun adjustVolume(raise: Boolean) {
         val ctx = appContext ?: return
         val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return

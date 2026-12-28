@@ -24,7 +24,7 @@ import (
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/webhook"
 )
 
-var version = "v1.2.7"
+var version = "v1.2.8"
 
 func main() {
 	defaultCfg := "config.json"

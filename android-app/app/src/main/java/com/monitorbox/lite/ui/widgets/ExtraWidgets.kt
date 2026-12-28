@@ -215,10 +215,21 @@ fun BatteriesWidgetTile(
     modifier: Modifier = Modifier
 ) {
     val scope = widget.optString("scope", "all")
-    val list = if (scope == "peripherals") {
-        batteries.devices.filter { it.kind != "laptop" }
-    } else {
-        batteries.devices
+    val showLaptop = widget.optBool("showLaptop", true) && scope != "peripherals"
+    val showHeadphones = widget.optBool("showHeadphones", true)
+    val showMouse = widget.optBool("showMouse", true)
+    val showKeyboard = widget.optBool("showKeyboard", true)
+    val showController = widget.optBool("showController", true)
+
+    val list = batteries.devices.filter { dev ->
+        when (dev.kind) {
+            "laptop" -> showLaptop
+            "headphones" -> showHeadphones
+            "mouse" -> showMouse
+            "keyboard" -> showKeyboard
+            "controller" -> showController
+            else -> showController
+        }
     }
 
     Card(
@@ -283,7 +294,15 @@ private fun BatteryDeviceRow(dev: DeviceBattery) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Icon(icon, contentDescription = null, tint = col, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(7.dp))
-                Text(dev.name, color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = dev.name,
+                    color = TextPrimary,
+                    fontSize = 12.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    softWrap = true,
+                    maxLines = 2
+                )
             }
             Text(
                 text = "${dev.level}%" + if (dev.charging) " ⚡" else "",

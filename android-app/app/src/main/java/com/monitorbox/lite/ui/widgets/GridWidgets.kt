@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -117,114 +118,125 @@ fun ClockWidgetTile(
     val secStr = remember(nowMs) { SimpleDateFormat("ss", Locale.getDefault()).format(Date(nowMs)) }
     val dateStr = remember(nowMs) { formatVietnameseDate(nowMs) }
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.Center
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        // Top status line: dot + PC status + phone battery %
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.clickable { onStatusClick() }
+        val wDp = maxWidth.value
+        val hDp = maxHeight.value
+        val compact = hDp < 135f || wDp < 240f
+        val timeSp = (minOf(wDp * 0.23f, hDp * 0.42f)).coerceIn(28f, 76f).sp
+        val secSp = (timeSp.value * 0.30f).coerceIn(11f, 23f).sp
+        val metaSp = if (compact) 10.5.sp else 13.sp
+        val dateSp = if (compact) 11.5.sp else 16.sp
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(if (isConnected) AccentGreen else AccentRed)
-            )
-            Spacer(modifier = Modifier.width(7.dp))
-            Text(
-                text = if (isConnected) hostname else statusText.ifBlank { "PC chưa kết nối" },
-                color = TextMuted,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium
-            )
-            if (isConnected && laptopBattery.hasLaptop && laptopBattery.laptopLevel in 0..100) {
-                Text(text = "  ·  ", color = TextMuted, fontSize = 13.sp)
-                Icon(
-                    imageVector = Icons.Default.BatteryStd,
-                    contentDescription = null,
-                    tint = if (laptopBattery.laptopLevel <= 20) AccentAmber else AccentGreen,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(2.dp))
-                Text(
-                    text = "${laptopBattery.laptopLevel}%" + if (laptopBattery.laptopCharging || laptopBattery.laptopPlugged) " ⚡" else "",
-                    color = TextMuted,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
-
-        // Giant digital time + top-aligned seconds with tabular numerals
-        Row(verticalAlignment = Alignment.Top) {
-            Text(
-                text = timeStr,
-                color = TextPrimary,
-                fontSize = 76.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-2).sp,
-                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
-            )
-            if (showSeconds) {
-                Text(
-                    text = secStr,
-                    color = AccentTeal.copy(alpha = 0.85f),
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                    modifier = Modifier.padding(start = 8.dp, top = 14.dp)
-                )
-            }
-        }
-
-        if (showDate) {
-            Text(
-                text = dateStr,
-                color = TextMuted,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
-
-        if (showWeather) {
-            Spacer(modifier = Modifier.height(6.dp))
+            // Top status line: dot + PC status + laptop battery %
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onChangeCityClick() }
-                    .padding(vertical = 3.dp, horizontal = 2.dp)
+                modifier = Modifier.clickable { onStatusClick() }
             ) {
-                Text(text = "•  ", color = TextMuted, fontSize = 15.sp)
-                if (weather != null) {
-                    Text(
-                        text = String.format(Locale.US, "%.0f°", weather.tempC),
-                        color = TextPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
+                Box(
+                    modifier = Modifier
+                        .size(if (compact) 6.dp else 8.dp)
+                        .clip(CircleShape)
+                        .background(if (isConnected) AccentGreen else AccentRed)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = if (isConnected) hostname else statusText.ifBlank { "PC chưa kết nối" },
+                    color = TextMuted,
+                    fontSize = metaSp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (isConnected && laptopBattery.hasLaptop && laptopBattery.laptopLevel in 0..100) {
+                    Text(text = " · ", color = TextMuted, fontSize = metaSp)
+                    Icon(
+                        imageVector = Icons.Default.BatteryStd,
+                        contentDescription = null,
+                        tint = if (laptopBattery.laptopLevel <= 20) AccentAmber else AccentGreen,
+                        modifier = Modifier.size(if (compact) 12.dp else 14.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(2.dp))
                     Text(
-                        text = "${weather.description} · ${city.name}",
+                        text = "${laptopBattery.laptopLevel}%" + if (laptopBattery.laptopCharging || laptopBattery.laptopPlugged) "⚡" else "",
                         color = TextMuted,
-                        fontSize = 14.sp
+                        fontSize = metaSp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false
                     )
-                } else {
+                }
+            }
+
+            // Giant digital time + top-aligned seconds with tabular numerals
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    text = timeStr,
+                    color = TextPrimary,
+                    fontSize = timeSp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-1.5).sp,
+                    lineHeight = (timeSp.value * 1.02f).sp,
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1
+                )
+                if (showSeconds) {
                     Text(
-                        text = "--°  ",
-                        color = TextPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
+                        text = secStr,
+                        color = AccentTeal.copy(alpha = 0.90f),
+                        fontSize = secSp,
+                        fontWeight = FontWeight.SemiBold,
+                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.padding(start = 6.dp, top = (timeSp.value * 0.14f).dp)
                     )
-                    Text(
-                        text = "Đang tải... (${city.name})",
-                        color = TextMuted,
-                        fontSize = 14.sp
-                    )
+                }
+            }
+
+            if (showDate && hDp >= 100f) {
+                Text(
+                    text = dateStr,
+                    color = TextMuted,
+                    fontSize = dateSp,
+                    fontWeight = FontWeight.Medium,
+                    softWrap = true
+                )
+            }
+
+            if (showWeather && hDp >= 125f) {
+                Spacer(modifier = Modifier.height(if (compact) 2.dp else 5.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onChangeCityClick() }
+                        .padding(vertical = 2.dp, horizontal = 2.dp)
+                ) {
+                    if (weather != null) {
+                        Text(
+                            text = String.format(Locale.US, "%.0f°  %s · %s", weather.tempC, weather.description, city.name),
+                            color = TextPrimary.copy(alpha = 0.9f),
+                            fontSize = if (compact) 11.sp else 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            softWrap = true,
+                            maxLines = 2
+                        )
+                    } else {
+                        Text(
+                            text = "--° · ${city.name}",
+                            color = TextMuted,
+                            fontSize = if (compact) 11.sp else 14.sp,
+                            softWrap = true,
+                            maxLines = 2
+                        )
+                    }
                 }
             }
         }
@@ -253,6 +265,8 @@ fun MediaWidgetTile(
     onPlayPause: (isPhone: Boolean) -> Unit,
     onNext: (isPhone: Boolean) -> Unit,
     onPrev: (isPhone: Boolean) -> Unit,
+    onSeekBack: (isPhone: Boolean) -> Unit = {},
+    onSeekForward: (isPhone: Boolean) -> Unit = {},
     onVolumeDown: (isPhone: Boolean) -> Unit,
     onVolumeUp: (isPhone: Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -397,14 +411,24 @@ fun MediaWidgetTile(
                     if (showVolume) {
                         SmallMediaBtn(Icons.Default.VolumeDown) { onVolumeDown(isPhone) }
                     }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFF16132A))
+                            .border(1.dp, AccentTeal.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                            .clickable { onSeekBack(isPhone) }
+                            .padding(horizontal = 9.dp, vertical = 6.dp)
+                    ) {
+                        Text("-10s", color = AccentTeal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                     SmallMediaBtn(Icons.Default.SkipPrevious) { onPrev(isPhone) }
                     FilledTonalIconButton(
                         onClick = { onPlayPause(isPhone) },
                         modifier = Modifier.size(46.dp),
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = Color.White,
-                            contentColor = Color(0xFF0A1016)
+                            containerColor = AccentTeal,
+                            contentColor = Color(0xFF04030B)
                         )
                     ) {
                         Icon(
@@ -414,6 +438,16 @@ fun MediaWidgetTile(
                         )
                     }
                     SmallMediaBtn(Icons.Default.SkipNext) { onNext(isPhone) }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFF16132A))
+                            .border(1.dp, AccentTeal.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                            .clickable { onSeekForward(isPhone) }
+                            .padding(horizontal = 9.dp, vertical = 6.dp)
+                    ) {
+                        Text("+10s", color = AccentTeal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                     if (showVolume) {
                         SmallMediaBtn(Icons.Default.VolumeUp) { onVolumeUp(isPhone) }
                     }
@@ -567,14 +601,17 @@ fun MetricWidgetTile(
         "cpu" -> AccentTeal
         "gpu" -> AccentLime
         "ram" -> AccentPurple
-        "net" -> AccentAmber
+        "net", "net_up" -> AccentAmber
+        "net_down" -> AccentTeal
         else -> AccentCyan
     }
     val accent = parseHexColor(widget.optString("color", ""), defaultColor)
     val label = widget.optString("label", when (kind) {
         "net" -> "Mạng"
+        "net_down" -> "DOWNLOAD"
+        "net_up" -> "UPLOAD"
         "disk" -> "Ổ cứng"
-        "ping" -> "Ping"
+        "ping" -> "PING"
         else -> kind.uppercase()
     })
 
@@ -610,6 +647,8 @@ fun MetricWidgetTile(
                             "disk" -> (m.diskUsedPercent / 100.0).toFloat().coerceIn(0f, 1f)
                             "ping" -> if (m.pingMs >= 0) (m.pingMs / 150.0).toFloat().coerceIn(0.05f, 1f) else 0.05f
                             "battery" -> (m.batteries.laptopLevel.coerceAtLeast(0) / 100f).coerceIn(0f, 1f)
+                            "net_down" -> (m.netDownMbps / 100.0).toFloat().coerceIn(0.04f, 1f)
+                            "net_up" -> (m.netUpMbps / 50.0).toFloat().coerceIn(0.04f, 1f)
                             else -> ((m.netDownMbps + m.netUpMbps) / 100.0).toFloat().coerceIn(0.04f, 1f)
                         }
                     }
@@ -706,12 +745,12 @@ fun MetricWidgetTile(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = mainVal,
                                 color = TextPrimary,
-                                fontSize = 24.sp,
+                                fontSize = 23.sp,
                                 fontWeight = FontWeight.Bold,
                                 style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                                 maxLines = 1
@@ -724,11 +763,14 @@ fun MetricWidgetTile(
                             if (hwName.isNotBlank()) {
                                 Text(
                                     text = hwName,
-                                    color = TextMuted.copy(alpha = 0.9f),
-                                    fontSize = 10.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(start = 6.dp, bottom = 3.dp)
+                                    color = TextMuted.copy(alpha = 0.92f),
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 11.5.sp,
+                                    softWrap = true,
+                                    maxLines = 2,
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .padding(start = 6.dp)
                                 )
                             }
                         }
@@ -737,8 +779,8 @@ fun MetricWidgetTile(
                                 text = subVal,
                                 color = TextMuted,
                                 fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                softWrap = true,
+                                maxLines = 2
                             )
                         }
                         if (kind == "gpu" && metrics.gpuVramTotalGb > 0.0) {
@@ -806,6 +848,20 @@ private fun formatMetricReading(kind: String, m: PcMetrics, history: List<PcMetr
                 avgSub,
                 null
             )
+        }
+        "net_down" -> {
+            if (speedUnit.equals("MB/s", true)) {
+                Triple(String.format(Locale.US, "↓ %.2f MB/s", m.netDownMbps / 8.0), "Tốc độ tải xuống", null)
+            } else {
+                Triple(String.format(Locale.US, "↓ %.1f Mbps", m.netDownMbps), "Tốc độ tải xuống", null)
+            }
+        }
+        "net_up" -> {
+            if (speedUnit.equals("MB/s", true)) {
+                Triple(String.format(Locale.US, "↑ %.2f MB/s", m.netUpMbps / 8.0), "Tốc độ tải lên", null)
+            } else {
+                Triple(String.format(Locale.US, "↑ %.1f Mbps", m.netUpMbps), "Tốc độ tải lên", null)
+            }
         }
         else -> {
             if (speedUnit.equals("MB/s", true)) {

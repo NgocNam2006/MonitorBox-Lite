@@ -741,6 +741,9 @@ const CATALOG = [
   { type: 'meters', cat: 'Hardware', icon: '📊', name: 'System meters', desc: 'Bảng tổng hợp CPU · GPU · RAM · Ổ cứng · Mạng dạng thanh', w: 4, h: 4, minW: 3, minH: 3, defaults: {} },
   { type: 'disks', cat: 'Hardware', icon: '💽', name: 'All disks', desc: 'Dung lượng tất cả ổ C:, D:, E:...', w: 4, h: 3, minW: 3, minH: 2, defaults: {} },
   { type: 'network', cat: 'Hardware', icon: '🌐', name: 'Network & Ping', desc: 'Tốc độ tải xuống/tải lên, độ trễ & uptime máy tính', w: 4, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'net_down', cat: 'Hardware', icon: '⬇️', name: 'Download Speed', desc: 'Tốc độ tải xuống (Mbps / MB/s) kèm biểu đồ', w: 3, h: 2, minW: 2, minH: 2, defaults: { label: 'DOWNLOAD', color: '#2dd4bf' } },
+  { type: 'net_up', cat: 'Hardware', icon: '⬆️', name: 'Upload Speed', desc: 'Tốc độ tải lên (Mbps / MB/s) kèm biểu đồ', w: 3, h: 2, minW: 2, minH: 2, defaults: { label: 'UPLOAD', color: '#f59e0b' } },
+  { type: 'ping', cat: 'Hardware', icon: '📡', name: 'Ping Latency', desc: 'Độ trễ Ping (ms) & giá trị trung bình', w: 3, h: 2, minW: 2, minH: 2, defaults: { label: 'PING', color: '#38bdf8' } },
   { type: 'clock', cat: 'Time', icon: '🕒', name: 'Clock & Weather', desc: 'Đồng hồ số lớn, giây, ngày tiếng Việt, pin laptop & thời tiết', w: 6, h: 4, minW: 3, minH: 2, defaults: { showSeconds: true, showDate: true, showWeather: true } },
   { type: 'analog', cat: 'Time', icon: '🕰', name: 'Analog clock', desc: 'Đồng hồ kim cổ điển vẽ vector mượt', w: 3, h: 3, minW: 2, minH: 2, defaults: { showSeconds: true } },
   { type: 'worldclock', cat: 'Time', icon: '🌍', name: 'World clock', desc: 'Giờ nhiều thành phố trên thế giới', w: 4, h: 2, minW: 3, minH: 2, defaults: { zones: 'Tokyo=9,London=0,New York=-5' } },
@@ -1150,7 +1153,8 @@ function renderLiveTileHTML(w, meta) {
       if (m.gpuVramTotalGb > 0) sub += (sub ? ' · ' : '') + 'VRAM ' + (m.gpuVramUsedGb || 0).toFixed(1) + '/' + m.gpuVramTotalGb.toFixed(1) + 'G';
     } else if (kind === 'ram') val = (m.ramUsedGb || 0).toFixed(1) + ' GB';
     else if (kind === 'disk') val = (m.diskUsedPercent || 0).toFixed(0) + '%';
-    else if (kind === 'net') val = '↓ ' + (m.netDownMbps || 0).toFixed(1) + ' Mbps';
+    else if (kind === 'net' || kind === 'net_down') val = '↓ ' + (m.netDownMbps || 0).toFixed(1) + ' Mbps';
+    else if (kind === 'net_up') val = '↑ ' + (m.netUpMbps || 0).toFixed(1) + ' Mbps';
     else if (kind === 'ping') val = (m.pingMs >= 0 ? (m.pingMs || 0).toFixed(0) + ' ms' : '—');
     return '<div style="font-size:11px;font-weight:700;color:' + esc(col) + ';">' + esc(opts.label || kind.toUpperCase()) + '</div>' +
            '<div style="font-size:17px;font-weight:700;margin-top:3px;">' + esc(val) + '</div>' +
@@ -1177,6 +1181,15 @@ function renderLiveTileHTML(w, meta) {
     return '<div style="font-size:11px;font-weight:700;color:#a78bfa;width:100%;">BỘ NHỚ</div>' +
            '<div class="w-sub" style="width:100%;margin-top:4px;">RAM ' + (m.ramUsedGb || 0).toFixed(1) + ' / ' + (m.ramTotalGb || 0).toFixed(0) + ' GB</div>' +
            '<div class="w-sub" style="width:100%;">VRAM ' + (m.gpuVramUsedGb || 0).toFixed(1) + ' / ' + (m.gpuVramTotalGb || 0).toFixed(0) + ' GB</div>';
+  }
+  if (w.type === 'net_down') {
+    return '<div style="font-size:11px;font-weight:700;color:#2dd4bf;">DOWNLOAD</div><div style="font-size:19px;font-weight:800;margin-top:4px;">↓ ' + (m.netDownMbps || 0).toFixed(1) + ' Mbps</div>';
+  }
+  if (w.type === 'net_up') {
+    return '<div style="font-size:11px;font-weight:700;color:#f59e0b;">UPLOAD</div><div style="font-size:19px;font-weight:800;margin-top:4px;">↑ ' + (m.netUpMbps || 0).toFixed(1) + ' Mbps</div>';
+  }
+  if (w.type === 'ping') {
+    return '<div style="font-size:11px;font-weight:700;color:#38bdf8;">PING</div><div style="font-size:19px;font-weight:800;margin-top:4px;">' + (m.pingMs >= 0 ? (m.pingMs || 0).toFixed(0) + ' ms' : '—') + '</div>';
   }
   if (w.type === 'gauge') {
     const v = metricPct(opts.metric || 'cpu', m);
@@ -1269,7 +1282,8 @@ function renderInspector() {
     const curM = w.options.metric || 'cpu';
     html += '<label>Chỉ số hiển thị (Metric)</label><select onchange="setWOpt(\'metric\', this.value, true)">' +
       optTag('cpu','CPU (%)',curM) + optTag('gpu','GPU (% & °C)',curM) + optTag('ram','RAM (GB & %)',curM) +
-      optTag('net','Mạng (Down/Up)',curM) + optTag('disk','Ổ cứng (C:)',curM) + optTag('ping','Độ trễ Ping (ms)',curM) +
+      optTag('net_down','Download (↓)',curM) + optTag('net_up','Upload (↑)',curM) + optTag('net','Mạng (Down/Up)',curM) +
+      optTag('disk','Ổ cứng (C:)',curM) + optTag('ping','Độ trễ Ping (ms)',curM) +
       optTag('battery','Pin Laptop (%)',curM) + '</select>';
     html += '<label>Nhãn tiêu đề</label><input type="text" value="' + esc(w.options.label || '') + '" oninput="setWOpt(\'label\', this.value)">';
     html += '<label>Màu nhấn tiêu đề</label><div class="swatches">' +
@@ -1291,9 +1305,15 @@ function renderInspector() {
       (cfg.deck_actions || []).map(a => optTag(a.id, (a.icon || '') + ' ' + a.label, curA)).join('') + '</select>';
   } else if (w.type === 'batteries') {
     const sc = w.options.scope || 'all';
-    html += '<label>Thiết bị hiển thị</label><select onchange="setWOpt(\'scope\', this.value)">' +
-      optTag('all','Tất cả (Laptop + ngoại vi)',sc) + optTag('peripherals','Chỉ Chuột / Tai nghe / Bàn phím',sc) + '</select>';
-    html += '<div style="color:var(--muted);font-size:12px;margin-top:8px;">Đọc trực tiếp từ Windows: pin laptop (GetSystemPowerStatus) và thiết bị Bluetooth / 2.4GHz báo pin cho Windows (Settings › Bluetooth).</div>';
+    html += '<label>Chế độ hiển thị nhanh</label><select onchange="setWOpt(\'scope\', this.value, true)">' +
+      optTag('all','Tùy chọn từng loại bên dưới',sc) + optTag('peripherals','Chỉ ngoại vi (ẩn Laptop)',sc) + '</select>';
+    html += '<label style="margin-top:8px;">Chọn thiết bị được hiển thị</label>';
+    html += swOpt('showLaptop', '💻 Pin Laptop', w.options.showLaptop !== false);
+    html += swOpt('showHeadphones', '🎧 Tai nghe (Headphones)', w.options.showHeadphones !== false);
+    html += swOpt('showMouse', '🖱 Chuột (Mouse)', w.options.showMouse !== false);
+    html += swOpt('showKeyboard', '⌨️ Bàn phím (Keyboard)', w.options.showKeyboard !== false);
+    html += swOpt('showController', '🎮 Tay cầm / Khác', w.options.showController !== false);
+    html += '<div style="color:var(--muted);font-size:12px;margin-top:6px;">Bật hoặc tắt từng loại thiết bị để ẩn bớt những thiết bị bạn không muốn theo dõi trên màn hình phụ.</div>';
   } else if (w.type === 'analog') {
     html += swOpt('showSeconds', 'Hiển thị kim giây', w.options.showSeconds !== false);
   } else if (w.type === 'worldclock') {
