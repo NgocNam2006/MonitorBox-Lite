@@ -749,6 +749,8 @@ const CATALOG = [
   { type: 'stopwatch', cat: 'Productivity', icon: '⏱', name: 'Stopwatch', desc: 'Đồng hồ bấm giờ chạm để chạy / dừng', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
   { type: 'notes', cat: 'Productivity', icon: '📝', name: 'Notes & checklist', desc: 'Danh sách việc cần làm, chạm để tick hoàn thành', w: 4, h: 3, minW: 3, minH: 2, defaults: {} },
   { type: 'media', cat: 'Media', icon: '🎵', name: 'Now playing', desc: 'Nhạc & âm lượng hợp nhất từ PC và Điện thoại Android', w: 6, h: 4, minW: 4, minH: 2, defaults: { source: 'auto', showVolume: true } },
+  { type: 'photo', cat: 'Media', icon: '🖼️', name: 'Photo / GIF', desc: 'Hiển thị ảnh từ URL hoặc import trực tiếp từ Laptop', w: 4, h: 3, minW: 2, minH: 2, defaults: { url: '', fit: 'cover' } },
+  { type: 'memory', cat: 'Hardware', icon: '🧠', name: 'Memory (RAM & VRAM)', desc: 'Thẻ Bộ nhớ hợp nhất hiển thị thanh RAM + VRAM', w: 4, h: 2, minW: 3, minH: 2, defaults: {} },
   { type: 'stat', cat: 'Computer', icon: '📈', name: 'Metric tile', desc: 'Ô thông số CPU, GPU, RAM, Mạng, Ổ cứng hoặc Ping', w: 3, h: 2, minW: 2, minH: 2, defaults: { metric: 'cpu', label: 'CPU', color: '#2dd4bf' } },
   { type: 'weather', cat: 'Time', icon: '⛅', name: 'Weather card', desc: 'Thẻ thời tiết chi tiết, độ ẩm & đổi thành phố 1 chạm', w: 4, h: 2, minW: 3, minH: 2, defaults: { humidity: true } },
   { type: 'shortcuts', cat: 'Control Deck', icon: '🎛️', name: 'Shortcut grid', desc: 'Bảng nút bấm cảm ứng mở App, URL, Media, Khóa PC', w: 6, h: 4, minW: 3, minH: 2, defaults: { columns: 3 } },
@@ -1165,6 +1167,17 @@ function renderLiveTileHTML(w, meta) {
     if (!list.length) return '<div class="w-icon">🔋</div><div class="w-sub">Chưa thấy thiết bị có pin</div>';
     return list.slice(0, 4).map(d => '<div style="font-size:11.5px;width:100%;display:flex;justify-content:space-between;"><span>' + batIcon(d.kind) + ' ' + esc(d.name) + '</span><b>' + d.level + '%' + (d.charging ? ' ⚡' : '') + '</b></div>').join('');
   }
+  if (w.type === 'photo') {
+    if (opts.url) {
+      return '<img src="' + esc(opts.url) + '" style="width:100%;height:100%;object-fit:' + esc(opts.fit || 'cover') + ';border-radius:8px;display:block;">';
+    }
+    return '<div class="w-icon">🖼️</div><div class="w-name">Photo / GIF</div><div class="w-sub">Chọn URL hoặc Import ảnh</div>';
+  }
+  if (w.type === 'memory') {
+    return '<div style="font-size:11px;font-weight:700;color:#a78bfa;width:100%;">BỘ NHỚ</div>' +
+           '<div class="w-sub" style="width:100%;margin-top:4px;">RAM ' + (m.ramUsedGb || 0).toFixed(1) + ' / ' + (m.ramTotalGb || 0).toFixed(0) + ' GB</div>' +
+           '<div class="w-sub" style="width:100%;">VRAM ' + (m.gpuVramUsedGb || 0).toFixed(1) + ' / ' + (m.gpuVramTotalGb || 0).toFixed(0) + ' GB</div>';
+  }
   if (w.type === 'gauge') {
     const v = metricPct(opts.metric || 'cpu', m);
     return '<div style="font-size:11px;font-weight:700;color:' + esc(opts.color || '#2dd4bf') + ';">' + esc(opts.label || 'CPU') + '</div><div style="font-size:22px;font-weight:800;">' + v.toFixed(0) + '%</div>';
@@ -1288,6 +1301,19 @@ function renderInspector() {
   } else if (w.type === 'pomodoro') {
     html += '<label>Phút tập trung</label><input type="number" min="1" max="120" value="' + Number(w.options.focusMin || 25) + '" oninput="setWOpt(\'focusMin\', Number(this.value)||25)">';
     html += '<label>Phút nghỉ</label><input type="number" min="1" max="60" value="' + Number(w.options.breakMin || 5) + '" oninput="setWOpt(\'breakMin\', Number(this.value)||5)">';
+  } else if (w.type === 'photo') {
+    const fit = w.options.fit || 'cover';
+    html += '<label>URL ảnh (https://... hoặc đường dẫn đã import)</label><input type="text" id="photoUrlInput" placeholder="https://example.com/image.jpg" value="' + esc(w.options.url || '') + '" oninput="setWOpt(\'url\', this.value)">';
+    html += '<label style="margin-top:8px;">Hoặc Import ảnh từ Laptop</label>';
+    html += '<div style="display:flex;gap:8px;align-items:center;margin-top:4px;">';
+    html += '<input type="file" id="photoFileInput" accept="image/*" style="display:none" onchange="uploadPhotoForWidget(this)">';
+    html += '<button class="btn btn-primary btn-sm" type="button" onclick="document.getElementById(\'photoFileInput\').click()">📁 Chọn ảnh từ máy...</button>';
+    if (w.options.url) {
+      html += '<button class="btn btn-ghost btn-sm" type="button" onclick="setWOpt(\'url\',\'\',true)">Xóa ảnh</button>';
+    }
+    html += '</div>';
+    html += '<label style="margin-top:8px;">Chế độ hiển thị</label><select onchange="setWOpt(\'fit\', this.value)">' +
+      optTag('cover','Lấp đầy khung (Cover)',fit) + optTag('contain','Vừa khung không cắt (Contain)',fit) + '</select>';
   } else if (w.type === 'notes') {
     html += '<div style="color:var(--muted);font-size:12.5px;">Nội dung ghi chú chỉnh trong mục <b>📝 Ghi chú & Checklist</b> ở thanh bên trái. Trên điện thoại chạm để tick hoàn thành.</div>';
   } else if (w.type === 'push') {
@@ -1328,6 +1354,25 @@ function removeSelectedWidget() {
   selectedWidgetId = null;
   markDirty();
   renderPagesSection();
+}
+
+async function uploadPhotoForWidget(inputEl) {
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const res = await fetch('/api/local/upload-image', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok || !data.url) {
+      toast('Lỗi upload ảnh: ' + (data.error || res.status));
+      return;
+    }
+    setWOpt('url', data.url, true);
+    toast('Đã import ảnh! Bấm Lưu & Áp dụng để gửi lên điện thoại.');
+  } catch (e) {
+    toast('Không thể upload ảnh: ' + e.message);
+  }
 }
 
 function renderCatalogPills() {

@@ -1,6 +1,7 @@
 package com.monitorbox.lite.data.agent
 
 import com.monitorbox.lite.data.model.AppearanceConfig
+import com.monitorbox.lite.data.model.AudioSpectrum
 import com.monitorbox.lite.data.model.BatterySnapshot
 import com.monitorbox.lite.data.model.ConnectionStatus
 import com.monitorbox.lite.data.model.DeckAction
@@ -104,6 +105,12 @@ class AgentClient(private val scope: CoroutineScope) {
 
     private val _pcMedia = MutableStateFlow(MediaInfo(source = "pc"))
     val pcMedia: StateFlow<MediaInfo> = _pcMedia.asStateFlow()
+
+    private val _audioSpectrum = MutableStateFlow(AudioSpectrum())
+    val audioSpectrum: StateFlow<AudioSpectrum> = _audioSpectrum.asStateFlow()
+
+    fun currentBaseUrl(): String = activeBaseUrl
+    fun currentToken(): String = token
 
     private val _deckActions = MutableStateFlow<List<DeckAction>>(emptyList())
     val deckActions: StateFlow<List<DeckAction>> = _deckActions.asStateFlow()
@@ -410,7 +417,24 @@ class AgentClient(private val scope: CoroutineScope) {
                     artist = data.optString("artist", ""),
                     appName = data.optString("appName", ""),
                     isPlaying = data.optBoolean("isPlaying", false),
-                    source = "pc"
+                    source = "pc",
+                    volume = data.optInt("volume", -1),
+                    muted = data.optBoolean("muted", false)
+                )
+            }
+            "audio_spectrum" -> {
+                val bandsArr = data.optJSONArray("bands")
+                val bands = if (bandsArr == null) emptyList() else (0 until bandsArr.length()).map { i ->
+                    bandsArr.optDouble(i, 0.0).toFloat().coerceIn(0f, 1f)
+                }
+                _audioSpectrum.value = AudioSpectrum(
+                    bands = bands,
+                    bass = data.optDouble("bass", 0.0).toFloat().coerceIn(0f, 1f),
+                    peak = data.optDouble("peak", 0.0).toFloat().coerceIn(0f, 1f),
+                    volume = data.optInt("volume", -1),
+                    muted = data.optBoolean("muted", false),
+                    deviceName = data.optString("deviceName", ""),
+                    active = data.optBoolean("active", false)
                 )
             }
             "notify" -> {

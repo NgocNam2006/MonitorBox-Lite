@@ -82,7 +82,9 @@ import com.monitorbox.lite.ui.widgets.DisksWidgetTile
 import com.monitorbox.lite.ui.widgets.GaugeWidgetTile
 import com.monitorbox.lite.ui.widgets.LaptopBatteryWidgetTile
 import com.monitorbox.lite.ui.widgets.MediaWidgetTile
+import com.monitorbox.lite.ui.widgets.MemoryWidgetTile
 import com.monitorbox.lite.ui.widgets.MetersWidgetTile
+import com.monitorbox.lite.ui.widgets.PhotoWidgetTile
 import com.monitorbox.lite.ui.widgets.MetricWidgetTile
 import com.monitorbox.lite.ui.widgets.NetworkWidgetTile
 import com.monitorbox.lite.ui.widgets.NotesWidgetTile
@@ -252,6 +254,7 @@ class MainActivity : ComponentActivity() {
         val metrics by agentClient.metrics.collectAsState()
         val metricsHistory by agentClient.metricsHistory.collectAsState()
         val pcMedia by agentClient.pcMedia.collectAsState()
+        val audioSpectrum by agentClient.audioSpectrum.collectAsState()
         val deckActions by agentClient.deckActions.collectAsState()
         val notes by agentClient.notes.collectAsState()
         val pushes by agentClient.pushes.collectAsState()
@@ -344,6 +347,7 @@ class MainActivity : ComponentActivity() {
             BassVisualizerBackground(
                 enabled = appearance.visualizerEnabled,
                 isPlaying = anyMusicPlaying,
+                spectrum = audioSpectrum,
                 colorMode = appearance.visualizerColorMode,
                 customColorHex = appearance.visualizerColor
             )
@@ -429,7 +433,23 @@ class MainActivity : ComponentActivity() {
                                 widget = w,
                                 isConnected = isConnected,
                                 metrics = metrics,
+                                history = metricsHistory,
                                 speedUnit = speedUnit,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "memory" -> MemoryWidgetTile(
+                                isConnected = isConnected,
+                                metrics = metrics,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "photo" -> PhotoWidgetTile(
+                                widget = w,
+                                baseUrl = agentClient.currentBaseUrl(),
+                                token = agentClient.currentToken(),
                                 cardColor = cardColor,
                                 cornerRadius = cornerRadius,
                                 modifier = tileMod
@@ -567,6 +587,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "volume" -> VolumeWidgetTile(
+                                spectrum = audioSpectrum,
                                 cardColor = cardColor,
                                 cornerRadius = cornerRadius,
                                 onVolumeDown = { agentClient.sendMediaCommand("vol_down") },

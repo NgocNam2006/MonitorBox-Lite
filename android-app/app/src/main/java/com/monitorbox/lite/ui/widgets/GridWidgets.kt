@@ -1,6 +1,7 @@
 package com.monitorbox.lite.ui.widgets
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,7 +47,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -393,16 +398,17 @@ fun MediaWidgetTile(
                     SmallMediaBtn(Icons.Default.SkipPrevious) { onPrev(isPhone) }
                     FilledTonalIconButton(
                         onClick = { onPlayPause(isPhone) },
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(46.dp),
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = Color(0xFF1F2A36),
-                            contentColor = TextPrimary
+                            containerColor = Color.White,
+                            contentColor = Color(0xFF0A1016)
                         )
                     ) {
                         Icon(
                             imageVector = if (active.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = "Play/Pause"
+                            contentDescription = "Play/Pause",
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                     SmallMediaBtn(Icons.Default.SkipNext) { onNext(isPhone) }
@@ -540,6 +546,7 @@ fun MetricWidgetTile(
     widget: WidgetItem,
     isConnected: Boolean,
     metrics: PcMetrics,
+    history: List<PcMetrics> = emptyList(),
     speedUnit: String,
     cardColor: Color,
     cornerRadius: Dp,
@@ -567,62 +574,116 @@ fun MetricWidgetTile(
         colors = CardDefaults.cardColors(containerColor = cardColor),
         border = BorderStroke(1.dp, CardBorder)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 13.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Header row: metric label on left, live temperature badge on right
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = label,
-                    color = accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp
-                )
-                val tempBadge = if (!isConnected) "" else when (kind) {
-                    "cpu" -> if (metrics.cpuTempC > 0) String.format(Locale.US, "%.0f°C", metrics.cpuTempC) else ""
-                    "gpu" -> if (metrics.gpuTempC > 0) String.format(Locale.US, "%.0f°C", metrics.gpuTempC) else ""
-                    else -> ""
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Live filled sparkline area chart anchored at bottom (matching reference photo)
+            if (isConnected) {
+                val series = remember(history, kind, metrics) {
+                    val src = if (history.size >= 2) history.takeLast(32) else listOf(metrics, metrics)
+                    src.map { m ->
+                        when (kind) {
+                            "cpu" -> (m.cpuPercent / 100.0).toFloat().coerceIn(0f, 1f)
+                            "gpu" -> (m.gpuPercent / 100.0).toFloat().coerceIn(0f, 1f)
+                            "ram" -> (m.ramPercent / 100.0).toFloat().coerceIn(0f, 1f)
+                            "disk" -> (m.diskUsedPercent / 100.0).toFloat().coerceIn(0f, 1f)
+                            "ping" -> if (m.pingMs >= 0) (m.pingMs / 150.0).toFloat().coerceIn(0.05f, 1f) else 0.05f
+                            "battery" -> (m.batteries.laptopLevel.coerceAtLeast(0) / 100f).coerceIn(0f, 1f)
+                            else -> ((m.netDownMbps + m.netUpMbps) / 100.0).toFloat().coerceIn(0.04f, 1f)
+                        }
+                    }
                 }
-                if (tempBadge.isNotBlank()) {
-                    val tempVal = if (kind == "cpu") metrics.cpuTempC else metrics.gpuTempC
-                    val tempCol = if (tempVal >= 82.0) AccentRed else if (tempVal >= 70.0) AccentAmber else TextMuted
-                    Text(
-                        text = tempBadge,
-                        color = tempCol,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.42f)
+                        .align(Alignment.BottomCenter)
+                ) {
+                    val w = size.width
+                    val h = size.height
+                    if (w <= 0f || h <= 0f || series.size < 2) return@Canvas
+                    val step = w / (series.size - 1).toFloat()
+                    val strokePath = Path()
+                    val fillPath = Path()
+                    series.forEachIndexed { idx, v ->
+                        val px = idx * step
+                        val py = h - (v.coerceIn(0.04f, 0.96f) * h * 0.85f) - 2f
+                        if (idx == 0) {
+                            strokePath.moveTo(px, py)
+                            fillPath.moveTo(px, h)
+                            fillPath.lineTo(px, py)
+                        } else {
+                            strokePath.lineTo(px, py)
+                            fillPath.lineTo(px, py)
+                        }
+                    }
+                    fillPath.lineTo(w, h)
+                    fillPath.close()
+
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(accent.copy(alpha = 0.36f), accent.copy(alpha = 0.03f)),
+                            startY = 0f,
+                            endY = h
+                        )
+                    )
+                    drawPath(
+                        path = strokePath,
+                        color = accent.copy(alpha = 0.90f),
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
                     )
                 }
             }
 
-            if (!isConnected) {
-                Text(
-                    text = "—",
-                    color = TextPrimary,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-            } else {
-                val (mainVal, subVal, pct) = formatMetricReading(kind, metrics, speedUnit)
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = label,
+                        color = accent,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp
+                    )
+                    val tempBadge = if (!isConnected) "" else when (kind) {
+                        "cpu" -> if (metrics.cpuTempC > 0) String.format(Locale.US, "%.0f°C", metrics.cpuTempC) else ""
+                        "gpu" -> if (metrics.gpuTempC > 0) String.format(Locale.US, "%.0f°C", metrics.gpuTempC) else ""
+                        else -> ""
+                    }
+                    if (tempBadge.isNotBlank()) {
+                        val tempVal = if (kind == "cpu") metrics.cpuTempC else metrics.gpuTempC
+                        val tempCol = if (tempVal >= 82.0) AccentRed else if (tempVal >= 70.0) AccentAmber else TextMuted
+                        Text(
+                            text = tempBadge,
+                            color = tempCol,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                if (!isConnected) {
+                    Text(
+                        text = "—",
+                        color = TextPrimary,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                } else {
+                    val (mainVal, subVal, _) = formatMetricReading(kind, metrics, history, speedUnit)
+                    Column {
                         Text(
                             text = mainVal,
                             color = TextPrimary,
-                            fontSize = 20.sp,
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
@@ -630,63 +691,29 @@ fun MetricWidgetTile(
                             Text(
                                 text = subVal,
                                 color = TextMuted,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(bottom = 2.dp)
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (pct != null) {
-                        LinearProgressIndicator(
-                            progress = { pct.coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp)),
-                            color = accent,
-                            trackColor = Color(0xFF17212B)
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.height(4.dp))
-                    }
-
-                    // Dedicated VRAM progress bar for GPU (matching clock/utilization bar style)
-                    if (kind == "gpu" && metrics.gpuVramTotalGb > 0.0) {
-                        Column {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("VRAM", color = AccentCyan, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
-                                Text(
-                                    String.format(Locale.US, "%.1f/%.1f GB", metrics.gpuVramUsedGb, metrics.gpuVramTotalGb),
-                                    color = TextMuted,
-                                    fontSize = 9.5.sp
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(2.dp))
-                            LinearProgressIndicator(
-                                progress = { (metrics.gpuVramPercent / 100.0).toFloat().coerceIn(0f, 1f) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp)),
+                        if (kind == "gpu" && metrics.gpuVramTotalGb > 0.0) {
+                            Text(
+                                text = String.format(Locale.US, "VRAM %.1f/%.1f GB", metrics.gpuVramUsedGb, metrics.gpuVramTotalGb),
                                 color = AccentCyan,
-                                trackColor = Color(0xFF17212B)
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
             }
         }
     }
 }
 
-private fun formatMetricReading(kind: String, m: PcMetrics, speedUnit: String): Triple<String, String, Float?> {
+private fun formatMetricReading(kind: String, m: PcMetrics, history: List<PcMetrics>, speedUnit: String): Triple<String, String, Float?> {
     return when (kind) {
         "cpu" -> {
             val clockText = if (m.cpuMaxFreqGhz > 0.0) {
@@ -713,8 +740,8 @@ private fun formatMetricReading(kind: String, m: PcMetrics, speedUnit: String): 
             )
         }
         "ram" -> Triple(
-            String.format(Locale.US, "%.1f GB", m.ramUsedGb),
-            String.format(Locale.US, "%.0f%% / %.0f GB", m.ramPercent, m.ramTotalGb),
+            String.format(Locale.US, "%.0f%%", m.ramPercent),
+            String.format(Locale.US, "%.1f / %.0f GB", m.ramUsedGb, m.ramTotalGb),
             (m.ramPercent / 100.0).toFloat()
         )
         "disk" -> Triple(
@@ -722,11 +749,19 @@ private fun formatMetricReading(kind: String, m: PcMetrics, speedUnit: String): 
             String.format(Locale.US, "Trống %.0f GB", m.diskFreeGb),
             (m.diskUsedPercent / 100.0).toFloat()
         )
-        "ping" -> Triple(
-            if (m.pingMs >= 0) String.format(Locale.US, "%.0f ms", m.pingMs) else "—",
-            "Độ trễ mạng",
-            null
-        )
+        "ping" -> {
+            val validPings = history.map { it.pingMs }.filter { it >= 0.0 }
+            val avgSub = if (validPings.isNotEmpty()) {
+                String.format(Locale.US, "trung bình %.1f ms", validPings.average())
+            } else {
+                "Độ trễ mạng"
+            }
+            Triple(
+                if (m.pingMs >= 0) String.format(Locale.US, "%.0f ms", m.pingMs) else "—",
+                avgSub,
+                null
+            )
+        }
         else -> {
             if (speedUnit.equals("MB/s", true)) {
                 Triple(

@@ -1,9 +1,12 @@
 package com.monitorbox.lite.ui.widgets
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,13 +67,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.monitorbox.lite.data.model.AudioSpectrum
 import com.monitorbox.lite.data.model.BatterySnapshot
 import com.monitorbox.lite.data.model.DeviceBattery
 import com.monitorbox.lite.data.model.NoteItem
@@ -86,7 +92,11 @@ import com.monitorbox.lite.ui.theme.AccentTeal
 import com.monitorbox.lite.ui.theme.CardBorder
 import com.monitorbox.lite.ui.theme.TextMuted
 import com.monitorbox.lite.ui.theme.TextPrimary
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -98,58 +108,96 @@ import kotlin.math.sin
 
 /**
  * Full-screen background Bass Audio Visualizer drawn BEHIND all translucent widgets.
- * Only animates when music is actively playing (PC or Phone); rests quietly otherwise.
+ * Uses 60 thin, dense bars driven by real Windows WASAPI loopback bass + spectrum bands,
+ * falling back smoothly to overall audio volume when bass is absent/low.
  */
 @Composable
 fun BassVisualizerBackground(
     enabled: Boolean,
     isPlaying: Boolean,
+    spectrum: AudioSpectrum,
     colorMode: String,
     customColorHex: String,
     modifier: Modifier = Modifier
 ) {
     if (!enabled) return
 
+    val barCount = 60
+    val customColor = remember(customColorHex) { parseHexColor(customColorHex, AccentTeal) }
+    val activeAudio = spectrum.active || isPlaying
+
     var phase by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(isPlaying) {
-        if (!isPlaying) return@LaunchedEffect
+    LaunchedEffect(activeAudio) {
+        if (!activeAudio) return@LaunchedEffect
         while (true) {
             phase += 1L
-            delay(55L)
+            delay(50L)
         }
     }
 
-    val barCount = 36
-    val customColor = remember(customColorHex) { parseHexColor(customColorHex, AccentTeal) }
+    // Smoothly interpolate each bar height so there are no jarring jumps
+    val smoothed = remember { FloatArray(barCount) }
+    LaunchedEffect(spectrum, isPlaying, phase) {
+        val bands = spectrum.bands
+        val hasRealBands = spectrum.active && bands.isNotEmpty()
+        val hasBass = spectrum.bass >= 0.08f
+        val volLevel = spectrum.peak.coerceIn(0f, 1f)
+        val t = phase * 0.20f
+
+        for (i in 0 until barCount) {
+            val target = when {
+                hasRealBands -> {
+                    // Map 24 real frequency bands smoothly across 60 thin bars
+                    val fIdx = (i.toFloat() / (barCount - 1).coerceAtLeast(1)) * (bands.size - 1)
+                    val lo = fIdx.toInt().coerceIn(0, bands.lastIndex)
+                    val hi = (lo + 1).coerceIn(0, bands.lastIndex)
+                    val frac = fIdx - lo
+                    val bandVal = bands[lo] * (1f - frac) + bands[hi] * frac
+
+                    if (hasBass) {
+                        // Bass punch: emphasize sub-bass/bass region on left-center bars
+                        val norm = i.toFloat() / barCount.toFloat()
+                        val bassBoost = if (norm < 0.35f) (1f - norm / 0.35f) * spectrum.bass * 0.45f else 0f
+                        (bandVal * 0.85f + bassBoost).coerceIn(0.03f, 0.96f)
+                    } else {
+                        // No bass in current track: undulate smoothly according to overall volume/peak
+                        val wave = (sin(t * 1.35f + i * 0.28f) * 0.5f + 0.5f)
+                        val volDrive = (volLevel * 1.35f).coerceIn(0.05f, 0.90f)
+                        (bandVal * 0.45f + volDrive * (0.35f + 0.65f * wave)).coerceIn(0.03f, 0.92f)
+                    }
+                }
+                isPlaying -> {
+                    // Fallback when phone music is playing without PC WASAPI spectrum
+                    val norm = i.toFloat() / barCount.toFloat()
+                    val wave = (sin(t * 1.3f + i * 0.30f) * 0.5f + 0.5f)
+                    val wave2 = (sin(t * 2.1f - i * 0.45f) * 0.5f + 0.5f)
+                    ((0.12f + 0.38f * wave + 0.18f * wave2) * (1f - norm * 0.25f)).coerceIn(0.04f, 0.72f)
+                }
+                else -> 0f
+            }
+            val prev = smoothed[i]
+            smoothed[i] = if (target > prev) prev * 0.30f + target * 0.70f else prev * 0.76f + target * 0.24f
+        }
+    }
 
     Canvas(modifier = modifier.fillMaxSize()) {
-        if (!isPlaying && phase == 0L) return@Canvas
-
         val totalW = size.width
         val totalH = size.height
         val slotW = totalW / barCount
-        val barW = slotW * 0.56f
+        val barW = (slotW * 0.52f).coerceAtLeast(2.2f)
         val gap = (slotW - barW) / 2f
-        val maxBarH = totalH * 0.72f
-        val t = phase * 0.22f
+        val maxBarH = totalH * 0.68f
 
         for (i in 0 until barCount) {
-            // Bass-weighted curve: stronger punch on left/center-left frequencies, rhythmic wave across spectrum
-            val norm = i.toFloat() / barCount.toFloat()
-            val bassWeight = 1.0f - (norm * 0.42f)
-            val wave1 = sin(t * 1.45f + i * 0.42f) * 0.5f + 0.5f
-            val wave2 = sin(t * 2.75f - i * 0.73f) * 0.5f + 0.5f
-            val kick = (sin(t * 0.9f) * 0.5f + 0.5f)
-            val rawAmp = (0.14f + 0.50f * wave1 + 0.26f * wave2 + 0.16f * kick) * bassWeight
-            val amp = if (isPlaying) rawAmp.coerceIn(0.06f, 0.96f) else 0.0f
-            if (amp <= 0.01f) continue
+            val amp = smoothed[i]
+            if (amp <= 0.015f) continue
 
             val barH = maxBarH * amp
             val x = i * slotW + gap
             val topY = totalH - barH
 
             val barColor = if (colorMode.equals("rgb", true)) {
-                val hue = ((i * 10f) + (phase * 3.5f)) % 360f
+                val hue = ((i * 6f) + (phase * 3.0f)) % 360f
                 Color.hsv(hue, 0.85f, 0.95f)
             } else {
                 customColor
@@ -159,7 +207,7 @@ fun BassVisualizerBackground(
                 brush = Brush.verticalGradient(
                     colors = listOf(
                         barColor.copy(alpha = 0.55f),
-                        barColor.copy(alpha = 0.18f)
+                        barColor.copy(alpha = 0.16f)
                     ),
                     startY = topY,
                     endY = totalH
@@ -901,11 +949,101 @@ fun NotesWidgetTile(
 
 @Composable
 fun VolumeWidgetTile(
+    spectrum: AudioSpectrum = AudioSpectrum(),
     cardColor: Color,
     cornerRadius: Dp,
     onVolumeDown: () -> Unit,
     onMute: () -> Unit,
     onVolumeUp: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val devName = spectrum.deviceName.ifBlank { "Speakers (Audio)" }
+    val level = when {
+        spectrum.muted -> 0f
+        spectrum.active && spectrum.peak > 0.005f -> spectrum.peak.coerceIn(0f, 1f)
+        spectrum.volume >= 0 -> (spectrum.volume / 100f).coerceIn(0f, 1f)
+        else -> 0f
+    }
+    val animLevel by animateFloatAsState(targetValue = level, animationSpec = tween(140), label = "volLvl")
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("MỨC ÂM THANH", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                if (spectrum.volume >= 0) {
+                    Text(
+                        text = if (spectrum.muted) "Mute" else "${spectrum.volume}%",
+                        color = if (spectrum.muted) AccentRed else AccentTeal,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF101922))
+                    .border(1.dp, Color(0xFF22303E), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    text = devName,
+                    color = TextPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                LinearProgressIndicator(
+                    progress = { animLevel },
+                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                    color = if (spectrum.muted) AccentRed else AccentTeal,
+                    trackColor = Color(0xFF1B2734)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilledTonalIconButton(onClick = onVolumeDown, modifier = Modifier.size(32.dp), colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFF17222D), contentColor = TextPrimary)) {
+                    Icon(Icons.Default.VolumeDown, contentDescription = "Giảm", modifier = Modifier.size(16.dp))
+                }
+                FilledTonalIconButton(onClick = onMute, modifier = Modifier.size(32.dp), colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = AccentRed.copy(alpha = 0.22f), contentColor = AccentRed)) {
+                    Icon(Icons.Default.VolumeOff, contentDescription = "Mute", modifier = Modifier.size(16.dp))
+                }
+                FilledTonalIconButton(onClick = onVolumeUp, modifier = Modifier.size(32.dp), colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFF17222D), contentColor = TextPrimary)) {
+                    Icon(Icons.Default.VolumeUp, contentDescription = "Tăng", modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+}
+
+/* ========================= BỘ NHỚ (RAM + VRAM) ========================= */
+
+@Composable
+fun MemoryWidgetTile(
+    isConnected: Boolean,
+    metrics: PcMetrics,
+    cardColor: Color,
+    cornerRadius: Dp,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -915,24 +1053,152 @@ fun VolumeWidgetTile(
         border = BorderStroke(1.dp, CardBorder)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("ÂM LƯỢNG PC", color = AccentCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FilledTonalIconButton(onClick = onVolumeDown, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFF17222D), contentColor = TextPrimary)) {
-                    Icon(Icons.Default.VolumeDown, contentDescription = "Giảm")
+                Text("BỘ NHỚ", color = AccentPurple, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                if (isConnected && metrics.gpuName.isNotBlank()) {
+                    Text(
+                        text = metrics.gpuName,
+                        color = TextMuted,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                FilledTonalIconButton(onClick = onMute, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = AccentRed.copy(alpha = 0.22f), contentColor = AccentRed)) {
-                    Icon(Icons.Default.VolumeOff, contentDescription = "Mute")
+            }
+
+            if (!isConnected) {
+                Text("—", color = TextMuted, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("RAM", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                String.format(Locale.US, "%.1f / %.0f GB", metrics.ramUsedGb, metrics.ramTotalGb),
+                                color = TextMuted,
+                                fontSize = 11.5.sp
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { (metrics.ramPercent / 100.0).toFloat().coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                            color = AccentPurple,
+                            trackColor = Color(0xFF1B2531)
+                        )
+                    }
+
+                    if (metrics.gpuVramTotalGb > 0.0) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("VRAM", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    String.format(Locale.US, "%.1f / %.0f GB", metrics.gpuVramUsedGb, metrics.gpuVramTotalGb),
+                                    color = TextMuted,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { (metrics.gpuVramPercent / 100.0).toFloat().coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                                color = AccentLime,
+                                trackColor = Color(0xFF1B2531)
+                            )
+                        }
+                    }
                 }
-                FilledTonalIconButton(onClick = onVolumeUp, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFF17222D), contentColor = TextPrimary)) {
-                    Icon(Icons.Default.VolumeUp, contentDescription = "Tăng")
+            }
+        }
+    }
+}
+
+/* ========================= PHOTO / GIF WIDGET ========================= */
+
+private val photoHttpClient by lazy { OkHttpClient() }
+
+@Composable
+fun PhotoWidgetTile(
+    widget: WidgetItem,
+    baseUrl: String,
+    token: String,
+    cardColor: Color,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    val rawUrl = widget.optString("url", "").trim()
+    val fitMode = widget.optString("fit", "cover")
+    val resolvedUrl = remember(rawUrl, baseUrl) {
+        when {
+            rawUrl.isBlank() -> ""
+            rawUrl.startsWith("/") && baseUrl.isNotBlank() -> baseUrl.trimEnd('/') + rawUrl
+            else -> rawUrl
+        }
+    }
+    var bitmap by remember(resolvedUrl) { mutableStateOf<Bitmap?>(null) }
+    var loadError by remember(resolvedUrl) { mutableStateOf(false) }
+
+    LaunchedEffect(resolvedUrl, token) {
+        if (resolvedUrl.isBlank()) {
+            bitmap = null
+            loadError = false
+            return@LaunchedEffect
+        }
+        loadError = false
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                val reqBuilder = Request.Builder().url(resolvedUrl)
+                if (rawUrl.startsWith("/") && token.isNotBlank()) {
+                    reqBuilder.header("Authorization", "Bearer $token")
                 }
+                photoHttpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val bytes = resp.body?.bytes() ?: return@use null
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                }
+            }.getOrNull()
+        }
+        bitmap = loaded
+        loadError = loaded == null
+    }
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val bmp = bitmap
+            when {
+                bmp != null -> Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Photo Widget",
+                    contentScale = if (fitMode == "contain") ContentScale.Fit else ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                rawUrl.isBlank() -> Text(
+                    text = "🖼️ Chưa chọn ảnh\n(Thêm URL hoặc Import trên PC)",
+                    color = TextMuted,
+                    fontSize = 11.5.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.padding(12.dp)
+                )
+                loadError -> Text(
+                    text = "Không tải được ảnh",
+                    color = AccentAmber,
+                    fontSize = 11.5.sp
+                )
+                else -> Text(
+                    text = "Đang tải ảnh...",
+                    color = TextMuted,
+                    fontSize = 11.5.sp
+                )
             }
         }
     }

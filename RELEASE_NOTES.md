@@ -1,19 +1,19 @@
-## MonitorBox Lite v1.2.3 — Sửa xung nhịp CPU thực tế, Nhiệt độ CPU, Pin thiết bị & Gộp CI/Release 1 lần chạy
+## MonitorBox Lite v1.2.4 — Giao diện Widget mới, Thanh Bass thật theo WASAPI & Widget Ảnh (URL / Import từ Laptop)
 
-### Điểm sửa lỗi & nâng cấp trong `v1.2.3`
-- **Sửa lỗi xung nhịp CPU luôn đứng yên ở mức cơ bản (vd `3.2/3.2 GHz`):**
-  - Đọc hệ số xung thực tế từ Windows Performance Counter (`\Processor Information(_Total)\% Processor Performance`) nhân với xung cơ bản — hiển thị chuẩn xác xung nhịp thực giống Windows Task Manager (tự hạ xuống `1.x GHz` khi nhàn rỗi và tăng Turbo Boost khi tải nặng).
-- **Sửa lỗi không hiện nhiệt độ CPU:**
-  - Bổ sung đọc nhiệt độ từ **Windows Thermal Zone Performance Counter** (không cần quyền Admin), **LibreHardwareMonitor** (`http://127.0.0.1:8085/data.json` hoặc WMI) và fallback `MSAcpi_ThermalZoneTemperature`.
-- **Cải thiện đọc % pin Chuột / Bàn phím / Tai nghe & thêm công cụ kiểm tra:**
-  - Ghép tên thiết bị Bluetooth từ các node anh em cùng địa chỉ MAC (khắc phục lỗi Windows tách tên và % pin ra 2 node khác nhau) + luôn chạy fallback `Get-PnpDeviceProperty`.
-  - Thêm nút **`🔍 Kiểm tra thiết bị HID / Bluetooth`** ngay trong mục **🔋 Pin thiết bị** trên Windows App để chẩn đoán nhanh thiết bị đang cắm.
-- **Sửa lỗi giao diện Mobile:**
-  - Thêm khoảng trống an toàn bên phải header thẻ **Media** khi đặt ở góc trên phải để thanh chọn `Auto / PC / ĐT` không bị viên thuốc tên PC che khuất.
-- **Gộp Build & Release thành 1 workflow duy nhất** (`.github/workflows/build-and-release.yml`).
+### Điểm nâng cấp & sửa lỗi trong `v1.2.4`
+- **Giao diện Widget mới hiện đại (chuẩn form Dashboard):**
+  - **Ô thông số (`CPU`, `GPU`, `RAM`, `Ping`, `Mạng`, `Ổ cứng`):** Bổ sung biểu đồ đường **Sparkline** mượt nằm ở đáy thẻ + tính giá trị trung bình cho `Ping` (`trung bình XX.X ms`), hiển thị rõ nhiệt độ, xung nhịp `GHz` và `VRAM`.
+  - **Widget `BỘ NHỚ` (`memory`):** Thẻ hợp nhất hiển thị thanh tiến trình `RAM` + `VRAM` kèm tên GPU.
+  - **Widget `MỨC ÂM THANH` (`volume`):** Hiển thị tên thiết bị phát (`Speakers...`), thanh mức âm lượng thời gian thực theo peak âm thanh và nút `-` / `Mute` / `+`.
+  - **Widget `Now Playing` (`media`):** Nút Play/Pause tròn trắng nổi bật theo form mới.
+- **Widget Ảnh (`photo` — Ảnh / GIF ở giữa):**
+  - Hỗ trợ nhập **URL ảnh** trực tiếp (`https://...`) hoặc **Import ảnh từ Laptop** ngay trong trình chỉnh sửa lưới 12×6 trên Windows (tự động đồng bộ ảnh bảo mật qua token lên điện thoại).
+- **Sửa triệt để Thanh nhảy theo nhịp Bass (`BassVisualizerBackground`):**
+  - Thu nhỏ từng thanh và tăng mật độ lên **60 thanh mỏng** trải đều toàn màn hình phía sau widget.
+  - Đọc âm thanh **trực tiếp từ Windows WASAPI Loopback FFT** (bắt đúng nhịp Sub-Bass / Bass 32–165 Hz). Khi bài nhạc không có bass, thanh tự động nhấp nhô mượt mà theo **âm lượng thực (`Peak`)** của âm thanh đang phát.
 
 ### Các tệp đính kèm
 - `monitorbox-agent-windows-amd64.exe`
-- `MonitorBox-Lite-v1.2.3.apk`
+- `MonitorBox-Lite-v1.2.4.apk`
 - `HUONG-DAN-SU-DUNG.txt`
 - `config.example.json` & `SHA256SUMS.txt`

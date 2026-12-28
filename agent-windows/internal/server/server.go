@@ -8,9 +8,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"github.com/gorilla/websocket"
 	qrcode "github.com/skip2/go-qrcode"
 
+	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/audio"
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/battery"
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/config"
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/deck"
@@ -51,6 +54,7 @@ type Server struct {
 	hostname string
 	sampler  *monitor.Sampler
 	media    media.Controller
+	audioCap *audio.Capturer
 	deck     *deck.Executor
 	webhooks *webhook.Store
 	onQuit   func()
@@ -79,6 +83,7 @@ func New(cfg *config.Config, cfgPath string, version string, sampler *monitor.Sa
 		hostname: host,
 		sampler:  sampler,
 		media:    mc,
+		audioCap: audio.NewCapturer(),
 		deck:     de,
 		webhooks: ws,
 		onQuit:   onQuit,
@@ -142,10 +147,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/local/autopair", s.requireLocal(s.handleLocalSetAutoPair))
 	mux.HandleFunc("POST /api/local/firewall", s.requireLocal(s.handleLocalFirewall))
 	mux.HandleFunc("GET /api/local/batteries/debug", s.requireLocal(s.handleLocalBatteriesDebug))
+	mux.HandleFunc("POST /api/local/upload-image", s.requireLocal(s.handleLocalUploadImage))
 	mux.HandleFunc("POST /api/local/quit", s.requireLocal(s.handleLocalQuit))
 
 	// Authenticated Tailscale / Android / Webhook APIs
 	mux.HandleFunc("GET /api/config/public", s.requireAuth(s.handlePublicConfig))
+	mux.HandleFunc("GET /api/media-asset/{name}", s.handleMediaAsset)
 	mux.HandleFunc("GET /api/ws", s.requireAuth(s.handleWS))
 	mux.HandleFunc("POST /api/media/command", s.requireAuth(s.handleMediaCommand))
 	mux.HandleFunc("POST /api/deck/trigger/{id}", s.requireAuth(s.handleDeckTrigger))
@@ -177,7 +184,36 @@ func (s *Server) StartLoops(ctx context.Context) {
 				s.Broadcast("metrics", m)
 
 				med := s.media.Snapshot(ctx)
+				if med.Volume < 0 && s.audioCap != nil {
+					as := s.audioCap.Snapshot()
+					med.Volume = as.Volume
+					med.Muted = as.Muted
+				}
 				s.Broadcast("pc_media", med)
+			}
+		}
+	}()
+
+	go func() {
+		ticker := time.NewTicker(65 * time.Millisecond)
+		defer ticker.Stop()
+		wasActive := false
+		for {
+			select {
+			case <-ctx.Done():
+				if s.audioCap != nil {
+					s.audioCap.Close()
+				}
+				return
+			case <-ticker.C:
+				if s.ClientCount() == 0 || s.audioCap == nil {
+					continue
+				}
+				snap := s.audioCap.Snapshot()
+				if snap.Active || wasActive {
+					s.Broadcast("audio_spectrum", snap)
+					wasActive = snap.Active
+				}
 			}
 		}
 	}()
@@ -523,6 +559,79 @@ func (s *Server) handleLocalBatteriesDebug(w http.ResponseWriter, r *http.Reques
 		"snapshot": s.sampler.Sample(r.Context()).Batteries,
 		"hidDebug": battery.DebugReport(),
 	})
+}
+
+func (s *Server) uploadsDir() string {
+	base := "."
+	if s.cfgPath != "" {
+		base = filepath.Dir(s.cfgPath)
+	}
+	return filepath.Join(base, "uploads")
+}
+
+func (s *Server) handleLocalUploadImage(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(12 << 20); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid multipart form (max 12MB)"})
+		return
+	}
+	file, hdr, err := r.FormFile("file")
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing file"})
+		return
+	}
+	defer file.Close()
+
+	ext := strings.ToLower(filepath.Ext(hdr.Filename))
+	switch ext {
+	case ".png", ".jpg", ".jpeg", ".webp", ".gif":
+	default:
+		ext = ".png"
+	}
+	var rnd [8]byte
+	_, _ = rand.Read(rnd[:])
+	name := hex.EncodeToString(rnd[:]) + ext
+
+	dir := s.uploadsDir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	dstPath := filepath.Join(dir, name)
+	dst, err := os.Create(dstPath)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	defer dst.Close()
+	if _, err := io.Copy(dst, io.LimitReader(file, 12<<20)); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":  true,
+		"url": "/api/media-asset/" + name,
+	})
+}
+
+func (s *Server) handleMediaAsset(w http.ResponseWriter, r *http.Request) {
+	if !isLoopback(r.RemoteAddr) {
+		token := extractToken(r)
+		s.cfgMu.RLock()
+		expected := s.cfg.APIToken
+		s.cfgMu.RUnlock()
+		if subtle.ConstantTimeCompare([]byte(token), []byte(expected)) != 1 {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+			return
+		}
+	}
+	name := filepath.Base(strings.TrimSpace(r.PathValue("name")))
+	if name == "" || name == "." || strings.Contains(name, "..") {
+		http.NotFound(w, r)
+		return
+	}
+	fullPath := filepath.Join(s.uploadsDir(), name)
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	http.ServeFile(w, r, fullPath)
 }
 
 func (s *Server) handleLocalQuit(w http.ResponseWriter, _ *http.Request) {

@@ -84,10 +84,22 @@ data class MediaInfo(
     val appName: String = "",
     val isPlaying: Boolean = false,
     val source: String = "pc", // "pc" or "phone"
-    val artwork: Bitmap? = null
+    val artwork: Bitmap? = null,
+    val volume: Int = -1,
+    val muted: Boolean = false
 ) {
     val hasContent: Boolean get() = title.isNotBlank() || artist.isNotBlank()
 }
+
+data class AudioSpectrum(
+    val bands: List<Float> = emptyList(),
+    val bass: Float = 0f,
+    val peak: Float = 0f,
+    val volume: Int = -1,
+    val muted: Boolean = false,
+    val deviceName: String = "",
+    val active: Boolean = false
+)
 
 data class DeckAction(
     val id: String,
