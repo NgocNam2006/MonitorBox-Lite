@@ -1,25 +1,16 @@
-## MonitorBox Lite v1.2.0 — Pin Laptop/Chuột/Tai nghe, 23 Modules, Sóng nhạc nền Bass Visualizer & Tự động thay thế bản cũ
+## MonitorBox Lite v1.2.1 — Sửa triệt để đọc % Pin Chuột, Bàn phím & Tai nghe (Bluetooth + USB 2.4GHz)
 
-### Điểm mới nổi bật trong `v1.2.0`
-- **Đọc trực tiếp `% Pin Laptop` + `Chuột`, `Tai nghe`, `Bàn phím`, `Tay cầm` không dây:**
-  - Dùng Win32 API gốc (`GetSystemPowerStatus` + `SetupAPI` Bluetooth/PnP Battery) đọc siêu nhẹ mà không cần cài phần mềm hãng.
-  - Dòng `% pin` cạnh đồng hồ trên điện thoại đã chuyển sang hiển thị **`% Pin Laptop` (kèm biểu tượng sạc `⚡`)**.
-  - Thêm mục **🔋 Pin thiết bị** ngay trên Windows App và 2 module **`Pin thiết bị`** / **`Pin Laptop`** để gắn lên lưới 12×6.
-- **Sóng nhạc nền Bass Audio Visualizer phía sau các widget:**
-  - Các cột sóng nhảy theo nhịp bass nằm ở lớp nền phía dưới (nhìn xuyên qua nền widget trong suốt, không đè che nội dung).
-  - **Chỉ nhảy khi có nhạc đang phát** (từ Windows PC hoặc điện thoại Android).
-  - Tùy chỉnh bật/tắt và chọn màu **🌈 RGB cầu vồng chuyển động** hoặc **🎨 Màu tùy chọn** ngay trong mục **Display & Appearance** trên Windows App.
-- **Mở rộng lên 23 Modules trên lưới 12×6:**
-  - *Phần cứng:* Pin thiết bị, Pin Laptop, Vòng cung Gauge, Biểu đồ Live Chart 60 điểm, Bảng tổng hợp Meters, Tất cả ổ cứng, Mạng & Ping chi tiết, Tiến trình PC.
-  - *Thời gian & Năng suất:* Đồng hồ số + Thời tiết, Đồng hồ kim vector, Giờ thế giới, Lịch tháng, Pomodoro, Bấm giờ, Ghi chú & Checklist (tick đồng bộ 2 chiều).
-  - *Điều khiển & Webhook:* Now playing, Shortcuts Grid, Big Button, Âm lượng nhanh, Nguồn máy tính (Khóa/Tắt màn hình/Sleep xác nhận 2 chạm), Notifications, Pushed Value.
-- **Sửa lỗi tồn đọng:**
-  - **Tự động thay thế tiến trình `.exe` cũ:** Khi mở bản `.exe` mới hơn, app tự động tắt bản cũ đang giữ cổng `5353` mà không cần thoát tay ở System Tray.
-  - **Sửa lỗi font tiếng Việt UTF-8** cho tên bài hát đọc từ Windows SMTC.
+### Điểm sửa lỗi trong `v1.2.1`
+- **Bổ sung bộ đọc pin USB HID trực tiếp (`hid.dll`) cho chuột & bàn phím không dây 2.4GHz** (trước đây Windows không tự cấp % pin cho đầu thu USB qua SetupAPI):
+  - **Logitech HID++ 2.0 (`VID 0x046D`):** Hỗ trợ chuột, bàn phím, tai nghe dùng đầu thu Unifying, Bolt, Lightspeed hoặc Bluetooth HID++ (G304, G Pro X Superlight, MX Master/Anywhere, K380/K580...).
+  - **Razer Wireless (`VID 0x1532`):** Hỗ trợ chuột & bàn phím không dây Razer (Viper, DeathAdder, Basilisk, Orochi...).
+  - **SONiX 2.4GHz (`VID 0x05AC / 0x0C45`):** Hỗ trợ bàn phím AULA / AJAZZ dùng đầu thu 2.4GHz.
+- **Sửa lỗi đọc % pin Bluetooth LE / Classic trên Windows 11:**
+  - Hỗ trợ đọc cả 2 kiểu dữ liệu `BYTE` và `UINT32` của `DEVPKEY_Device_BatteryLevel`.
+  - Bổ sung cơ chế fallback `Get-PnpDeviceProperty` để mọi thiết bị Bluetooth báo pin trong *Windows Settings › Bluetooth* đều hiển thị đầy đủ trên MonitorBox Lite.
 
 ### Các tệp đính kèm
-- `monitorbox-agent-windows-amd64.exe` — Ứng dụng Desktop cho Windows 10/11 (64-bit, có icon riêng).
-- `MonitorBox-Lite-v1.2.0.apk` — Ứng dụng màn hình phụ ngang cho Android 8.0+.
-- `HUONG-DAN-SU-DUNG.txt` — Hướng dẫn sử dụng chi tiết.
-- `config.example.json` — Tệp cấu hình mẫu.
-- `SHA256SUMS.txt` — Mã kiểm tra toàn vẹn SHA-256.
+- `monitorbox-agent-windows-amd64.exe` — Ứng dụng Desktop Windows 10/11 (tự động thay thế bản cũ đang chạy trên cổng `5353`).
+- `MonitorBox-Lite-v1.2.1.apk` — Ứng dụng Android (màn hình ngang OLED + 23 modules + sóng nhạc nền Bass Visualizer).
+- `HUONG-DAN-SU-DUNG.txt` — Hướng dẫn sử dụng.
+- `config.example.json` & `SHA256SUMS.txt`.
