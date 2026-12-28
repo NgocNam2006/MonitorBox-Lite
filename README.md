@@ -1,38 +1,56 @@
-# MonitorBox Lite
+# MonitorBox Lite (v2.0)
 
-**MonitorBox Lite** biến điện thoại Android thành màn hình phụ & bảng điều khiển gọn nhẹ cho máy tính Windows, kết nối trực tiếp qua **Tailscale**.
+**MonitorBox Lite** biến điện thoại Android thành màn hình phụ & bảng điều khiển **Cyberpunk Tech HUD** gọn nhẹ cho máy tính Windows, kết nối qua **cùng mạng Wi-Fi (tự quét LAN + 1 chạm ghép nối)** hoặc **Tailscale** với mã **QR**.
 
-## Tính năng chính
+## Tính năng nổi bật
 
-- **Giám sát PC thời gian thực:** CPU, GPU (NVIDIA `nvidia-smi` / fallback), RAM, Disk, tốc độ mạng (Down/Up) đẩy qua WebSocket (chỉ thu thập khi có thiết bị kết nối).
-- **Media hợp nhất (PC + Điện thoại Android):**
-  - Điều khiển nhạc & âm lượng trên Windows (SMTC / Media keys + Core Audio).
-  - Tự động nhận diện nhạc đang phát trên **chính điện thoại Android** (`MediaSessionManager` + `NotificationListenerService`) kèm kiểm tra & xin quyền 1 chạm, đồng bộ bài đang phát sẵn, và nút chuyển nguồn **Auto / PC / Phone**.
-- **Thời tiết & Đồng hồ:** Hiển thị đồng hồ lớn và thời tiết thực tế (Open-Meteo, miễn phí không cần API key) kèm **tìm kiếm & đổi khu vực trực tiếp** ngay trên màn hình điện thoại.
-- **Control Deck (Action-by-ID):** Nút bấm cảm ứng mở ứng dụng, mở URL, gửi tổ hợp phím, tắt tiếng — cấu hình an toàn trên PC (`config.json`).
-- **Thông báo & Webhook:** Nhận thông báo nổi (`POST /api/notify`) và giá trị đẩy (`POST /api/push/{key}`) từ script, CI/CD hoặc ứng dụng khác.
-- **Kết nối Tailscale-first:** Kết nối thẳng qua Tailscale IP (`100.x.y.z:5353`) hoặc MagicDNS với `Bearer Token`, không cần USB debugging hay cấu hình chứng chỉ phức tạp.
+- **Ứng dụng Windows Desktop chạy ngầm (System Tray, không cửa sổ CMD):**
+  - Chạy trực tiếp bằng `monitorbox-agent-windows-amd64.exe` với icon ở khay hệ thống và giao diện cấu hình tại `http://127.0.0.1:5353`.
+  - Trình chỉnh sửa bố cục lưới **12×6** trực quan (kéo thả, đổi kích thước, nhiều trang, xem trước trực tiếp), Việt hóa toàn bộ danh sách widget.
+  - Tự động đọc tên Laptop từ BIOS Registry (ví dụ `ASUS TUF Gaming A15`), tự nhận diện IP Wi-Fi LAN & Tailscale, và hỗ trợ mở cổng Firewall 1 chạm.
+- **Kết nối đa đường truyền & Quét QR trực tiếp trên Android:**
+  - Tự động dò máy tính trong cùng mạng Wi-Fi (`LanDiscovery`) hoặc quét mã QR ngay trong app Android (`1 chạm ghép nối` cả LAN + Tailscale).
+  - Viên thuốc trạng thái kết nối góc phải có thể **kéo di chuyển tự do** trên màn hình và **tự động làm mờ sau 10 giây** không thao tác.
+- **Giám sát phần cứng & Pin thiết bị thời gian thực:**
+  - **CPU & GPU:** % sử dụng, nhiệt độ (°C), xung nhịp hiện tại / tối đa (`GHz`), tên CPU & GPU, VRAM + biểu đồ đường **Sparkline** phát sáng.
+  - **Bộ nhớ (`RAM` & `VRAM`), Ổ đĩa, Mạng & Ping:** Tách riêng được **Tốc độ Tải xuống**, **Tốc độ Tải lên**, **Độ trễ Ping** (kèm trung bình) hoặc dùng widget tổng hợp.
+  - **Pin thiết bị:** Đọc % pin **Laptop** (`GetSystemPowerStatus`), thiết bị **Bluetooth** (SetupAPI / PnP) và thiết bị **2.4GHz USB HID** (Logitech HID++, Razer, SONiX/AULA, chuẩn HID Battery); cho phép **bật/tắt ẩn hiện từng loại thiết bị**.
+- **Trình phát nhạc hợp nhất (Windows + Android) & Thanh nhảy theo âm lượng:**
+  - Đồng bộ nhạc từ Windows (WinRT SMTC) và chính điện thoại Android (`MediaSessionManager` + `NotificationListenerService`), hỗ trợ tua **`-30s` / `-10s` / `+10s` / `+30s`**, `Prev`, `Play/Pause`, `Next`.
+  - **Mức âm thanh:** Hiển thị tên thiết bị phát (`Speakers...`) và thanh peak âm thanh trực tiếp từ **Windows WASAPI Loopback**.
+  - **Thanh nhảy nền 60 cột mỏng** phía sau các widget, nhảy mượt theo độ lớn âm lượng nhạc đang phát (tùy chọn tắt/bật và đổi màu RGB / màu đơn trên Windows).
+- **Widget Ảnh, Đồng hồ & Tiện ích phong phú:**
+  - **Đồng hồ & Thời tiết:** Căn giữa tự co giãn theo mọi kích thước ô, icon pin mới, **chỉnh màu riêng cho Giờ (`HH`), Phút (`mm`) và Giây**, tìm kiếm đổi thành phố thời tiết (Open-Meteo) trực tiếp trên điện thoại.
+  - **Ảnh / GIF (`photo`):** Dán URL ảnh hoặc **import ảnh trực tiếp từ Laptop** để hiển thị trên điện thoại.
+  - **Phím tắt (Control Deck), Nút nguồn, Ghi chú & Checklist, Pomodoro, Bấm giờ, Lịch tháng, Giờ thế giới, Đồng hồ kim, Thông báo & Webhook (`/api/notify`, `/api/push/{key}`).**
+- **Tự động căn lề an toàn mọi màn hình Mobile:**
+  - Áp dụng `WindowInsets.safeDrawing` (tránh camera đục lỗ, tai thỏ, viền bo cong, thanh điều hướng) và khóa màn hình ngang (`sensorLandscape`) toàn màn hình.
 
 ## Cấu trúc dự án
 
 ```text
 MonitorBox-Lite/
-├── agent-windows/     # Windows Agent viết bằng Go (build thành 1 file .exe)
-├── android-app/       # Ứng dụng Android (Kotlin + Jetpack Compose)
+├── agent-windows/     # Windows Agent viết bằng Go (COM WASAPI, PDH, SetupAPI/HID, Web UI)
+├── android-app/       # Ứng dụng Android (Kotlin + Jetpack Compose + Material 3)
 ├── docs/              # Tài liệu giao thức API & WebSocket (PROTOCOL.md)
-└── .github/workflows/ # Tự động build Windows .exe và Android .apk trên GitHub Actions
+├── HUONG-DAN-SU-DUNG.txt
+├── RELEASE_NOTES.md
+└── .github/workflows/ # Tự động build Windows .exe, Android .apk & phát hành Release
 ```
 
-## Tải bản build từ GitHub Actions
+## Cài đặt & Sử dụng nhanh
 
-1. Mở tab **Actions** (hoặc **Releases**) trên GitHub để tải:
+1. Tải bản mới nhất tại mục **[Releases](https://github.com/NgocNam2006/MonitorBox-Lite/releases)**:
    - `monitorbox-agent-windows-amd64.exe` cho Windows.
-   - `MonitorBox-Lite-debug.apk` (hoặc release APK) cho Android.
-2. Chạy `monitorbox-agent-windows-amd64.exe` trên Windows — lần đầu chạy sẽ tự sinh `config.json` kèm `api_token` ngẫu nhiên và in địa chỉ Tailscale + token ra màn hình (cũng có thể xem QR tại `http://127.0.0.1:5353/pair`).
-3. Mở **MonitorBox Lite** trên Android → nhập địa chỉ Tailscale (`http://<tailscale-ip>:5353`) và Token → kết nối.
+   - `MonitorBox-Lite-v2.0.apk` cho điện thoại Android.
+   - `HUONG-DAN-SU-DUNG.txt` để xem hướng dẫn chi tiết từng bước.
+2. Chạy `monitorbox-agent-windows-amd64.exe` trên Windows → trình duyệt mở bảng điều khiển tại `http://127.0.0.1:5353`.
+3. Mở **MonitorBox Lite** trên Android → chọn máy tính tìm thấy trong cùng Wi-Fi hoặc bấm **Quét QR** để ghép nối.
+4. Tùy chỉnh lưới `12×6`, màu sắc từng widget và bấm **Lưu & Áp dụng** trên Windows để cập nhật tức thì lên điện thoại.
 
 ## Tài liệu chi tiết
 
+- [Hướng dẫn sử dụng (Tiếng Việt)](HUONG-DAN-SU-DUNG.txt)
 - [Giao thức API & WebSocket](docs/PROTOCOL.md)
 - [Hướng dẫn Windows Agent](agent-windows/README.md)
 - [Hướng dẫn Android App](android-app/README.md)
