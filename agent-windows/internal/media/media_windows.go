@@ -86,6 +86,10 @@ func (w *windowsController) Execute(_ context.Context, cmd Command) error {
 		seekWindowsSMTC(-10)
 	case "seek_fwd":
 		seekWindowsSMTC(10)
+	case "seek_back_30":
+		seekWindowsSMTC(-30)
+	case "seek_fwd_30":
+		seekWindowsSMTC(30)
 	default:
 		return fmt.Errorf("unsupported media action: %s", cmd.Action)
 	}

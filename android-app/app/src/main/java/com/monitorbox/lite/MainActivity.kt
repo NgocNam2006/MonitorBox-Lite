@@ -457,6 +457,12 @@ class MainActivity : ComponentActivity() {
                                 onSeekForward = { isPhone ->
                                     if (isPhone) PhoneMediaMonitor.seekBy(10_000L) else agentClient.sendMediaCommand("seek_fwd")
                                 },
+                                onSeekBack30 = { isPhone ->
+                                    if (isPhone) PhoneMediaMonitor.seekBy(-30_000L) else agentClient.sendMediaCommand("seek_back_30")
+                                },
+                                onSeekForward30 = { isPhone ->
+                                    if (isPhone) PhoneMediaMonitor.seekBy(30_000L) else agentClient.sendMediaCommand("seek_fwd_30")
+                                },
                                 onVolumeDown = { isPhone ->
                                     if (isPhone) PhoneMediaMonitor.adjustVolume(false) else agentClient.sendMediaCommand("vol_down")
                                 },
@@ -488,6 +494,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "memory" -> MemoryWidgetTile(
+                                widget = w,
                                 isConnected = isConnected,
                                 metrics = metrics,
                                 cardColor = cardColor,
@@ -503,6 +510,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "weather" -> WeatherWidgetTile(
+                                widget = w,
                                 city = city,
                                 weather = weather,
                                 cardColor = cardColor,
@@ -526,6 +534,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "topprocs" -> TopProcsWidgetTile(
+                                widget = w,
                                 isConnected = isConnected,
                                 metrics = metrics,
                                 cardColor = cardColor,
@@ -533,6 +542,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "notifications" -> NotificationsWidgetTile(
+                                widget = w,
                                 pushes = pushes,
                                 notifications = notifications,
                                 cardColor = cardColor,
@@ -555,6 +565,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "laptopbat" -> LaptopBatteryWidgetTile(
+                                widget = w,
                                 isConnected = isConnected,
                                 batteries = metrics.batteries,
                                 cardColor = cardColor,
@@ -578,6 +589,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "meters" -> MetersWidgetTile(
+                                widget = w,
                                 isConnected = isConnected,
                                 metrics = metrics,
                                 cardColor = cardColor,
@@ -585,6 +597,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "disks" -> DisksWidgetTile(
+                                widget = w,
                                 isConnected = isConnected,
                                 metrics = metrics,
                                 cardColor = cardColor,
@@ -592,6 +605,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "network" -> NetworkWidgetTile(
+                                widget = w,
                                 isConnected = isConnected,
                                 metrics = metrics,
                                 speedUnit = speedUnit,
@@ -612,6 +626,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "calendar" -> CalendarWidgetTile(
+                                widget = w,
                                 cardColor = cardColor,
                                 cornerRadius = cornerRadius,
                                 modifier = tileMod
@@ -623,11 +638,13 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "stopwatch" -> StopwatchWidgetTile(
+                                widget = w,
                                 cardColor = cardColor,
                                 cornerRadius = cornerRadius,
                                 modifier = tileMod
                             )
                             "notes" -> NotesWidgetTile(
+                                widget = w,
                                 notes = notes,
                                 cardColor = cardColor,
                                 cornerRadius = cornerRadius,
@@ -635,6 +652,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "volume" -> VolumeWidgetTile(
+                                widget = w,
                                 spectrum = audioSpectrum,
                                 cardColor = cardColor,
                                 cornerRadius = cornerRadius,
@@ -644,6 +662,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = tileMod
                             )
                             "power" -> PowerWidgetTile(
+                                widget = w,
                                 cardColor = cardColor,
                                 cornerRadius = cornerRadius,
                                 onPowerAction = { agentClient.runPowerAction(it) },

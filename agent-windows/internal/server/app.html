@@ -1286,8 +1286,6 @@ function renderInspector() {
       optTag('disk','Ổ cứng (C:)',curM) + optTag('ping','Độ trễ Ping (ms)',curM) +
       optTag('battery','Pin Laptop (%)',curM) + '</select>';
     html += '<label>Nhãn tiêu đề</label><input type="text" value="' + esc(w.options.label || '') + '" oninput="setWOpt(\'label\', this.value)">';
-    html += '<label>Màu nhấn tiêu đề</label><div class="swatches">' +
-      PALETTE.map(c => '<div class="swatch' + ((w.options.color || '').toLowerCase() === c ? ' active' : '') + '" style="background:' + c + '" onclick="setWOpt(\'color\',\'' + c + '\',true)"></div>').join('') + '</div>';
   } else if (w.type === 'clock') {
     html += swOpt('showSeconds', 'Hiển thị giây (:ss)', w.options.showSeconds !== false);
     html += swOpt('showDate', 'Hiển thị thứ & ngày tháng', w.options.showDate !== false);
@@ -1296,7 +1294,6 @@ function renderInspector() {
     const s = w.options.source || 'auto';
     html += '<label>Nguồn phát</label><select onchange="setWOpt(\'source\', this.value)">' +
       optTag('auto','Auto (PC + Điện thoại)',s) + optTag('phone','Chỉ Điện thoại',s) + optTag('pc','Chỉ Máy tính PC',s) + '</select>';
-    html += swOpt('showVolume', 'Hiển thị nút âm lượng', w.options.showVolume !== false);
   } else if (w.type === 'shortcuts') {
     html += '<label>Số cột nút</label><input type="number" min="2" max="6" value="' + Number(w.options.columns || 3) + '" oninput="setWOpt(\'columns\', Number(this.value)||3)">';
   } else if (w.type === 'button') {
@@ -1342,6 +1339,9 @@ function renderInspector() {
   } else {
     html += '<div style="color:var(--muted);font-size:12.5px;">Module này tự động cập nhật dữ liệu trực tiếp. Kéo góc dưới phải trên lưới để đổi kích thước.</div>';
   }
+  html += '<label style="margin-top:10px;">Màu chủ đạo Widget (tùy chọn)</label><div class="swatches">' +
+    PALETTE.map(c => '<div class="swatch' + ((w.options.color || '').toLowerCase() === c ? ' active' : '') + '" style="background:' + c + '" onclick="setWOpt(\'color\',\'' + c + '\',true)"></div>').join('') +
+    '</div><button class="btn btn-ghost btn-sm" style="margin-top:6px;" type="button" onclick="setWOpt(\'color\',\'\',true)">Màu mặc định</button>';
   body.innerHTML = html;
 }
 

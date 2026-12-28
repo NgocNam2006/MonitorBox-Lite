@@ -232,11 +232,12 @@ fun BatteriesWidgetTile(
         }
     }
 
+    val customAccent = parseHexColor(widget.optString("color", ""), AccentGreen)
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, customAccent.copy(alpha = 0.28f))
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
             Row(
@@ -244,7 +245,7 @@ fun BatteriesWidgetTile(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("PIN THIẾT BỊ", color = AccentGreen, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                Text("PIN THIẾT BỊ", color = customAccent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                 Text(if (isConnected && list.isNotEmpty()) "${list.size} thiết bị" else "", color = TextMuted, fontSize = 11.sp)
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -323,6 +324,7 @@ private fun BatteryDeviceRow(dev: DeviceBattery) {
 
 @Composable
 fun LaptopBatteryWidgetTile(
+    widget: WidgetItem? = null,
     isConnected: Boolean,
     batteries: BatterySnapshot,
     cardColor: Color,
@@ -330,17 +332,18 @@ fun LaptopBatteryWidgetTile(
     modifier: Modifier = Modifier
 ) {
     val pct = if (batteries.hasLaptop) batteries.laptopLevel else -1
-    val col = when {
+    val defaultCol = when {
         pct < 0 -> TextMuted
         pct <= 15 -> AccentRed
         pct <= 35 -> AccentAmber
         else -> AccentGreen
     }
+    val col = parseHexColor(widget?.optString("color", "").orEmpty(), defaultCol)
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, col.copy(alpha = 0.28f))
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(14.dp),
@@ -488,20 +491,22 @@ fun ChartWidgetTile(
 
 @Composable
 fun MetersWidgetTile(
+    widget: WidgetItem? = null,
     isConnected: Boolean,
     metrics: PcMetrics,
     cardColor: Color,
     cornerRadius: Dp,
     modifier: Modifier = Modifier
 ) {
+    val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentTeal)
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text("CHỈ SỐ HỆ THỐNG", color = AccentTeal, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            Text("CHỈ SỐ HỆ THỐNG", color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
             val cpuTxt = if (!isConnected) "—" else buildString {
                 append("${metrics.cpuPercent.toInt()}%")
                 if (metrics.cpuTempC > 0) append(" · ${metrics.cpuTempC.toInt()}°C")
@@ -543,20 +548,22 @@ fun MetersWidgetTile(
 
 @Composable
 fun DisksWidgetTile(
+    widget: WidgetItem? = null,
     isConnected: Boolean,
     metrics: PcMetrics,
     cardColor: Color,
     cornerRadius: Dp,
     modifier: Modifier = Modifier
 ) {
+    val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentCyan)
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Ổ ĐĨA MÁY TÍNH", color = AccentCyan, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            Text("Ổ ĐĨA MÁY TÍNH", color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
             if (!isConnected || metrics.disks.isEmpty()) {
                 Text(if (isConnected) "Đang đọc ổ đĩa..." else "—", color = TextMuted, fontSize = 12.sp)
             } else {
@@ -583,6 +590,7 @@ fun DisksWidgetTile(
 
 @Composable
 fun NetworkWidgetTile(
+    widget: WidgetItem? = null,
     isConnected: Boolean,
     metrics: PcMetrics,
     speedUnit: String,
@@ -590,15 +598,16 @@ fun NetworkWidgetTile(
     cornerRadius: Dp,
     modifier: Modifier = Modifier
 ) {
+    val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentAmber)
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("MẠNG & PING", color = AccentAmber, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text("MẠNG & PING", color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = if (isConnected && metrics.pingMs >= 0) "${metrics.pingMs.toInt()} ms" else "—",
                     color = AccentGreen,
@@ -731,10 +740,12 @@ fun WorldClockWidgetTile(
 
 @Composable
 fun CalendarWidgetTile(
+    widget: WidgetItem? = null,
     cardColor: Color,
     cornerRadius: Dp,
     modifier: Modifier = Modifier
 ) {
+    val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentTeal)
     val cal = remember { Calendar.getInstance() }
     val year = cal.get(Calendar.YEAR)
     val month = cal.get(Calendar.MONTH)
@@ -750,10 +761,10 @@ fun CalendarWidgetTile(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Text("THÁNG ${month + 1} / $year", color = AccentTeal, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            Text("THÁNG ${month + 1} / $year", color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN").forEach { d ->
                     Text(d, color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -859,10 +870,12 @@ fun PomodoroWidgetTile(
 
 @Composable
 fun StopwatchWidgetTile(
+    widget: WidgetItem? = null,
     cardColor: Color,
     cornerRadius: Dp,
     modifier: Modifier = Modifier
 ) {
+    val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentCyan)
     var running by remember { mutableStateOf(false) }
     var elapsedSec by remember { mutableIntStateOf(0) }
 
@@ -879,14 +892,14 @@ fun StopwatchWidgetTile(
             .clickable { running = !running },
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("BẤM GIỜ", color = AccentCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("BẤM GIỜ", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text("Reset", color = TextMuted, fontSize = 11.sp, modifier = Modifier.clickable { running = false; elapsedSec = 0 })
             }
             Text(
@@ -902,20 +915,22 @@ fun StopwatchWidgetTile(
 
 @Composable
 fun NotesWidgetTile(
+    widget: WidgetItem? = null,
     notes: List<NoteItem>,
     cardColor: Color,
     cornerRadius: Dp,
     onToggleNote: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentTeal)
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("GHI CHÚ & VIỆC CẦN LÀM", color = AccentTeal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("GHI CHÚ & VIỆC CẦN LÀM", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (notes.isEmpty()) {
                 Text("Thêm ghi chú tại mục Ghi chú trên Windows App.", color = TextMuted, fontSize = 12.sp)
             } else {
@@ -952,6 +967,7 @@ fun NotesWidgetTile(
 
 @Composable
 fun VolumeWidgetTile(
+    widget: WidgetItem? = null,
     spectrum: AudioSpectrum = AudioSpectrum(),
     cardColor: Color,
     cornerRadius: Dp,
@@ -960,6 +976,7 @@ fun VolumeWidgetTile(
     onVolumeUp: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentTeal)
     val devName = spectrum.deviceName.ifBlank { "Speakers (Audio)" }
     val level = when {
         spectrum.muted -> 0f
@@ -973,7 +990,7 @@ fun VolumeWidgetTile(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 10.dp),
@@ -1043,17 +1060,19 @@ fun VolumeWidgetTile(
 
 @Composable
 fun MemoryWidgetTile(
+    widget: WidgetItem? = null,
     isConnected: Boolean,
     metrics: PcMetrics,
     cardColor: Color,
     cornerRadius: Dp,
     modifier: Modifier = Modifier
 ) {
+    val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentPurple)
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1064,7 +1083,7 @@ fun MemoryWidgetTile(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("BỘ NHỚ", color = AccentPurple, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                Text("BỘ NHỚ", color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
                 if (isConnected && metrics.gpuName.isNotBlank()) {
                     Text(
                         text = metrics.gpuName,
@@ -1209,11 +1228,13 @@ fun PhotoWidgetTile(
 
 @Composable
 fun PowerWidgetTile(
+    widget: WidgetItem? = null,
     cardColor: Color,
     cornerRadius: Dp,
     onPowerAction: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentRed)
     var pendingConfirm by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pendingConfirm) {
         if (pendingConfirm != null) {
@@ -1226,7 +1247,7 @@ fun PowerWidgetTile(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Text(

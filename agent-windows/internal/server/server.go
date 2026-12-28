@@ -71,10 +71,7 @@ type wsClient struct {
 }
 
 func New(cfg *config.Config, cfgPath string, version string, sampler *monitor.Sampler, mc media.Controller, de *deck.Executor, ws *webhook.Store, onQuit func()) *Server {
-	host, _ := os.Hostname()
-	if host == "" {
-		host = "Windows-PC"
-	}
+	host := readPCDisplayName()
 	sampler.SetPingHost(cfg.Ping.Host)
 	return &Server{
 		cfg:      cfg,

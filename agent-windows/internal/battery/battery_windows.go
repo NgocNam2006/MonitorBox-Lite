@@ -59,6 +59,8 @@ var (
 	procHidDGetPreparsed   = hidDll.NewProc("HidD_GetPreparsedData")
 	procHidDFreePreparsed  = hidDll.NewProc("HidD_FreePreparsedData")
 	procHidPGetCaps        = hidDll.NewProc("HidP_GetCaps")
+	procHidPGetValueCaps   = hidDll.NewProc("HidP_GetValueCaps")
+	procHidPGetUsageValue  = hidDll.NewProc("HidP_GetUsageValue")
 	procHidDGetProductStr  = hidDll.NewProc("HidD_GetProductString")
 	procHidDGetFeature     = hidDll.NewProc("HidD_GetFeature")
 	procHidDSetFeature     = hidDll.NewProc("HidD_SetFeature")
@@ -162,9 +164,12 @@ type Reader struct {
 }
 
 func NewReader() *Reader {
-	return &Reader{
+	r := &Reader{
 		cachedPerip: []DeviceBattery{},
+		scanning:    true,
 	}
+	go r.refreshPeripherals()
+	return r
 }
 
 // Read returns an instant Laptop battery reading + cached (12s TTL) Bluetooth & USB HID peripheral batteries.
@@ -191,9 +196,9 @@ func (r *Reader) Read() Snapshot {
 		})
 	}
 
-	// 2. Refresh Bluetooth + USB HID (Logitech, Razer, SONiX) peripherals asynchronously if stale
+	// 2. Refresh Bluetooth + USB HID (Logitech, Razer, SONiX, Standard HID Battery) peripherals asynchronously if stale
 	r.mu.Lock()
-	shouldScan := time.Since(r.lastPeripAt) >= 12*time.Second && !r.scanning
+	shouldScan := time.Since(r.lastPeripAt) >= 8*time.Second && !r.scanning
 	if shouldScan {
 		r.scanning = true
 		go r.refreshPeripherals()
@@ -322,13 +327,19 @@ func readPnpBatteryFallback() []DeviceBattery {
 	ps := `
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'SilentlyContinue'
-Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match '^(BTH|HID)' } | ForEach-Object {
-  $p = Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName '{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2'
-  if ($p -and $p.Data -ne $null) {
-    $lvl = [int]$p.Data
-    if ($lvl -ge 0 -and $lvl -le 100) {
-      Write-Output ($_.FriendlyName + '|' + $_.InstanceId + '|' + $lvl)
+$devs = Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match '^(BTH|HID|USB)' }
+foreach ($d in $devs) {
+  $lvl = -1
+  foreach ($key in @('{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2', '{49CD1F76-5626-4B17-A4E8-18B4AA1A2213} 10')) {
+    $p = Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName $key
+    if ($p -and $p.Data -ne $null) {
+      $v = [int]$p.Data
+      if ($v -ge 0 -and $v -le 100) { $lvl = $v; break }
     }
+  }
+  if ($lvl -ge 0 -or $d.InstanceId -match '^BTH') {
+    $name = if ($d.FriendlyName) { $d.FriendlyName } else { $d.Name }
+    Write-Output ($name + '|' + $d.InstanceId + '|' + $lvl)
   }
 }
 `
@@ -349,7 +360,7 @@ Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match '^(BTH|HID)' } 
 			continue
 		}
 		lvl, err := strconv.Atoi(strings.TrimSpace(parts[2]))
-		if err != nil || lvl < 0 || lvl > 100 {
+		if err != nil || lvl > 100 {
 			continue
 		}
 		tVal := true
@@ -434,7 +445,141 @@ func readUSBHidBatteries() []DeviceBattery {
 		}
 	}
 
+	// 4. Standard HID Battery / Generic Device BatteryStrength (UsagePage 0x85 or 0x06) for 2.4GHz dongles
+	for _, dev := range ifaces {
+		if dev.featLen < 2 {
+			continue
+		}
+		if d, ok := queryStandardHidBattery(dev); ok {
+			add(d)
+		}
+	}
+
 	return out
+}
+
+type hidpValueCaps struct {
+	usagePage        uint16
+	reportID         byte
+	isAlias          byte
+	bitField         uint16
+	linkCollection   uint16
+	linkUsage        uint16
+	linkUsagePage    uint16
+	isRange          byte
+	isStringRange    byte
+	isDesignatorRange byte
+	isAbsolute       byte
+	hasNull          byte
+	reserved         byte
+	bitSize          uint16
+	reportCount      uint16
+	reserved2        [5]uint16
+	unitsExp         uint32
+	units            uint32
+	logicalMin       int32
+	logicalMax       int32
+	physicalMin      int32
+	physicalMax      int32
+	usageMin         uint16
+	usageMax         uint16
+	stringMin        uint16
+	stringMax        uint16
+	designatorMin    uint16
+	designatorMax    uint16
+	dataIndexMin     uint16
+	dataIndexMax     uint16
+}
+
+func queryStandardHidBattery(dev hidDeviceInfo) (DeviceBattery, bool) {
+	h := openHidHandle(dev.path, genericRead)
+	if h == invalidHandle {
+		return DeviceBattery{}, false
+	}
+	defer func() { _, _, _ = procCloseHandle.Call(h) }()
+
+	var preparsed uintptr
+	if okP, _, _ := procHidDGetPreparsed.Call(h, uintptr(unsafe.Pointer(&preparsed))); okP == 0 || preparsed == 0 {
+		return DeviceBattery{}, false
+	}
+	defer func() { _, _, _ = procHidDFreePreparsed.Call(preparsed) }()
+
+	var caps hidpCaps
+	if status, _, _ := procHidPGetCaps.Call(preparsed, uintptr(unsafe.Pointer(&caps))); status != 0x00110000 {
+		return DeviceBattery{}, false
+	}
+	if caps.numberFeatureValueCaps == 0 {
+		return DeviceBattery{}, false
+	}
+
+	valCaps := make([]hidpValueCaps, caps.numberFeatureValueCaps)
+	cnt := caps.numberFeatureValueCaps
+	// HidP_Feature = 2
+	st, _, _ := procHidPGetValueCaps.Call(2, uintptr(unsafe.Pointer(&valCaps[0])), uintptr(unsafe.Pointer(&cnt)), preparsed)
+	if st != 0x00110000 {
+		return DeviceBattery{}, false
+	}
+
+	for i := 0; i < int(cnt); i++ {
+		vc := valCaps[i]
+		// UsagePage 0x06 (Generic Device) Usage 0x20 (Battery Strength) OR UsagePage 0x85 (Battery System) Usage 0x65/0x66 (StateOfCharge)
+		isGenBat := vc.usagePage == 0x06 && vc.usageMin <= 0x20 && vc.usageMax >= 0x20
+		isSysBat := vc.usagePage == 0x85 && ((vc.usageMin <= 0x65 && vc.usageMax >= 0x65) || (vc.usageMin <= 0x66 && vc.usageMax >= 0x66))
+		if !isGenBat && !isSysBat {
+			continue
+		}
+		targetUsage := uint16(0x20)
+		if isSysBat {
+			if vc.usageMin <= 0x65 && vc.usageMax >= 0x65 {
+				targetUsage = 0x65
+			} else {
+				targetUsage = 0x66
+			}
+		}
+
+		buf := make([]byte, dev.featLen)
+		buf[0] = vc.reportID
+		okGet, _, _ := procHidDGetFeature.Call(h, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+		if okGet == 0 {
+			continue
+		}
+		var rawVal uint32
+		stVal, _, _ := procHidPGetUsageValue.Call(
+			2, // HidP_Feature
+			uintptr(vc.usagePage),
+			uintptr(vc.linkCollection),
+			uintptr(targetUsage),
+			uintptr(unsafe.Pointer(&rawVal)),
+			preparsed,
+			uintptr(unsafe.Pointer(&buf[0])),
+			uintptr(len(buf)),
+		)
+		if stVal != 0x00110000 {
+			continue
+		}
+		lvl := int(rawVal)
+		if vc.logicalMax > 100 && vc.logicalMax > vc.logicalMin {
+			lvl = int(float64(int32(rawVal)-vc.logicalMin) * 100.0 / float64(vc.logicalMax-vc.logicalMin))
+		}
+		if lvl < 0 || lvl > 100 {
+			continue
+		}
+		name := dev.product
+		if name == "" {
+			name = fmt.Sprintf("2.4GHz Device (%04X:%04X)", dev.vid, dev.pid)
+		}
+		kind := KindOf(name, "")
+		if kind == "other" {
+			kind = "mouse"
+		}
+		return DeviceBattery{
+			ID:    fmt.Sprintf("hidbat-%04x-%04x", dev.vid, dev.pid),
+			Name:  name,
+			Level: lvl,
+			Kind:  kind,
+		}, true
+	}
+	return DeviceBattery{}, false
 }
 
 func enumerateHidInterfaces() []hidDeviceInfo {

@@ -22,15 +22,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.VolumeDown
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.rounded.Battery2Bar
+import androidx.compose.material.icons.rounded.Battery5Bar
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -113,6 +114,7 @@ fun ClockWidgetTile(
     val showSeconds = widget.optBool("showSeconds", true)
     val showDate = widget.optBool("showDate", true)
     val showWeather = widget.optBool("showWeather", true)
+    val clockAccent = parseHexColor(widget.optString("color", ""), AccentTeal)
 
     val timeStr = remember(nowMs) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nowMs)) }
     val secStr = remember(nowMs) { SimpleDateFormat("ss", Locale.getDefault()).format(Date(nowMs)) }
@@ -133,11 +135,13 @@ fun ClockWidgetTile(
 
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top status line: dot + PC status + laptop battery %
+            // Top status line: dot + PC model name + sleek battery badge
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier.clickable { onStatusClick() }
             ) {
                 Box(
@@ -157,27 +161,51 @@ fun ClockWidgetTile(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (isConnected && laptopBattery.hasLaptop && laptopBattery.laptopLevel in 0..100) {
-                    Text(text = " · ", color = TextMuted, fontSize = metaSp)
-                    Icon(
-                        imageVector = Icons.Default.BatteryStd,
-                        contentDescription = null,
-                        tint = if (laptopBattery.laptopLevel <= 20) AccentAmber else AccentGreen,
-                        modifier = Modifier.size(if (compact) 12.dp else 14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    Text(
-                        text = "${laptopBattery.laptopLevel}%" + if (laptopBattery.laptopCharging || laptopBattery.laptopPlugged) "⚡" else "",
-                        color = TextMuted,
-                        fontSize = metaSp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    val batCharging = laptopBattery.laptopCharging || laptopBattery.laptopPlugged
+                    val batColor = when {
+                        laptopBattery.laptopLevel <= 20 -> AccentRed
+                        batCharging -> AccentTeal
+                        else -> AccentGreen
+                    }
+                    val batIcon = when {
+                        batCharging -> Icons.Rounded.BatteryChargingFull
+                        laptopBattery.laptopLevel > 65 -> Icons.Rounded.BatteryFull
+                        laptopBattery.laptopLevel > 25 -> Icons.Rounded.Battery5Bar
+                        else -> Icons.Rounded.Battery2Bar
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(batColor.copy(alpha = 0.14f))
+                            .border(1.dp, batColor.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Icon(
+                            imageVector = batIcon,
+                            contentDescription = null,
+                            tint = batColor,
+                            modifier = Modifier.size(if (compact) 12.dp else 14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text(
+                            text = "${laptopBattery.laptopLevel}%",
+                            color = batColor,
+                            fontSize = if (compact) 10.sp else 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
 
-            // Giant digital time + top-aligned seconds with tabular numerals
-            Row(verticalAlignment = Alignment.Top) {
+            // Giant digital time + top-aligned seconds with tabular numerals (centered)
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.Center
+            ) {
                 Text(
                     text = timeStr,
                     color = TextPrimary,
@@ -191,7 +219,7 @@ fun ClockWidgetTile(
                 if (showSeconds) {
                     Text(
                         text = secStr,
-                        color = AccentTeal.copy(alpha = 0.90f),
+                        color = clockAccent.copy(alpha = 0.92f),
                         fontSize = secSp,
                         fontWeight = FontWeight.SemiBold,
                         style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
@@ -267,20 +295,22 @@ fun MediaWidgetTile(
     onPrev: (isPhone: Boolean) -> Unit,
     onSeekBack: (isPhone: Boolean) -> Unit = {},
     onSeekForward: (isPhone: Boolean) -> Unit = {},
+    onSeekBack30: (isPhone: Boolean) -> Unit = {},
+    onSeekForward30: (isPhone: Boolean) -> Unit = {},
     onVolumeDown: (isPhone: Boolean) -> Unit,
     onVolumeUp: (isPhone: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val active = resolveActiveMedia(pcMedia, phoneMedia, sourceMode)
     val isPhone = active.source == "phone"
-    val showVolume = widget.optBool("showVolume", true)
+    val mediaAccent = parseHexColor(widget.optString("color", ""), AccentTeal)
     val showDisconnectedOverlay = !isConnected && !phoneMedia.hasContent && sourceMode != MediaSourceMode.PHONE
 
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, mediaAccent.copy(alpha = 0.30f))
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             // Underlying media player surface (dimmed when PC disconnected & no phone music)
@@ -408,49 +438,27 @@ fun MediaWidgetTile(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (showVolume) {
-                        SmallMediaBtn(Icons.Default.VolumeDown) { onVolumeDown(isPhone) }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0xFF16132A))
-                            .border(1.dp, AccentTeal.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-                            .clickable { onSeekBack(isPhone) }
-                            .padding(horizontal = 9.dp, vertical = 6.dp)
-                    ) {
-                        Text("-10s", color = AccentTeal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
+                    SeekPillBtn("-30s", mediaAccent) { onSeekBack30(isPhone) }
+                    SeekPillBtn("-10s", mediaAccent) { onSeekBack(isPhone) }
                     SmallMediaBtn(Icons.Default.SkipPrevious) { onPrev(isPhone) }
                     FilledTonalIconButton(
                         onClick = { onPlayPause(isPhone) },
-                        modifier = Modifier.size(46.dp),
+                        modifier = Modifier.size(44.dp),
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = AccentTeal,
+                            containerColor = mediaAccent,
                             contentColor = Color(0xFF04030B)
                         )
                     ) {
                         Icon(
                             imageVector = if (active.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = "Play/Pause",
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(25.dp)
                         )
                     }
                     SmallMediaBtn(Icons.Default.SkipNext) { onNext(isPhone) }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0xFF16132A))
-                            .border(1.dp, AccentTeal.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-                            .clickable { onSeekForward(isPhone) }
-                            .padding(horizontal = 9.dp, vertical = 6.dp)
-                    ) {
-                        Text("+10s", color = AccentTeal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                    if (showVolume) {
-                        SmallMediaBtn(Icons.Default.VolumeUp) { onVolumeUp(isPhone) }
-                    }
+                    SeekPillBtn("+10s", mediaAccent) { onSeekForward(isPhone) }
+                    SeekPillBtn("+30s", mediaAccent) { onSeekForward30(isPhone) }
                 }
             }
 
@@ -565,6 +573,24 @@ fun MediaWidgetTile(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SeekPillBtn(
+    label: String,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color(0xFF16132A))
+            .border(1.dp, accent.copy(alpha = 0.38f), RoundedCornerShape(999.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    ) {
+        Text(label, color = accent, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -883,6 +909,7 @@ private fun formatMetricReading(kind: String, m: PcMetrics, history: List<PcMetr
 
 @Composable
 fun WeatherWidgetTile(
+    widget: WidgetItem? = null,
     city: WeatherCity,
     weather: WeatherInfo?,
     cardColor: Color,
@@ -890,13 +917,14 @@ fun WeatherWidgetTile(
     onChangeCityClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentCyan)
     Card(
         modifier = modifier
             .fillMaxSize()
             .clickable { onChangeCityClick() },
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.30f))
     ) {
         Column(
             modifier = Modifier
@@ -908,7 +936,7 @@ fun WeatherWidgetTile(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(text = city.name.uppercase(), color = AccentCyan, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text(text = city.name.uppercase(), color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 Text(text = "Đổi vị trí", color = TextMuted, fontSize = 11.sp)
             }
             if (weather != null) {
@@ -921,8 +949,8 @@ fun WeatherWidgetTile(
                     text = "${weather.description} · Ẩm ${weather.humidity}% · Gió ${weather.windKmh.toInt()} km/h",
                     color = TextMuted,
                     fontSize = 11.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = true,
+                    maxLines = 2
                 )
             } else {
                 Text(text = "Đang tải thời tiết...", color = TextMuted, fontSize = 13.sp)
@@ -1043,20 +1071,22 @@ fun BigButtonWidgetTile(
 
 @Composable
 fun TopProcsWidgetTile(
+    widget: WidgetItem? = null,
     isConnected: Boolean,
     metrics: PcMetrics,
     cardColor: Color,
     cornerRadius: Dp,
     modifier: Modifier = Modifier
 ) {
+    val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentCyan)
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-            Text("TIẾN TRÌNH PC", color = AccentCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("TIẾN TRÌNH PC", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(6.dp))
             if (!isConnected || metrics.topProcs.isEmpty()) {
                 Text(
@@ -1085,20 +1115,22 @@ fun TopProcsWidgetTile(
 
 @Composable
 fun NotificationsWidgetTile(
+    widget: WidgetItem? = null,
     pushes: List<PushValue>,
     notifications: List<WebhookNotification>,
     cardColor: Color,
     cornerRadius: Dp,
     modifier: Modifier = Modifier
 ) {
+    val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentTeal)
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-            Text("THÔNG BÁO & WEBHOOK", color = AccentTeal, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("THÔNG BÁO & WEBHOOK", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(6.dp))
             if (pushes.isEmpty() && notifications.isEmpty()) {
                 Text("Chưa có thông báo mới.", color = TextMuted, fontSize = 12.sp)
