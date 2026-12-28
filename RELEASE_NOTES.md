@@ -1,15 +1,15 @@
-## MonitorBox Lite v2.2.3 — Giao diện hộp thoại Kết nối & Thời tiết mới chuẩn Landscape Glassmorphic
+## MonitorBox Lite v2.2.4 — Thiết kế lại Widget Media gọn gàng, khoa học & cân đối hơn
 
-### Điểm nâng cấp trong `v2.2.3`
-- **Làm lại toàn bộ hộp thoại Kết nối & Đổi khu vực thời tiết (`Dialogs.kt`):**
-  - Chuyển từ hộp thoại Android mặc định hẹp giữa màn hình sang **bảng kính mờ (Glassmorphic Landscape Modal)** rộng rãi 2 cột cân đối, bo góc 22dp, viền kính tinh tế và nút đóng nhanh góc phải.
-  - **Hộp thoại Kết nối:** Cột trái dò Wi-Fi LAN + nút Quét QR ghép nối; cột phải nhập URL & Token thủ công gọn gàng.
-  - **Hộp thoại Thời tiết:** Thanh tìm kiếm rộng kèm dải chọn nhanh 1 chạm cho **🏝️ Quần đảo Hoàng Sa**, **🏝️ Quần đảo Trường Sa**, Phú Quốc, Côn Đảo, Lý Sơn và các thành phố lớn Việt Nam.
-- Giữ nguyên chuyển trang bằng thao tác vuốt ngang tối giản và toàn bộ nâng cấp từ `v2.2.0`.
+### Điểm nâng cấp trong `v2.2.4`
+- **Làm lại bố cục Widget Media (`media`):**
+  - Tiêu đề gọn gàng (`NHẠC · PC` / `NHẠC · ĐT`) kèm chấm trạng thái và bộ chuyển nguồn dạng viên thuốc kính `[Auto | PC | ĐT]` không còn bị cắt chữ `...`.
+  - Ảnh bìa bo góc kèm viền sáng nhẹ, tên bài hát tự xuống dòng mượt.
+  - Chia điều khiển thành **2 tầng khoa học**: hàng trên gồm 4 nút tua đều nhau `[-30s] [-10s] [+10s] [+30s]`; hàng dưới thoáng rộng gồm `[ ⏮ ]   [ ▶ / ❚❚ ]   [ ⏭ ]` với nút Play/Pause tròn trắng nổi bật.
+- Bao gồm toàn bộ nâng cấp từ `v2.2.3` (Hộp thoại Kết nối & Thời tiết kính mờ 2 cột, thời tiết KTTV Quốc gia kèm Quần đảo Hoàng Sa & Trường Sa, 32 widget Việt hóa mới, hiệu ứng widget bật/tắt).
 
 ### Các tệp đính kèm
-- `MonitorBox-Lite-Windows-v2.2.3.zip` *(khuyên tải trên trình duyệt)*
+- `MonitorBox-Lite-Windows-v2.2.4.zip` *(khuyên tải trên trình duyệt)*
 - `monitorbox-agent-windows-amd64.exe`
-- `MonitorBox-Lite-v2.2.3.apk` *(bản Release đã ký Keystore)*
+- `MonitorBox-Lite-v2.2.4.apk` *(bản Release đã ký Keystore)*
 - `HUONG-DAN-SU-DUNG.txt`
 - `config.example.json` & `SHA256SUMS.txt`

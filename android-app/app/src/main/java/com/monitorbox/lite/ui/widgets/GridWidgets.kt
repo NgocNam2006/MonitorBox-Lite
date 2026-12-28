@@ -327,69 +327,98 @@ fun MediaWidgetTile(
     val active = resolveActiveMedia(pcMedia, phoneMedia, sourceMode)
     val isPhone = active.source == "phone"
     val mediaAccent = parseHexColor(widget.optString("color", ""), AccentTeal)
+    val fxOn = LocalWidgetEffects.current
+    val pulse = LocalWidgetPulse.current
+    val borderCol = if (fxOn && active.isPlaying) mediaAccent.copy(alpha = 0.16f + pulse * 0.24f) else CardBorder
     val showDisconnectedOverlay = !isConnected && !phoneMedia.hasContent && sourceMode != MediaSourceMode.PHONE
 
     Card(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().clip(RoundedCornerShape(cornerRadius)),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(1.dp, borderCol)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            if (fxOn) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(Brush.horizontalGradient(listOf(Color.Transparent, mediaAccent.copy(alpha = 0.50f), Color.Transparent)))
+                )
+            }
             // Underlying media player surface (dimmed when PC disconnected & no phone music)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(if (showDisconnectedOverlay) 0.16f else 1f)
-                    .padding(14.dp),
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
+                // Header: concise source badge + segmented pill switcher
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Start,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = if (isPhone) "TRUYỀN THÔNG · ĐIỆN THOẠI" else "TRUYỀN THÔNG · PC",
-                        color = if (isPhone) AccentTeal else AccentCyan,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (active.isPlaying) mediaAccent else TextMuted.copy(alpha = 0.45f))
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isPhone) "NHẠC · ĐT" else "NHẠC · PC",
+                            color = mediaAccent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            maxLines = 1
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0x0DFFFFFF))
+                            .border(1.dp, CardBorder, RoundedCornerShape(999.dp))
+                            .padding(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         MediaSourceMode.entries.forEach { mode ->
                             val sel = mode == sourceMode
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(if (sel) AccentTeal.copy(alpha = 0.22f) else Color(0xFF151E27))
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (sel) mediaAccent.copy(alpha = 0.22f) else Color.Transparent)
                                     .clickable(enabled = !showDisconnectedOverlay) { onSelectSource(mode) }
-                                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Text(
                                     text = mode.label,
-                                    color = if (sel) AccentTeal else TextMuted,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    color = if (sel) mediaAccent else TextMuted,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
                         }
                     }
-                    // Reserve clearance if widget sits in top-right corner under the connection pill
-                    if (widget.y == 0 && widget.x + widget.w >= 11) {
-                        Spacer(modifier = Modifier.width(126.dp))
-                    }
                 }
 
+                // Track Info Row
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(58.dp)
+                            .size(54.dp)
                             .clip(RoundedCornerShape(13.dp))
-                            .background(Color(0xFF121B23)),
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(mediaAccent.copy(alpha = 0.20f), Color(0xFF101720))
+                                )
+                            )
+                            .border(1.dp, mediaAccent.copy(alpha = 0.24f), RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         val bmp = active.artwork
@@ -404,8 +433,8 @@ fun MediaWidgetTile(
                             Icon(
                                 imageVector = Icons.Default.MusicNote,
                                 contentDescription = null,
-                                tint = TextMuted,
-                                modifier = Modifier.size(26.dp)
+                                tint = mediaAccent.copy(alpha = 0.85f),
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
@@ -416,20 +445,20 @@ fun MediaWidgetTile(
                         Text(
                             text = if (active.hasContent) active.title.ifBlank { "Đang phát" } else "Không có gì đang phát",
                             color = TextPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            softWrap = true,
+                            maxLines = 2
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         val sub = listOf(active.artist, active.appName).filter { it.isNotBlank() }.joinToString(" · ")
                         Text(
                             text = sub.ifBlank {
-                                if (!hasPhonePermission && sourceMode != MediaSourceMode.PC) "Chạm bên dưới để cấp quyền đọc nhạc ĐT"
+                                if (!hasPhonePermission && sourceMode != MediaSourceMode.PC) "Chạm để cấp quyền đọc nhạc ĐT"
                                 else "Spotify · YouTube Music · Trình duyệt"
                             },
                             color = TextMuted,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -441,14 +470,15 @@ fun MediaWidgetTile(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .background(AccentAmber.copy(alpha = 0.16f))
+                            .background(AccentAmber.copy(alpha = 0.14f))
+                            .border(1.dp, AccentAmber.copy(alpha = 0.30f), RoundedCornerShape(8.dp))
                             .clickable { onGrantPhonePermission() }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "⚡ Cấp quyền đọc thông báo để nhận nhạc đang phát trên điện thoại →",
+                            text = "⚡ Cấp quyền đọc thông báo để nhận nhạc trên điện thoại →",
                             color = AccentAmber,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -456,32 +486,43 @@ fun MediaWidgetTile(
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SeekPillBtn("-30s", mediaAccent) { onSeekBack30(isPhone) }
-                    SeekPillBtn("-10s", mediaAccent) { onSeekBack(isPhone) }
-                    SmallMediaBtn(Icons.Default.SkipPrevious) { onPrev(isPhone) }
-                    FilledTonalIconButton(
-                        onClick = { onPlayPause(isPhone) },
-                        modifier = Modifier.size(44.dp),
-                        shape = CircleShape,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = mediaAccent,
-                            contentColor = Color(0xFF04030B)
-                        )
+                // 2-tier scientific controls: Seek pills above, spacious Transport below
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = if (active.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = "Play/Pause",
-                            modifier = Modifier.size(25.dp)
-                        )
+                        SeekPillBtn("-30s", mediaAccent, Modifier.weight(1f)) { onSeekBack30(isPhone) }
+                        SeekPillBtn("-10s", mediaAccent, Modifier.weight(1f)) { onSeekBack(isPhone) }
+                        SeekPillBtn("+10s", mediaAccent, Modifier.weight(1f)) { onSeekForward(isPhone) }
+                        SeekPillBtn("+30s", mediaAccent, Modifier.weight(1f)) { onSeekForward30(isPhone) }
                     }
-                    SmallMediaBtn(Icons.Default.SkipNext) { onNext(isPhone) }
-                    SeekPillBtn("+10s", mediaAccent) { onSeekForward(isPhone) }
-                    SeekPillBtn("+30s", mediaAccent) { onSeekForward30(isPhone) }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SmallMediaBtn(Icons.Default.SkipPrevious) { onPrev(isPhone) }
+                        Spacer(modifier = Modifier.width(22.dp))
+                        FilledTonalIconButton(
+                            onClick = { onPlayPause(isPhone) },
+                            modifier = Modifier.size(44.dp),
+                            shape = CircleShape,
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = Color.White,
+                                contentColor = Color(0xFF06080B)
+                            )
+                        ) {
+                            Icon(
+                                imageVector = if (active.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = "Play/Pause",
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(22.dp))
+                        SmallMediaBtn(Icons.Default.SkipNext) { onNext(isPhone) }
+                    }
                 }
             }
 
@@ -603,15 +644,17 @@ fun MediaWidgetTile(
 private fun SeekPillBtn(
     label: String,
     accent: Color,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xFF16132A))
-            .border(1.dp, accent.copy(alpha = 0.38f), RoundedCornerShape(999.dp))
+            .background(Color(0x0DFFFFFF))
+            .border(1.dp, CardBorder, RoundedCornerShape(999.dp))
             .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(vertical = 5.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(label, color = accent, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
     }
