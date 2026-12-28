@@ -1,18 +1,16 @@
-## MonitorBox Lite v1.2.5 — Giao diện Tech HUD, Viên thuốc kết nối kéo di chuyển & tự mờ sau 10s, Sửa xung nhịp & nhiệt độ CPU
+## MonitorBox Lite v1.2.6 — Giao diện Tech HUD, Thanh nhạc nhảy 100% theo âm lượng, Viên thuốc kéo di chuyển & CPU Clock/Temp chuẩn
 
-### Điểm nâng cấp & sửa lỗi trong `v1.2.5`
+### Điểm nâng cấp & sửa lỗi trong `v1.2.6`
+- **Thanh nhảy phía sau widget nhảy hoàn toàn theo độ lớn của âm lượng nhạc (`Peak`):**
+  - 60 thanh mỏng trải đều toàn màn hình, nhấp nhô mượt mà và tỉ lệ trực tiếp theo độ lớn âm lượng thực (`IAudioMeterInformation::GetPeakValue`) của nhạc đang phát.
 - **Giao diện Tech HUD mới trên điện thoại (cả màn hình thường & widget):**
-  - Nền lưới **Tech HUD** tinh tế kết hợp viền phát sáng nhẹ theo màu chủ đạo của từng thẻ, số hiển thị dạng `tabular numerals` (`tnum`) không bị rung khi nhảy giây/thông số.
-  - Màn hình chờ kết nối (`SYSTEM LINK // STANDBY` / `SIGNAL DETECTED // LAN`) gọn gàng, hiện đại hơn.
-- **Viên thuốc kết nối góc phải (`LAPTOP-...`) kéo di chuyển được & tự mờ sau 10 giây:**
-  - Kéo tự do tới bất kỳ vị trí nào trên màn hình để không bao giờ che nút `Auto / PC / ĐT` hay widget khác.
-  - Tự động làm mờ xuống `16%` sau **10 giây** không chạm/kéo, chạm hoặc kéo lại là sáng rõ ngay lập tức.
-- **Sửa triệt để đọc xung nhịp hiện tại CPU & bổ sung đọc nhiệt độ CPU:**
-  - Chuyển sang đọc trực tiếp qua **Windows native `pdh.dll`** (`PdhAddEnglishCounterW` cho `\Processor Information(_Total)\% Processor Performance`) — khởi đầu từ `0`, không lấy mặc định `MaxMhz` làm giá trị hiện tại và đảm bảo xung hiện tại không bao giờ vượt quá xung tối đa hiển thị.
-  - Bổ sung đọc nhiệt độ CPU qua **PDH Thermal Zone**, **WMI `Win32_PerfFormattedData_Counters_ThermalZoneInformation`** (không cần quyền Admin), **LibreHardwareMonitor**, **OpenHardwareMonitor** và **ACPI Thermal Zone**.
+  - Nền lưới Tech HUD tinh tế, viền phát sáng nhẹ theo màu chủ đạo từng thẻ, số `tnum` chống rung khi nhảy số, màn hình chờ `SYSTEM LINK // STANDBY`.
+- **Viên thuốc kết nối (`LAPTOP-...`) kéo di chuyển được & tự mờ sau 10 giây:**
+  - Kéo thả tự do trên màn hình, tự làm mờ xuống `16%` sau 10 giây không tác động và sáng lại ngay khi chạm/kéo.
+- **Sửa triệt để đọc xung nhịp hiện tại CPU (reset từ 0 qua native `pdh.dll`) & bổ sung đọc nhiệt độ CPU** từ nhiều nguồn không cần Admin (`PDH Thermal Zone`, `WMI Win32_PerfFormattedData_Counters_ThermalZoneInformation`, `LibreHardwareMonitor`, `OpenHardwareMonitor`, `ACPI`).
 
 ### Các tệp đính kèm
 - `monitorbox-agent-windows-amd64.exe`
-- `MonitorBox-Lite-v1.2.5.apk`
+- `MonitorBox-Lite-v1.2.6.apk`
 - `HUONG-DAN-SU-DUNG.txt`
 - `config.example.json` & `SHA256SUMS.txt`

@@ -135,48 +135,32 @@ fun BassVisualizerBackground(
         }
     }
 
-    // Smoothly interpolate each bar height so there are no jarring jumps
+    // Smoothly interpolate each bar height driven purely by live audio volume (Peak)
     val smoothed = remember { FloatArray(barCount) }
     LaunchedEffect(spectrum, isPlaying, phase) {
-        val bands = spectrum.bands
-        val hasRealBands = spectrum.active && bands.isNotEmpty()
-        val hasBass = spectrum.bass >= 0.08f
         val volLevel = spectrum.peak.coerceIn(0f, 1f)
-        val t = phase * 0.20f
+        val t = phase * 0.22f
 
         for (i in 0 until barCount) {
             val target = when {
-                hasRealBands -> {
-                    // Map 24 real frequency bands smoothly across 60 thin bars
-                    val fIdx = (i.toFloat() / (barCount - 1).coerceAtLeast(1)) * (bands.size - 1)
-                    val lo = fIdx.toInt().coerceIn(0, bands.lastIndex)
-                    val hi = (lo + 1).coerceIn(0, bands.lastIndex)
-                    val frac = fIdx - lo
-                    val bandVal = bands[lo] * (1f - frac) + bands[hi] * frac
-
-                    if (hasBass) {
-                        // Bass punch: emphasize sub-bass/bass region on left-center bars
-                        val norm = i.toFloat() / barCount.toFloat()
-                        val bassBoost = if (norm < 0.35f) (1f - norm / 0.35f) * spectrum.bass * 0.45f else 0f
-                        (bandVal * 0.85f + bassBoost).coerceIn(0.03f, 0.96f)
-                    } else {
-                        // No bass in current track: undulate smoothly according to overall volume/peak
-                        val wave = (sin(t * 1.35f + i * 0.28f) * 0.5f + 0.5f)
-                        val volDrive = (volLevel * 1.35f).coerceIn(0.05f, 0.90f)
-                        (bandVal * 0.45f + volDrive * (0.35f + 0.65f * wave)).coerceIn(0.03f, 0.92f)
-                    }
+                spectrum.active -> {
+                    // Drive 100% by live audio loudness (Peak) with smooth organic wave across the 60 bars
+                    val wave1 = (sin(t * 1.4f + i * 0.27f) * 0.5f + 0.5f)
+                    val wave2 = (sin(t * 2.3f - i * 0.41f) * 0.5f + 0.5f)
+                    val envelope = 0.42f + 0.38f * wave1 + 0.20f * wave2
+                    val boostedPeak = (volLevel * 1.45f).coerceIn(0f, 1f)
+                    (boostedPeak * envelope).coerceIn(0.02f, 0.96f)
                 }
                 isPlaying -> {
-                    // Fallback when phone music is playing without PC WASAPI spectrum
-                    val norm = i.toFloat() / barCount.toFloat()
-                    val wave = (sin(t * 1.3f + i * 0.30f) * 0.5f + 0.5f)
+                    // Phone music fallback
+                    val wave1 = (sin(t * 1.3f + i * 0.30f) * 0.5f + 0.5f)
                     val wave2 = (sin(t * 2.1f - i * 0.45f) * 0.5f + 0.5f)
-                    ((0.12f + 0.38f * wave + 0.18f * wave2) * (1f - norm * 0.25f)).coerceIn(0.04f, 0.72f)
+                    (0.14f + 0.36f * wave1 + 0.16f * wave2).coerceIn(0.04f, 0.72f)
                 }
                 else -> 0f
             }
             val prev = smoothed[i]
-            smoothed[i] = if (target > prev) prev * 0.30f + target * 0.70f else prev * 0.76f + target * 0.24f
+            smoothed[i] = if (target > prev) prev * 0.28f + target * 0.72f else prev * 0.74f + target * 0.26f
         }
     }
 
