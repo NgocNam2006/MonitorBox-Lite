@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.monitorbox.lite.data.agent.DiscoveredPc
 import com.monitorbox.lite.data.model.DeckAction
 import com.monitorbox.lite.data.model.MediaInfo
 import com.monitorbox.lite.data.model.MediaSourceMode
@@ -85,6 +86,7 @@ import java.util.Locale
 fun ClockWidgetTile(
     widget: WidgetItem,
     isConnected: Boolean,
+    statusText: String,
     hostname: String,
     batteryPercent: Int,
     city: WeatherCity,
@@ -128,7 +130,7 @@ fun ClockWidgetTile(
             )
             Spacer(modifier = Modifier.width(7.dp))
             Text(
-                text = if (isConnected) hostname else "PC chưa kết nối",
+                text = if (isConnected) hostname else statusText.ifBlank { "PC chưa kết nối" },
                 color = TextMuted,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
@@ -226,6 +228,8 @@ fun MediaWidgetTile(
     widget: WidgetItem,
     isConnected: Boolean,
     statusMessage: String,
+    discoveredPc: DiscoveredPc?,
+    isScanningWifi: Boolean,
     pcMedia: MediaInfo,
     phoneMedia: MediaInfo,
     sourceMode: MediaSourceMode,
@@ -234,6 +238,8 @@ fun MediaWidgetTile(
     cornerRadius: Dp,
     onSelectSource: (MediaSourceMode) -> Unit,
     onGrantPhonePermission: () -> Unit,
+    onConnectDiscoveredPc: (DiscoveredPc) -> Unit,
+    onRescanWifi: () -> Unit,
     onScanQrDirect: () -> Unit,
     onOpenPairDialog: () -> Unit,
     onPlayPause: (isPhone: Boolean) -> Unit,
@@ -408,33 +414,77 @@ fun MediaWidgetTile(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = if (statusMessage.isNotBlank() && statusMessage != "PC chưa kết nối") statusMessage else "Máy tính chưa kết nối",
-                        color = if (statusMessage.startsWith("Timeout") || statusMessage.startsWith("Sai") || statusMessage.startsWith("Từ chối")) AccentAmber else TextPrimary,
+                        text = when {
+                            discoveredPc != null -> "Tìm thấy PC: ${discoveredPc.hostname}"
+                            isScanningWifi -> "Đang tìm máy tính trong cùng Wi-Fi..."
+                            statusMessage.isNotBlank() && statusMessage != "PC chưa kết nối" -> statusMessage
+                            else -> "Máy tính chưa kết nối"
+                        },
+                        color = when {
+                            discoveredPc != null -> AccentGreen
+                            statusMessage.startsWith("Bị chặn") || statusMessage.startsWith("Sai") || statusMessage.startsWith("Từ chối") -> AccentAmber
+                            else -> TextPrimary
+                        },
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Trên Windows App, mở mục Tailscale & Mã QR (bấm Mở Firewall 5353 nếu chưa mở), sau đó bấm Quét QR ngay bên dưới.",
+                        text = if (discoveredPc != null)
+                            "Đã tìm thấy ${discoveredPc.hostname} (${discoveredPc.primaryUrl.removePrefix("http://")}) trên cùng mạng Wi-Fi. Chạm Kết nối ngay bên dưới!"
+                        else
+                            "Mở MonitorBox Lite trên Windows (bấm thanh vàng Mở Firewall nếu có), sau đó tự tìm qua Wi-Fi hoặc Quét QR.",
                         color = TextMuted,
                         fontSize = 11.5.sp,
                         textAlign = TextAlign.Center,
                         lineHeight = 15.sp
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(11.dp))
+                    if (discoveredPc != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(AccentGreen)
+                                .clickable { onConnectDiscoveredPc(discoveredPc) }
+                                .padding(horizontal = 18.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "⚡ Kết nối ${discoveredPc.hostname} (Wi-Fi)",
+                                color = Color(0xFF032212),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(7.dp))
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(11.dp))
-                                .background(AccentTeal)
-                                .clickable { onScanQrDirect() }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .background(if (discoveredPc == null) AccentTeal else Color(0xFF1A232D))
+                                .clickable(enabled = !isScanningWifi) { onRescanWifi() }
+                                .padding(horizontal = 13.dp, vertical = 7.dp)
                         ) {
                             Text(
-                                text = "Quét QR ngay",
-                                color = Color(0xFF042F2E),
-                                fontSize = 12.5.sp,
+                                text = if (isScanningWifi) "Đang quét..." else "Tìm Wi-Fi",
+                                color = if (discoveredPc == null) Color(0xFF042F2E) else TextPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color(0xFF1A232D))
+                                .border(1.dp, Color(0xFF2B3948), RoundedCornerShape(11.dp))
+                                .clickable { onScanQrDirect() }
+                                .padding(horizontal = 13.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = "Quét QR",
+                                color = AccentCyan,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -444,31 +494,14 @@ fun MediaWidgetTile(
                                 .background(Color(0xFF1A232D))
                                 .border(1.dp, Color(0xFF2B3948), RoundedCornerShape(11.dp))
                                 .clickable { onOpenPairDialog() }
-                                .padding(horizontal = 13.dp, vertical = 8.dp)
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
                         ) {
                             Text(
-                                text = "Nhập tay",
+                                text = "Cài đặt",
                                 color = TextPrimary,
-                                fontSize = 12.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
-                        }
-                        if (!hasPhonePermission) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(Color(0xFF141D25))
-                                    .border(1.dp, CardBorder, RoundedCornerShape(11.dp))
-                                    .clickable { onGrantPhonePermission() }
-                                    .padding(horizontal = 11.dp, vertical = 8.dp)
-                            ) {
-                                Text(
-                                    text = "Nhạc ĐT",
-                                    color = AccentTeal,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
                         }
                     }
                 }

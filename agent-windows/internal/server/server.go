@@ -54,9 +54,10 @@ type Server struct {
 	webhooks *webhook.Store
 	onQuit   func()
 
-	upgrader websocket.Upgrader
-	mu       sync.RWMutex
-	clients  map[*wsClient]ConnectedPhone
+	upgrader    websocket.Upgrader
+	mu          sync.RWMutex
+	clients     map[*wsClient]ConnectedPhone
+	autoPairWin bool
 }
 
 type wsClient struct {
@@ -85,14 +86,37 @@ func New(cfg *config.Config, cfgPath string, version string, sampler *monitor.Sa
 			WriteBufferSize: 8192,
 			CheckOrigin:     func(r *http.Request) bool { return true },
 		},
-		clients: make(map[*wsClient]ConnectedPhone),
+		clients:     make(map[*wsClient]ConnectedPhone),
+		autoPairWin: true,
 	}
+}
+
+func (s *Server) isAutoPairAllowed() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.autoPairWin
+}
+
+func (s *Server) handleLocalSetAutoPair(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+		return
+	}
+	s.mu.Lock()
+	s.autoPairWin = body.Enabled
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "autoPair": body.Enabled})
 }
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	// Public health & favicon
+	// Public health, Wi-Fi discovery & 1-tap pairing
 	mux.HandleFunc("GET /api/health", s.handleHealth)
+	mux.HandleFunc("GET /api/discover", s.handleDiscover)
+	mux.HandleFunc("POST /api/pair/claim", s.handlePairClaim)
 	mux.HandleFunc("GET /favicon.ico", s.handleFavicon)
 
 	// Local-only Desktop App UI & management APIs (127.0.0.1 only)
@@ -114,6 +138,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/local/settings", s.requireLocal(s.handleLocalGetSettings))
 	mux.HandleFunc("POST /api/local/settings", s.requireLocal(s.handleLocalSaveSettings))
 	mux.HandleFunc("POST /api/local/autostart", s.requireLocal(s.handleLocalAutoStart))
+	mux.HandleFunc("POST /api/local/autopair", s.requireLocal(s.handleLocalSetAutoPair))
 	mux.HandleFunc("POST /api/local/firewall", s.requireLocal(s.handleLocalFirewall))
 	mux.HandleFunc("POST /api/local/quit", s.requireLocal(s.handleLocalQuit))
 
@@ -256,6 +281,7 @@ func (s *Server) handleLocalStatus(w http.ResponseWriter, r *http.Request) {
 	port := extractPort(listen)
 	tsIP := DetectTailscaleIP()
 	lanIP := DetectLanIP()
+	candidates := s.collectCandidateURLs(port)
 	chosenIP := tsIP
 	if chosenIP == "" {
 		chosenIP = lanIP
@@ -263,13 +289,6 @@ func (s *Server) handleLocalStatus(w http.ResponseWriter, r *http.Request) {
 	tsURL := fmt.Sprintf("http://127.0.0.1:%s", port)
 	if chosenIP != "" {
 		tsURL = fmt.Sprintf("http://%s:%s", chosenIP, port)
-	}
-	candidates := make([]string, 0, 2)
-	if tsIP != "" {
-		candidates = append(candidates, fmt.Sprintf("http://%s:%s", tsIP, port))
-	}
-	if lanIP != "" && lanIP != tsIP {
-		candidates = append(candidates, fmt.Sprintf("http://%s:%s", lanIP, port))
 	}
 	pushes, notifs := s.webhooks.Snapshot()
 
@@ -284,6 +303,7 @@ func (s *Server) handleLocalStatus(w http.ResponseWriter, r *http.Request) {
 		"lanIp":             lanIP,
 		"candidateUrls":     candidates,
 		"firewallAllowed":   desktop.IsFirewallAllowed(port),
+		"autoPair":          s.isAutoPairAllowed(),
 		"tailscaleUrl":      tsURL,
 		"token":             token,
 		"metrics":           s.sampler.Sample(r.Context()),
@@ -343,21 +363,26 @@ func (s *Server) handleLocalQR(w http.ResponseWriter, r *http.Request) {
 	token := s.cfg.APIToken
 	s.cfgMu.RUnlock()
 
+	port := extractPort(listen)
+	allURLs := s.collectCandidateURLs(port)
 	url := strings.TrimSpace(r.URL.Query().Get("url"))
 	if url == "" || strings.Contains(url, "<") {
-		port := extractPort(listen)
-		ip := DetectTailscaleIP()
-		if ip == "" {
-			ip = DetectLanIP()
-		}
-		if ip != "" {
-			url = fmt.Sprintf("http://%s:%s", ip, port)
+		if len(allURLs) > 0 {
+			url = allURLs[0]
 		} else {
 			url = fmt.Sprintf("http://127.0.0.1:%s", port)
 		}
 	}
-	payload, _ := json.Marshal(map[string]string{
+	// Ensure chosen URL is first, followed by remaining candidate URLs (Wi-Fi LAN + Tailscale)
+	ordered := []string{url}
+	for _, u := range allURLs {
+		if u != url {
+			ordered = append(ordered, u)
+		}
+	}
+	payload, _ := json.Marshal(map[string]any{
 		"url":   url,
+		"urls":  ordered,
 		"token": token,
 	})
 	png, err := qrcode.Encode(string(payload), qrcode.Medium, 240)

@@ -22,7 +22,7 @@ import (
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/webhook"
 )
 
-var version = "v1.0.1"
+var version = "v1.1.0"
 
 func main() {
 	defaultCfg := "config.json"
@@ -53,6 +53,7 @@ func main() {
 
 	srv := server.New(cfg, *cfgPath, version, sampler, mediaCtrl, deckExec, webhookStore, stop)
 	srv.StartLoops(ctx)
+	srv.StartUDPDiscovery(ctx)
 
 	httpSrv := &http.Server{
 		Addr:              cfg.Listen,

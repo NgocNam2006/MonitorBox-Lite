@@ -151,7 +151,7 @@ var (
 	tsCliCacheAt  time.Time
 )
 
-// IsFirewallAllowed checks whether a Windows Firewall inbound allow rule for MonitorBox Lite exists (cached 6s).
+// IsFirewallAllowed checks whether our full Program+Port allow rule exists AND no overriding Block rule exists for monitorbox-agent (cached 6s).
 func IsFirewallAllowed(port string) bool {
 	probeMu.Lock()
 	if port == fwCachePort && time.Since(fwCacheAt) < 6*time.Second {
@@ -161,15 +161,10 @@ func IsFirewallAllowed(port string) bool {
 	}
 	probeMu.Unlock()
 
-	ruleName := "MonitorBox Lite " + port
+	ruleName := "MonitorBox Lite Allow TCP " + port
 	cmd := exec.Command("netsh", "advfirewall", "firewall", "show", "rule", "name="+ruleName)
 	HideCommandWindow(cmd)
 	ok := cmd.Run() == nil
-	if !ok {
-		cmd2 := exec.Command("netsh", "advfirewall", "firewall", "show", "rule", "name=MonitorBox Lite")
-		HideCommandWindow(cmd2)
-		ok = cmd2.Run() == nil
-	}
 
 	probeMu.Lock()
 	fwCachePort = port
@@ -179,20 +174,39 @@ func IsFirewallAllowed(port string) bool {
 	return ok
 }
 
-// AllowFirewallPort prompts UAC once via PowerShell Start-Process -Verb RunAs to open TCP port across all profiles (including Tailscale Public).
+// AllowFirewallPort removes any Windows auto-created Block rules for monitorbox-agent*.exe (which override port allow rules!)
+// and adds full Inbound Allow rules for the executable, TCP port, and UDP discovery port across all profiles (Private, Public, Domain).
 func AllowFirewallPort(port string) error {
 	port = strings.TrimSpace(port)
 	if port == "" {
 		port = "5353"
 	}
-	ruleName := "MonitorBox Lite " + port
-	netshArgs := fmt.Sprintf(`advfirewall firewall add rule name="%s" dir=in action=allow protocol=TCP localport=%s profile=any`, ruleName, port)
-	ps := fmt.Sprintf(`Start-Process -FilePath "netsh.exe" -ArgumentList '%s' -Verb RunAs -WindowStyle Hidden -Wait`, netshArgs)
-	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
+	exePath, _ := os.Executable()
+	exeEsc := strings.ReplaceAll(exePath, "'", "''")
+
+	innerScript := fmt.Sprintf(
+		`$ErrorActionPreference='SilentlyContinue'; `+
+			`Get-NetFirewallApplicationFilter | Where-Object { $_.Program -like '*monitorbox-agent*' } | Get-NetFirewallRule | Where-Object { $_.Action -eq 'Block' } | Remove-NetFirewallRule; `+
+			`netsh advfirewall firewall delete rule name="MonitorBox Lite Allow App" | Out-Null; `+
+			`netsh advfirewall firewall delete rule name="MonitorBox Lite Allow TCP %s" | Out-Null; `+
+			`netsh advfirewall firewall delete rule name="MonitorBox Lite Allow UDP %s" | Out-Null; `+
+			`netsh advfirewall firewall delete rule name="MonitorBox Lite Allow UDP 53535" | Out-Null; `+
+			`netsh advfirewall firewall add rule name="MonitorBox Lite Allow App" dir=in action=allow program="%s" enable=yes profile=any | Out-Null; `+
+			`netsh advfirewall firewall add rule name="MonitorBox Lite Allow TCP %s" dir=in action=allow protocol=TCP localport=%s profile=any | Out-Null; `+
+			`netsh advfirewall firewall add rule name="MonitorBox Lite Allow UDP 53535" dir=in action=allow protocol=UDP localport=53535 profile=any | Out-Null; `+
+			`netsh advfirewall firewall add rule name="MonitorBox Lite Allow UDP %s" dir=in action=allow protocol=UDP localport=%s profile=any | Out-Null`,
+		port, port, exeEsc, port, port, port, port,
+	)
+
+	outerPS := fmt.Sprintf(
+		`Start-Process -FilePath "powershell.exe" -ArgumentList @('-NoProfile','-NonInteractive','-WindowStyle','Hidden','-Command','%s') -Verb RunAs -WindowStyle Hidden -Wait`,
+		strings.ReplaceAll(innerScript, "'", "''"),
+	)
+	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", outerPS)
 	HideCommandWindow(cmd)
 	err := cmd.Run()
 	probeMu.Lock()
-	fwCacheAt = time.Time{} // invalidate cache immediately
+	fwCacheAt = time.Time{}
 	probeMu.Unlock()
 	return err
 }

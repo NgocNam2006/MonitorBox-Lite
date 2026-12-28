@@ -5,7 +5,9 @@ import com.monitorbox.lite.data.model.MediaInfo
 import com.monitorbox.lite.data.model.MediaSourceMode
 import com.monitorbox.lite.data.model.minimalDefaultPage
 import com.monitorbox.lite.data.weather.WeatherRepository
+import com.monitorbox.lite.data.agent.LanDiscovery
 import com.monitorbox.lite.ui.dialogs.parsePairingQr
+import com.monitorbox.lite.ui.dialogs.parsePairingQrMulti
 import com.monitorbox.lite.ui.widgets.resolveActiveMedia
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
@@ -47,6 +49,23 @@ class CoreLogicTest {
         assertEquals("http://100.64.0.9:5353" to "tok123", parsed)
         assertNull(parsePairingQr("not-json"))
         assertNull(parsePairingQr("""{"url":""}"""))
+
+        val multi = parsePairingQrMulti(
+            """{"url":"http://192.168.0.10:5353","urls":["http://192.168.0.10:5353","http://100.64.0.9:5353"],"token":"tok123"}"""
+        )
+        assertEquals(listOf("http://192.168.0.10:5353", "http://100.64.0.9:5353"), multi?.urls)
+    }
+
+    @Test
+    fun parseDiscoveryJson_extractsHostnameAndUrls() {
+        val pc = LanDiscovery.parseDiscoveryJson(
+            """{"ok":true,"app":"MonitorBox Lite","hostname":"ASUS-TUF","port":"5353","urls":["http://192.168.0.12:5353","http://100.88.1.2:5353"]}""",
+            "192.168.0.12",
+            5353
+        )
+        assertEquals("ASUS-TUF", pc?.hostname)
+        assertEquals("http://192.168.0.12:5353", pc?.primaryUrl)
+        assertEquals(2, pc?.allUrls?.size)
     }
 
     @Test

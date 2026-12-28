@@ -98,7 +98,32 @@ func TestHealthAndAuthAndDesktopAPIs(t *testing.T) {
 		t.Fatalf("expected 200 PNG QR, got %d (%s)", rec.Code, rec.Header().Get("Content-Type"))
 	}
 
-	// 6. Local deck save & token rotation
+	// 6. Wi-Fi discovery & 1-tap LAN/Tailscale pair claim
+	req = httptest.NewRequest(http.MethodGet, "/api/discover", nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"MonitorBox Lite"`) {
+		t.Fatalf("expected 200 /api/discover, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodPost, "/api/pair/claim", bytes.NewBufferString(`{}`))
+	req.RemoteAddr = "192.168.1.25:51000"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"token"`) {
+		t.Fatalf("expected 200 /api/pair/claim on private LAN, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Public internet IP must be rejected by /api/pair/claim
+	req = httptest.NewRequest(http.MethodPost, "/api/pair/claim", bytes.NewBufferString(`{}`))
+	req.RemoteAddr = "8.8.8.8:51000"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 /api/pair/claim for public IP, got %d", rec.Code)
+	}
+
+	// 7. Local deck save & token rotation
 	saveBody := `{"actions":[{"id":"calc","label":"Calculator","color":"#22c55e","type":"app","target":"calc.exe"}]}`
 	req = httptest.NewRequest(http.MethodPost, "/api/local/deck", bytes.NewBufferString(saveBody))
 	req.RemoteAddr = "127.0.0.1:50000"

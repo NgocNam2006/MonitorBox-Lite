@@ -8,8 +8,27 @@ class AppPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("monitorbox_lite_prefs", Context.MODE_PRIVATE)
 
     var agentUrl: String
-        get() = prefs.getString("agent_url", "http://100.64.0.1:5353") ?: "http://100.64.0.1:5353"
-        set(value) = prefs.edit().putString("agent_url", value.trim().trimEnd('/')).apply()
+        get() = prefs.getString("agent_url", "") ?: ""
+        set(value) {
+            val clean = value.trim().trimEnd('/')
+            prefs.edit().putString("agent_url", clean).apply()
+        }
+
+    var agentUrls: List<String>
+        get() {
+            val raw = prefs.getString("agent_urls", "") ?: ""
+            val list = raw.split('\n').map { it.trim().trimEnd('/') }.filter { it.isNotBlank() }.distinct()
+            if (list.isNotEmpty()) return list
+            val single = agentUrl
+            return if (single.isNotBlank()) listOf(single) else emptyList()
+        }
+        set(values) {
+            val cleaned = values.map { it.trim().trimEnd('/') }.filter { it.isNotBlank() }.distinct()
+            prefs.edit()
+                .putString("agent_urls", cleaned.joinToString("\n"))
+                .putString("agent_url", cleaned.firstOrNull() ?: "")
+                .apply()
+        }
 
     var apiToken: String
         get() = prefs.getString("api_token", "") ?: ""

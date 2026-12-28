@@ -7,9 +7,6 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
-import com.monitorbox.lite.ui.dialogs.parsePairingQr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,7 +49,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import com.monitorbox.lite.data.agent.AgentClient
+import com.monitorbox.lite.data.agent.DiscoveredPc
+import com.monitorbox.lite.data.agent.LanDiscovery
 import com.monitorbox.lite.data.media.PhoneMediaMonitor
 import com.monitorbox.lite.data.model.ConnectionStatus
 import com.monitorbox.lite.data.model.PageLayout
@@ -61,12 +62,12 @@ import com.monitorbox.lite.data.prefs.AppPrefs
 import com.monitorbox.lite.data.weather.WeatherRepository
 import com.monitorbox.lite.ui.dialogs.ConnectionDialog
 import com.monitorbox.lite.ui.dialogs.WeatherSearchDialog
+import com.monitorbox.lite.ui.dialogs.parsePairingQrMulti
 import com.monitorbox.lite.ui.theme.AccentAmber
 import com.monitorbox.lite.ui.theme.AccentGreen
 import com.monitorbox.lite.ui.theme.AccentTeal
 import com.monitorbox.lite.ui.theme.BgDark
 import com.monitorbox.lite.ui.theme.BgSlate
-import com.monitorbox.lite.ui.theme.CardBorder
 import com.monitorbox.lite.ui.theme.CardDark
 import com.monitorbox.lite.ui.theme.MonitorBoxTheme
 import com.monitorbox.lite.ui.theme.TextMuted
@@ -82,6 +83,7 @@ import com.monitorbox.lite.ui.widgets.TopProcsWidgetTile
 import com.monitorbox.lite.ui.widgets.WeatherWidgetTile
 import com.monitorbox.lite.ui.widgets.parseHexColor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private lateinit var prefs: AppPrefs
@@ -91,6 +93,8 @@ class MainActivity : ComponentActivity() {
     private val showConnDialogState = mutableStateOf(false)
     private val savedUrlState = mutableStateOf("")
     private val savedTokenState = mutableStateOf("")
+    private val discoveredPcsState = mutableStateOf<List<DiscoveredPc>>(emptyList())
+    private val isScanningWifiState = mutableStateOf(false)
 
     // Registered at Activity level so QR scan results NEVER get dropped when returning from Camera!
     private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
@@ -98,24 +102,23 @@ class MainActivity : ComponentActivity() {
         if (contents.isNullOrBlank()) {
             return@registerForActivityResult
         }
-        val parsed = parsePairingQr(contents)
+        val parsed = parsePairingQrMulti(contents)
         if (parsed != null) {
-            val (scannedUrl, scannedToken) = parsed
-            prefs.agentUrl = scannedUrl
-            prefs.apiToken = scannedToken
-            savedUrlState.value = scannedUrl
-            savedTokenState.value = scannedToken
+            prefs.agentUrls = parsed.urls
+            prefs.apiToken = parsed.token
+            savedUrlState.value = parsed.urls.first()
+            savedTokenState.value = parsed.token
             showConnDialogState.value = false
             Toast.makeText(
                 this,
-                "Đã quét QR: $scannedUrl — Đang kết nối...",
+                "Đã nhận QR (${parsed.urls.first()}) — Đang kết nối...",
                 Toast.LENGTH_LONG
             ).show()
-            agentClient.connect(scannedUrl, scannedToken)
+            agentClient.connect(parsed.urls, parsed.token)
         } else {
             Toast.makeText(
                 this,
-                "Mã QR không hợp lệ (hãy kiểm tra IP Tailscale trên PC)",
+                "Mã QR không hợp lệ",
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -131,18 +134,58 @@ class MainActivity : ComponentActivity() {
         qrScanLauncher.launch(opts)
     }
 
+    private fun triggerWifiScan() {
+        if (isScanningWifiState.value) return
+        lifecycleScope.launch {
+            isScanningWifiState.value = true
+            val found = LanDiscovery.discoverPcs(5353)
+            discoveredPcsState.value = found
+            isScanningWifiState.value = false
+        }
+    }
+
+    private fun pairAndConnectDiscoveredPc(pc: DiscoveredPc) {
+        lifecycleScope.launch {
+            Toast.makeText(this@MainActivity, "Đang ghép nối với ${pc.hostname}...", Toast.LENGTH_SHORT).show()
+            val res = LanDiscovery.claimPair(pc)
+            res.onSuccess { claimed ->
+                prefs.agentUrls = claimed.urls
+                prefs.apiToken = claimed.token
+                savedUrlState.value = claimed.urls.firstOrNull().orEmpty()
+                savedTokenState.value = claimed.token
+                showConnDialogState.value = false
+                Toast.makeText(
+                    this@MainActivity,
+                    "Đã ghép nối ${claimed.hostname} thành công!",
+                    Toast.LENGTH_SHORT
+                ).show()
+                agentClient.connect(claimed.urls, claimed.token)
+            }.onFailure { err ->
+                Toast.makeText(
+                    this@MainActivity,
+                    err.message ?: "Không ghép nối được với ${pc.hostname}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableImmersiveFullscreen()
 
         prefs = AppPrefs(this)
-        savedUrlState.value = prefs.agentUrl
+        val initialUrls = prefs.agentUrls
+        savedUrlState.value = initialUrls.firstOrNull().orEmpty()
         savedTokenState.value = prefs.apiToken
+
         agentClient = AgentClient(lifecycleScope)
-        if (prefs.apiToken.isNotBlank()) {
-            agentClient.connect(prefs.agentUrl, prefs.apiToken)
+        if (prefs.apiToken.isNotBlank() && initialUrls.isNotEmpty()) {
+            agentClient.connect(initialUrls, prefs.apiToken)
         }
+        // Automatically scan Wi-Fi LAN for running Windows Agents
+        triggerWifiScan()
         PhoneMediaMonitor.attach(this)
 
         setContent {
@@ -156,6 +199,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         enableImmersiveFullscreen()
         PhoneMediaMonitor.attach(this)
+        if (agentClient.status.value != ConnectionStatus.CONNECTED) {
+            triggerWifiScan()
+        }
     }
 
     override fun onDestroy() {
@@ -198,6 +244,9 @@ class MainActivity : ComponentActivity() {
         val hasPhonePerm by PhoneMediaMonitor.hasPermission.collectAsState()
 
         val isConnected = status == ConnectionStatus.CONNECTED
+        val discoveredPcs by discoveredPcsState
+        val isScanningWifi by isScanningWifiState
+
         var sourceMode by remember { mutableStateOf(prefs.mediaSourceMode) }
         var city by remember { mutableStateOf(prefs.weatherCity) }
         var weather by remember { mutableStateOf<WeatherInfo?>(null) }
@@ -206,7 +255,6 @@ class MainActivity : ComponentActivity() {
         var showConnDialog by showConnDialogState
         var showWeatherDialog by remember { mutableStateOf(false) }
 
-        // Sync city when configured & saved from Windows
         LaunchedEffect(remoteCity) {
             remoteCity?.let { rc ->
                 if (rc.name != city.name || rc.latitude != city.latitude) {
@@ -216,7 +264,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Refresh battery % every 30s
         LaunchedEffect(Unit) {
             while (true) {
                 batteryPct = readBatteryPercent()
@@ -224,7 +271,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Fetch weather immediately and every 15 minutes
         LaunchedEffect(city) {
             while (true) {
                 weather = weatherRepo.fetchWeather(city)
@@ -232,7 +278,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // OLED pixel shift protection (±3.dp slow orbit every 60s when enabled)
         var shiftStep by remember { mutableIntStateOf(0) }
         LaunchedEffect(deviceCfg.oledProtection) {
             if (!deviceCfg.oledProtection) {
@@ -250,7 +295,6 @@ class MainActivity : ComponentActivity() {
         val activePages: List<PageLayout> = pages.ifEmpty { listOf(com.monitorbox.lite.data.model.minimalDefaultPage()) }
         val pagerState = rememberPagerState(pageCount = { activePages.size })
 
-        // Remote page switch (/api/goto/{page})
         LaunchedEffect(gotoEvent) {
             val target = gotoEvent?.first ?: return@LaunchedEffect
             val idx = activePages.indexOfFirst { it.id.equals(target, true) || it.name.equals(target, true) }
@@ -259,7 +303,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Optional automatic page rotation
         LaunchedEffect(deviceCfg.autoRotatePages, deviceCfg.rotateEverySec, activePages.size) {
             if (!deviceCfg.autoRotatePages || activePages.size <= 1) return@LaunchedEffect
             val waitMs = deviceCfg.rotateEverySec.coerceAtLeast(5) * 1000L
@@ -306,18 +349,24 @@ class MainActivity : ComponentActivity() {
                             "clock" -> ClockWidgetTile(
                                 widget = w,
                                 isConnected = isConnected,
+                                statusText = statusMessage,
                                 hostname = hostname,
                                 batteryPercent = batteryPct,
                                 city = city,
                                 weather = weather,
                                 onChangeCityClick = { showWeatherDialog = true },
-                                onStatusClick = { showConnDialog = true },
+                                onStatusClick = {
+                                    triggerWifiScan()
+                                    showConnDialog = true
+                                },
                                 modifier = tileMod
                             )
                             "media" -> MediaWidgetTile(
                                 widget = w,
                                 isConnected = isConnected,
                                 statusMessage = statusMessage,
+                                discoveredPc = discoveredPcs.firstOrNull(),
+                                isScanningWifi = isScanningWifi,
                                 pcMedia = pcMedia,
                                 phoneMedia = phoneMedia,
                                 sourceMode = sourceMode,
@@ -331,8 +380,13 @@ class MainActivity : ComponentActivity() {
                                 onGrantPhonePermission = {
                                     PhoneMediaMonitor.openNotificationAccessSettings(this@MainActivity)
                                 },
+                                onConnectDiscoveredPc = { pairAndConnectDiscoveredPc(it) },
+                                onRescanWifi = { triggerWifiScan() },
                                 onScanQrDirect = { launchQrScanner() },
-                                onOpenPairDialog = { showConnDialog = true },
+                                onOpenPairDialog = {
+                                    triggerWifiScan()
+                                    showConnDialog = true
+                                },
                                 onPlayPause = { isPhone ->
                                     if (isPhone) PhoneMediaMonitor.playPause() else agentClient.sendMediaCommand("play_pause")
                                 },
@@ -408,18 +462,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Top-right connection status pill (matches reference mobile screenshot + live connecting/error feedback)
             ConnectionCornerPill(
                 status = status,
                 statusMessage = statusMessage,
                 hostname = hostname,
-                onClick = { showConnDialog = true },
+                onClick = {
+                    triggerWifiScan()
+                    showConnDialog = true
+                },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 12.dp, end = 16.dp)
             )
 
-            // Subtle page dots when multiple pages are enabled from Windows
             if (activePages.size > 1) {
                 Row(
                     modifier = Modifier
@@ -439,7 +494,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Night mode dimming layer
             if (deviceCfg.nightMode) {
                 val dimAlpha = (deviceCfg.nightDimPercent.coerceIn(10, 85) / 100f)
                 Box(
@@ -449,7 +503,6 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            // Floating watch-style webhook notification banner
             activeBanner?.let { banner ->
                 NotificationOverlay(
                     notification = banner,
@@ -464,14 +517,19 @@ class MainActivity : ComponentActivity() {
                 initialUrl = savedUrlState.value,
                 initialToken = savedTokenState.value,
                 statusNote = statusMessage,
+                discoveredPcs = discoveredPcs,
+                isScanningWifi = isScanningWifi,
+                onRescanWifi = { triggerWifiScan() },
+                onConnectDiscoveredPc = { pairAndConnectDiscoveredPc(it) },
                 onScanQrClick = { launchQrScanner() },
                 onDismiss = { showConnDialog = false },
                 onSave = { url, token ->
-                    prefs.agentUrl = url
+                    val merged = (listOf(url) + prefs.agentUrls).distinct()
+                    prefs.agentUrls = merged
                     prefs.apiToken = token
                     savedUrlState.value = url
                     savedTokenState.value = token
-                    agentClient.connect(url, token)
+                    agentClient.connect(merged, token)
                     showConnDialog = false
                 }
             )

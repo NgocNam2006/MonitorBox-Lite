@@ -1,86 +1,66 @@
 ====================================================================
-         MONITORBOX LITE v1.0.1 - HƯỚNG DẪN SỬ DỤNG & KẾT NỐI
+         MONITORBOX LITE v1.1.0 - HƯỚNG DẪN SỬ DỤNG & KẾT NỐI
 ====================================================================
 
 MonitorBox Lite biến điện thoại Android (chế độ nằm ngang cố định)
 thành màn hình phụ & bảng điều khiển gọn nhẹ cho máy tính Windows,
-kết nối trực tiếp qua Tailscale.
+hỗ trợ cả TỰ ĐỘNG KẾT NỐI CÙNG WI-FI (1 chạm) và KẾT NỐI TỪ XA QUA
+TAILSCALE.
 
 Trang tải bản mới nhất (Releases):
 https://github.com/NgocNam2006/MonitorBox-Lite/releases
 
 --------------------------------------------------------------------
-BƯỚC 1: CHUẨN BỊ TAILSCALE (CẢ PC VÀ ANDROID)
+BƯỚC 1: CHẠY ỨNG DỤNG TRÊN WINDOWS & BẤM MỞ FIREWALL (QUAN TRỌNG)
 --------------------------------------------------------------------
-1. Cài đặt Tailscale trên máy tính Windows và điện thoại Android.
-2. Đăng nhập CÙNG 1 TÀI KHOẢN Tailscale trên cả 2 thiết bị và bật
-   kết nối (Connected).
+1. Nếu đang chạy bản cũ ở góc đồng hồ (System Tray), chuột phải vào
+   biểu tượng MonitorBox Lite -> chọn "Thoát MonitorBox Lite".
+2. Tải monitorbox-agent-windows-amd64.exe (v1.1.0) và mở lên.
+3. NGAY LẦN ĐẦU MỞ: Nếu thấy thanh màu vàng ở trên cùng cửa sổ ghi:
+   "BẮT BUỘC LẦN ĐẦU: Mở khóa Windows Firewall cho điện thoại"
+   -> Hãy bấm nút "🛡 Mở Firewall tự động (1 click)" và chọn "Yes"!
+   (Bước này tự xóa các rule BLOCK ngầm của Windows 11 từng làm điện
+   thoại không kết nối được vào PC).
 
 --------------------------------------------------------------------
-BƯỚC 2: CHẠY ỨNG DỤNG DESKTOP TRÊN WINDOWS (127.0.0.1:5353)
+BƯỚC 2: KẾT NỐI TRÊN ĐIỆN THOẠI ANDROID (2 CÁCH CỰC NHANH)
 --------------------------------------------------------------------
-1. Tải monitorbox-agent-windows-amd64.exe và đặt vào một thư mục
-   riêng (ví dụ: C:\MonitorBox-Lite\).
-2. Nhấn đúp mở monitorbox-agent-windows-amd64.exe:
-   - Ứng dụng mở thẳng cửa sổ Desktop GUI (không mở cửa sổ CMD đen)
-     và tạo biểu tượng ở khay hệ thống (System Tray góc đồng hồ).
-   - Nếu Windows SmartScreen cảnh báo, bấm: More info -> Run anyway.
-   - Nếu Windows Firewall hỏi quyền mạng, bấm: Allow access (cổng
-     TCP 5353).
-3. Đóng cửa sổ vẫn giữ Agent chạy ngầm ở System Tray. Click biểu
-   tượng Tray (hoặc mở http://127.0.0.1:5353/) để mở lại giao diện;
-   chuột phải biểu tượng Tray -> "Thoát MonitorBox Lite" để tắt hẳn.
+Cài đặt MonitorBox-Lite-v1.1.0.apk lên điện thoại Android và mở app:
+
+* CÁCH 1 — TỰ ĐỘNG QUA CÙNG MẠNG WI-FI (1 CHẠM, KHÔNG CẦN QUÉT QR):
+  1. Đảm bảo điện thoại và máy tính đang bắt cùng 1 mạng Wi-Fi.
+  2. Mở app trên Android -> sau ~1-2 giây, giữa thẻ bên phải sẽ tự
+     hiện nút màu xanh lá:
+     "⚡ Kết nối <Tên-Máy-Tính> (Wi-Fi)"
+     (nếu chưa hiện, bấm nút "Tìm Wi-Fi").
+  3. Chạm 1 lần vào nút màu xanh đó -> điện thoại tự ghép nối, tự lưu
+     cả IP Wi-Fi lẫn IP Tailscale (nếu có) và lên thông số ngay!
+
+* CÁCH 2 — KẾT NỐI QUA TAILSCALE (KỂ CẢ KHI KHÁC WI-FI / DÙNG 4G):
+  1. Bật Tailscale (Connected) trên cả máy tính và điện thoại.
+  2. Trên Windows App, mở mục "🔗 Wi-Fi, Tailscale & QR".
+  3. Trên điện thoại, bấm nút "Quét QR" và hướng camera vào mã QR
+     trên màn hình máy tính -> tự lưu đa địa chỉ và kết nối ngay.
 
 --------------------------------------------------------------------
-BƯỚC 3: KẾT NỐI ĐIỆN THOẠI ANDROID (MÀN HÌNH NẰM NGANG)
+BƯỚC 3: TÙY BIẾN BỐ CỤC LƯỚI 12×6 TỪ WINDOWS XUỐNG ĐIỆN THOẠI
 --------------------------------------------------------------------
-1. Cài đặt MonitorBox-Lite-v1.0.1.apk lên điện thoại Android.
-2. Mở ứng dụng — màn hình tự động xoay ngang toàn màn hình với giao
-   diện tối thiểu mặc định.
-3. Trên Windows App, mở mục "Tailscale & Mã QR" ở thanh bên trái:
-   - Nếu thấy khung vàng cảnh báo Firewall, bấm nút "Mở Firewall 5353
-     tự động (1 click)" và chọn Yes để mở cổng kết nối cho Tailscale.
-   - Mã QR sẽ tự động nhận diện IP Tailscale (http://100.x.y.z:5353).
-4. Trên điện thoại Android, bấm thẳng nút "Quét QR ngay" trên thẻ
-   Media và hướng camera vào mã QR trên màn hình máy tính -> app tự
-   động lưu và kết nối ngay lập tức!
-
---------------------------------------------------------------------
-BƯỚC 4: TÙY BIẾN BỐ CỤC LƯỚI 12×6 TỪ WINDOWS XUỐNG ĐIỆN THOẠI
---------------------------------------------------------------------
-Mặc định khi chưa tùy biến, điện thoại chỉ hiển thị giao diện tối
-thiểu chuẩn. Để tùy biến các module hiển thị trên điện thoại:
-
 1. Trên Windows App, chọn mục "Pages (Lưới 12×6)" ở thanh bên trái:
-   - Kéo module trên khung điện thoại để đổi vị trí.
-   - Kéo góc dưới bên phải màu xanh ngọc để thay đổi kích thước.
-   - Bấm vào một module để chỉnh chi tiết (chỉ số CPU/GPU/RAM/Ổ cứng
-     /Mạng/Ping, màu sắc, nguồn nhạc, số cột nút...).
-   - Bấm vào danh sách "Thêm Module vào trang" để gắn thêm Shortcuts,
-     Big Button, Top Processes, Weather, Notifications, Pushed Value.
-   - Bật công tắc "Shown" cho các trang muốn hiển thị trên điện thoại
-     (vuốt ngang trên điện thoại để chuyển giữa các trang đã bật).
-2. Bấm nút "Lưu (Save)" màu xanh ở góc trên bên phải cửa sổ Windows
-   -> bố cục mới sẽ cập nhật ngay lập tức lên màn hình điện thoại!
+   - Kéo module để di chuyển, kéo góc dưới phải màu xanh để đổi cỡ.
+   - Bấm vào module để đổi chỉ số (CPU/GPU/RAM/Ổ cứng/Mạng/Ping),
+     màu sắc, nguồn nhạc hoặc thêm Shortcuts, Top Processes, Push...
+   - Bật công tắc "Shown" cho các trang muốn hiển thị trên điện thoại.
+2. Bấm nút "Lưu (Save)" ở góc trên bên phải cửa sổ Windows -> giao
+   diện mới đồng bộ tức thì sang màn hình điện thoại!
 
 --------------------------------------------------------------------
-BƯỚC 5: TÙY CHỈNH SHORTCUTS, NHẠC ĐIỆN THOẠI & THỜI TIẾT
+BƯỚC 4: NHẠC ĐIỆN THOẠI, THỜI TIẾT & SHORTCUTS
 --------------------------------------------------------------------
-- Shortcuts (Control Deck): Vào mục "Shortcuts" trên Windows để thêm
-  / sửa màu / chọn Emoji / chọn mẫu lệnh mở App, mở Web, phím Media,
-  Khóa PC và bấm "▷ Test" để thử ngay.
-- Nhạc trên điện thoại Android: Bấm "Bật nhạc ĐT" (hoặc dải thông báo
-  vàng trên thẻ Media) -> bật quyền cho "MonitorBox Lite Media Reader"
-  để điều khiển Spotify / YouTube Music trên cả điện thoại lẫn PC.
+- Nhạc điện thoại Android: Bấm dải thông báo vàng trên thẻ Media ->
+  bật quyền "MonitorBox Lite Media Reader" để nhận diện Spotify /
+  YouTube Music đang phát trên điện thoại.
 - Đổi khu vực Thời tiết: Chạm trực tiếp vào dòng thời tiết dưới đồng
-  hồ trên điện thoại (hoặc mục "Thời tiết" trên Windows App) để tìm
-  và chọn tỉnh/thành phố bất kỳ.
-
---------------------------------------------------------------------
-XỬ LÝ NHANH SỰ CỐ
---------------------------------------------------------------------
-- Điện thoại báo "PC chưa kết nối":
-  * Kiểm tra Tailscale đang Connected trên cả PC và Android.
-  * Mở cổng TCP 5353 trên Windows Firewall (PowerShell Administrator):
-    New-NetFirewallRule -DisplayName "MonitorBox Lite" -Direction Inbound -Protocol TCP -LocalPort 5353 -Action Allow
+  hồ trên điện thoại (hoặc mục "Thời tiết" trên Windows App).
+- Shortcuts: Vào mục "Shortcuts" trên Windows để tạo nút mở App, mở
+  Web, phím Media, Khóa PC và bấm "▷ Test" chạy thử ngay.
 ====================================================================

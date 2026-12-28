@@ -16,11 +16,15 @@ import com.monitorbox.lite.data.model.minimalDefaultPage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -38,16 +42,23 @@ import java.util.concurrent.TimeUnit
 
 class AgentClient(private val scope: CoroutineScope) {
     private val http = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
+        .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .pingInterval(20, TimeUnit.SECONDS)
         .build()
 
+    private val fastProbeHttp = OkHttpClient.Builder()
+        .connectTimeout(1800, TimeUnit.MILLISECONDS)
+        .readTimeout(1800, TimeUnit.MILLISECONDS)
+        .build()
+
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
-    private var baseUrl: String = ""
+    private var candidateUrls: List<String> = emptyList()
+    private var activeBaseUrl: String = ""
     private var token: String = ""
     private var socket: WebSocket? = null
+    private var connectJob: Job? = null
     private var reconnectJob: Job? = null
     private var shouldRun = false
 
@@ -100,23 +111,35 @@ class AgentClient(private val scope: CoroutineScope) {
     val activeBanner: StateFlow<WebhookNotification?> = _activeBanner.asStateFlow()
 
     fun connect(url: String, apiToken: String) {
-        baseUrl = url.trim().trimEnd('/')
+        connect(listOf(url), apiToken)
+    }
+
+    fun connect(urls: List<String>, apiToken: String) {
+        val cleaned = urls.map { normalizeHttpUrl(it) }.filter { it.isNotBlank() }.distinct()
+        candidateUrls = cleaned
+        activeBaseUrl = cleaned.firstOrNull().orEmpty()
         token = apiToken.trim()
         shouldRun = true
+
+        connectJob?.cancel()
         reconnectJob?.cancel()
         socket?.close(1000, "reconnect")
         socket = null
 
-        if (baseUrl.isBlank() || token.isBlank()) {
+        if (cleaned.isEmpty() || token.isBlank()) {
             _status.value = ConnectionStatus.DISCONNECTED
             _statusMessage.value = "PC chưa kết nối"
             return
         }
-        openWebSocket()
+
+        connectJob = scope.launch {
+            pickAndOpenWebSocket()
+        }
     }
 
     fun disconnect() {
         shouldRun = false
+        connectJob?.cancel()
         reconnectJob?.cancel()
         socket?.close(1000, "disconnect")
         socket = null
@@ -129,12 +152,13 @@ class AgentClient(private val scope: CoroutineScope) {
     }
 
     fun sendMediaCommand(action: String) {
-        if (baseUrl.isBlank() || token.isBlank()) return
+        val base = activeBaseUrl
+        if (base.isBlank() || token.isBlank()) return
         scope.launch(Dispatchers.IO) {
             runCatching {
                 val body = JSONObject().put("action", action).toString().toRequestBody(jsonType)
                 val req = Request.Builder()
-                    .url("$baseUrl/api/media/command")
+                    .url("$base/api/media/command")
                     .header("Authorization", "Bearer $token")
                     .post(body)
                     .build()
@@ -144,11 +168,12 @@ class AgentClient(private val scope: CoroutineScope) {
     }
 
     fun triggerDeckAction(id: String) {
-        if (baseUrl.isBlank() || token.isBlank()) return
+        val base = activeBaseUrl
+        if (base.isBlank() || token.isBlank()) return
         scope.launch(Dispatchers.IO) {
             runCatching {
                 val req = Request.Builder()
-                    .url("$baseUrl/api/deck/trigger/$id")
+                    .url("$base/api/deck/trigger/$id")
                     .header("Authorization", "Bearer $token")
                     .post("{}".toRequestBody(jsonType))
                     .build()
@@ -157,13 +182,24 @@ class AgentClient(private val scope: CoroutineScope) {
         }
     }
 
-    private fun openWebSocket() {
-        if (!shouldRun) return
-        val shortHost = baseUrl.removePrefix("http://").removePrefix("https://")
+    private suspend fun pickAndOpenWebSocket() {
+        if (!shouldRun || candidateUrls.isEmpty()) return
+
+        val firstLabel = candidateUrls.first().removePrefix("http://").removePrefix("https://")
         _status.value = ConnectionStatus.CONNECTING
+        _statusMessage.value = "Đang kết nối $firstLabel..."
+
+        // Race all candidate URLs (Wi-Fi LAN + Tailscale) so whichever network reaches the PC responds first!
+        val chosen = if (candidateUrls.size > 1) {
+            findFastestReachableUrl(candidateUrls) ?: candidateUrls.first()
+        } else {
+            candidateUrls.first()
+        }
+        activeBaseUrl = chosen
+        val shortHost = chosen.removePrefix("http://").removePrefix("https://")
         _statusMessage.value = "Đang kết nối $shortHost..."
 
-        val wsUrl = toWsUrl(baseUrl, token)
+        val wsUrl = toWsUrl(chosen, token)
         val req = runCatching {
             Request.Builder()
                 .url(wsUrl)
@@ -189,11 +225,11 @@ class AgentClient(private val scope: CoroutineScope) {
                 val code = response?.code
                 _status.value = ConnectionStatus.ERROR
                 _statusMessage.value = when {
-                    code == 401 -> "Sai Token (401) — Quét lại QR"
-                    t is SocketTimeoutException -> "Timeout $shortHost (Mở Firewall 5353 trên PC)"
+                    code == 401 -> "Sai Token (401) — Hãy ghép nối lại"
+                    t is SocketTimeoutException -> "Bị chặn tới $shortHost (Bấm 'Mở Firewall' trên PC)"
                     t is ConnectException -> "Từ chối kết nối $shortHost"
-                    t is UnknownHostException -> "Không tìm thấy $shortHost (Kiểm tra Tailscale)"
-                    else -> "Lỗi kết nối $shortHost"
+                    t is UnknownHostException -> "Không thấy $shortHost"
+                    else -> "Mất kết nối $shortHost"
                 }
                 scheduleReconnect()
             }
@@ -201,11 +237,27 @@ class AgentClient(private val scope: CoroutineScope) {
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (shouldRun) {
                     _status.value = ConnectionStatus.DISCONNECTED
-                    _statusMessage.value = "Mất kết nối $shortHost, đang thử lại..."
+                    _statusMessage.value = "Đang kết nối lại..."
                     scheduleReconnect()
                 }
             }
         })
+    }
+
+    private suspend fun findFastestReachableUrl(urls: List<String>): String? = withContext(Dispatchers.IO) {
+        coroutineScope {
+            val checks = urls.map { u ->
+                async {
+                    val start = System.currentTimeMillis()
+                    val ok = runCatching {
+                        val req = Request.Builder().url("$u/api/health").get().build()
+                        fastProbeHttp.newCall(req).execute().use { it.isSuccessful }
+                    }.getOrDefault(false)
+                    if (ok) u to (System.currentTimeMillis() - start) else null
+                }
+            }
+            checks.awaitAll().filterNotNull().minByOrNull { it.second }?.first
+        }
     }
 
     private fun scheduleReconnect() {
@@ -213,7 +265,7 @@ class AgentClient(private val scope: CoroutineScope) {
         reconnectJob?.cancel()
         reconnectJob = scope.launch {
             delay(3500)
-            if (shouldRun) openWebSocket()
+            if (shouldRun) pickAndOpenWebSocket()
         }
     }
 
@@ -329,6 +381,17 @@ class AgentClient(private val scope: CoroutineScope) {
     }
 
     companion object {
+        fun normalizeHttpUrl(raw: String): String {
+            val s = raw.trim().trimEnd('/')
+            if (s.isBlank() || s.contains("<")) return ""
+            return when {
+                s.startsWith("http://") || s.startsWith("https://") -> s
+                s.startsWith("ws://") -> "http://" + s.removePrefix("ws://")
+                s.startsWith("wss://") -> "https://" + s.removePrefix("wss://")
+                else -> "http://$s"
+            }
+        }
+
         fun toWsUrl(httpUrl: String, token: String): String {
             val clean = httpUrl.trim().trimEnd('/')
             val wsBase = when {

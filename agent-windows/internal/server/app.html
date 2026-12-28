@@ -231,13 +231,24 @@
     <button class="nav-item" data-sec="pageswitch" onclick="showSec('pageswitch', this)"><span>↻ Chuyển trang tự động</span></button>
 
     <div class="nav-group">HỆ THỐNG (SYSTEM)</div>
-    <button class="nav-item" data-sec="tailscale" onclick="showSec('tailscale', this)"><span>🔗 Tailscale & Mã QR</span></button>
+    <button class="nav-item" data-sec="tailscale" onclick="showSec('tailscale', this)"><span>🔗 Wi-Fi, Tailscale & QR</span></button>
     <button class="nav-item" data-sec="phones" onclick="showSec('phones', this)"><span>📱 Điện thoại đã nối</span><span class="nav-badge" id="nbPhones">0</span></button>
     <button class="nav-item" data-sec="webhooks" onclick="showSec('webhooks', this)"><span>⚡ Webhooks</span></button>
     <button class="nav-item" data-sec="system" onclick="showSec('system', this)"><span>⚙ Cổng 5353 & Hệ thống</span></button>
   </aside>
 
   <main class="content">
+    <!-- GLOBAL FIREWALL BANNER (visible across all tabs if Windows Firewall blocks inbound Wi-Fi / Tailscale) -->
+    <div class="card" id="globalFwBanner" style="display:none;max-width:1040px;border-color:rgba(245,158,11,0.65);background:rgba(245,158,11,0.10);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+        <div>
+          <b style="color:var(--amber);font-size:14px;">🛡 BẮT BUỘC LẦN ĐẦU: Mở khóa Windows Firewall cho điện thoại (Wi-Fi & Tailscale)</b>
+          <div style="font-size:12.5px;color:var(--text);margin-top:3px;">Windows 11 thường tự tạo rule <code>BLOCK</code> ngầm chặn kết nối từ điện thoại vào máy tính. Bấm nút bên phải → chọn <b>Yes</b> để tự xóa rule chặn và mở thông Wi-Fi + Tailscale.</div>
+        </div>
+        <button class="btn btn-save" onclick="openFirewallOneClick()">🛡 Mở Firewall tự động (1 click)</button>
+      </div>
+    </div>
+
     <!-- 1. PAGES (12x6 VISUAL EDITOR) -->
     <section id="sec-pages" class="section active">
       <h1 class="sec-title">Pages</h1>
@@ -530,25 +541,24 @@
       </div>
     </section>
 
-    <!-- 11. TAILSCALE & QR PAIRING -->
+    <!-- 11. WI-FI, TAILSCALE & QR PAIRING -->
     <section id="sec-tailscale" class="section">
-      <h1 class="sec-title">Tailscale & Mã QR ghép nối</h1>
-      <p class="sec-desc">Quét mã QR bằng ứng dụng MonitorBox Lite trên Android (đã đăng nhập cùng mạng Tailscale).</p>
-
-      <div class="card" id="fwAlertCard" style="display:none;border-color:rgba(245,158,11,0.55);background:rgba(245,158,11,0.08);">
-        <h3>
-          <span style="color:var(--amber);">🛡 Cần mở cổng Windows Firewall (TCP 5353) cho Tailscale</span>
-          <button class="btn btn-save btn-sm" onclick="openFirewallOneClick()">Mở Firewall 5353 tự động (1 click)</button>
-        </h3>
-        <div style="font-size:12.5px;color:var(--text);">Windows 11 mặc định chặn kết nối từ điện thoại qua mạng Tailscale vào cổng <code>5353</code>. Bấm nút bên phải và chọn <b>Yes</b> ở hộp thoại Windows để thông kết nối vĩnh viễn.</div>
-      </div>
+      <h1 class="sec-title">Wi-Fi, Tailscale & Mã QR ghép nối</h1>
+      <p class="sec-desc">Hỗ trợ cả <b>Tự động quét tìm thiết bị cùng Wi-Fi (1 chạm trên điện thoại)</b> lẫn <b>Quét mã QR đa đường (Wi-Fi + Tailscale)</b>.</p>
 
       <div class="card">
+        <div class="switch-line" style="padding-top:0;margin-bottom:12px;">
+          <div>
+            <b>Cho phép điện thoại cùng mạng Wi-Fi / Tailscale tự tìm thấy & kết nối 1 chạm</b>
+            <div style="color:var(--muted);font-size:12px;">Khi bật, điện thoại mở app sẽ tự hiện tên máy tính này trên màn hình chính để bấm kết nối ngay mà không cần quét QR.</div>
+          </div>
+          <input type="checkbox" id="autoPairToggle" checked onchange="toggleAutoPair(this.checked)">
+        </div>
         <h3>
-          <span>Thông tin kết nối Tailscale</span>
+          <span>Thông tin kết nối & Mã QR đa đường (Wi-Fi + Tailscale)</span>
           <div class="row">
-            <button class="btn btn-sm" onclick="openFirewallOneClick()">🛡 Mở Firewall 5353</button>
-            <button class="btn btn-sm" onclick="refreshLiveStatus(true)">Làm mới IP Tailscale</button>
+            <button class="btn btn-sm" onclick="openFirewallOneClick()">🛡 Mở lại Firewall</button>
+            <button class="btn btn-sm" onclick="refreshLiveStatus(true)">Làm mới IP</button>
           </div>
         </h3>
         <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:center;">
@@ -1318,8 +1328,10 @@ async function refreshLiveStatus(forceUrl) {
       refreshQR();
       renderWebhookSnippets(d.port, d.token);
     }
-    const fwCard = document.getElementById('fwAlertCard');
-    if (fwCard) fwCard.style.display = d.firewallAllowed ? 'none' : 'block';
+    const fwBanner = document.getElementById('globalFwBanner');
+    if (fwBanner) fwBanner.style.display = d.firewallAllowed ? 'none' : 'block';
+    const apToggle = document.getElementById('autoPairToggle');
+    if (apToggle && typeof d.autoPair === 'boolean') apToggle.checked = d.autoPair;
 
     const candBox = document.getElementById('urlCandidates');
     if (candBox && Array.isArray(d.candidateUrls)) {
@@ -1450,11 +1462,20 @@ async function openFirewallOneClick() {
   toast('Đang mở hộp thoại xác nhận quyền Windows (UAC)...');
   const res = await fetch('/api/local/firewall', { method: 'POST' });
   if (res.ok) {
-    toast('Đã mở cổng Windows Firewall 5353 cho Tailscale!');
+    toast('Đã xóa rule chặn và mở thông Windows Firewall cho Wi-Fi & Tailscale!');
     refreshLiveStatus(false);
   } else {
     toast('Không mở được Firewall (bạn có thể đã bấm Cancel ở hộp thoại UAC).');
   }
+}
+
+async function toggleAutoPair(enabled) {
+  await fetch('/api/local/autopair', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled })
+  });
+  toast(enabled ? 'Đã bật tự động tìm & ghép nối qua Wi-Fi' : 'Đã tắt ghép nối tự động');
 }
 
 async function quitAgent() {
