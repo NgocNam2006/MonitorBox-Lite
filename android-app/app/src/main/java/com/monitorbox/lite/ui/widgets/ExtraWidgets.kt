@@ -430,8 +430,22 @@ fun GaugeWidgetTile(
                     "gpu" -> metrics.gpuTempC
                     else -> 0.0
                 }
+                val hwName = when (kind) {
+                    "cpu" -> metrics.cpuName
+                    "gpu" -> metrics.gpuName.removePrefix("NVIDIA ").trim()
+                    else -> ""
+                }
                 if (isConnected && gaugeTemp > 0.0) {
                     Text("${gaugeTemp.toInt()}°C", color = TextMuted, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+                if (isConnected && hwName.isNotBlank()) {
+                    Text(
+                        text = hwName,
+                        color = TextMuted.copy(alpha = 0.85f),
+                        fontSize = 8.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -473,9 +487,24 @@ fun ChartWidgetTile(
         border = BorderStroke(if (fxOn) 1.5.dp else 1.dp, if (fxOn) accent.copy(alpha = (0.30f + pulse * 0.45f).coerceIn(0.28f, 0.76f)) else CardBorder)
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("BIỂU ĐỒ $label", color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 val lastM = history.lastOrNull()
+                val chartHwName = when {
+                    !isConnected || lastM == null -> ""
+                    kind == "cpu" && lastM.cpuName.isNotBlank() -> " · ${lastM.cpuName}"
+                    kind == "gpu" && lastM.gpuName.isNotBlank() -> " · ${lastM.gpuName.removePrefix("NVIDIA ").trim()}"
+                    else -> ""
+                }
+                Text(
+                    text = "BIỂU ĐỒ $label$chartHwName",
+                    color = accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
                 val tempSuffix = when {
                     !isConnected || lastM == null -> ""
                     kind == "cpu" && lastM.cpuTempC > 0 -> " · ${lastM.cpuTempC.toInt()}°C"
@@ -548,9 +577,11 @@ fun MetersWidgetTile(
             val vramTxt = if (!isConnected) "—" else if (metrics.gpuVramTotalGb > 0) {
                 String.format(Locale.US, "%.1f/%.1f GB", metrics.gpuVramUsedGb, metrics.gpuVramTotalGb)
             } else "—"
+            val cpuLbl = if (isConnected && metrics.cpuName.isNotBlank()) "CPU · ${metrics.cpuName}" else "CPU"
+            val gpuLbl = if (isConnected && metrics.gpuName.isNotBlank()) "GPU · ${metrics.gpuName.removePrefix("NVIDIA ").trim()}" else "GPU"
             val rows = listOf(
-                Triple("CPU", cpuTxt, (metrics.cpuPercent / 100.0).toFloat() to AccentTeal),
-                Triple("GPU", gpuTxt, (metrics.gpuPercent / 100.0).toFloat() to AccentLime),
+                Triple(cpuLbl, cpuTxt, (metrics.cpuPercent / 100.0).toFloat() to AccentTeal),
+                Triple(gpuLbl, gpuTxt, (metrics.gpuPercent / 100.0).toFloat() to AccentLime),
                 Triple("VRAM", vramTxt, (metrics.gpuVramPercent / 100.0).toFloat() to AccentCyan),
                 Triple("RAM", if (isConnected) String.format(Locale.US, "%.1f/%.0fG", metrics.ramUsedGb, metrics.ramTotalGb) else "—", (metrics.ramPercent / 100.0).toFloat() to AccentPurple),
                 Triple("Ổ CỨNG", if (isConnected) "${metrics.diskUsedPercent.toInt()}%" else "—", (metrics.diskUsedPercent / 100.0).toFloat() to AccentAmber)
@@ -558,8 +589,9 @@ fun MetersWidgetTile(
             rows.forEach { (lbl, txt, bar) ->
                 Column {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(lbl, color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text(txt, color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text(lbl, color = TextMuted, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(txt, color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                     Spacer(modifier = Modifier.height(3.dp))
                     LinearProgressIndicator(

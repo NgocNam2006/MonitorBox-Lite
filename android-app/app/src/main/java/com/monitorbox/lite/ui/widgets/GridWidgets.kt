@@ -949,17 +949,15 @@ fun MetricWidgetTile(
                     )
                     val cleanSub = when (kind) {
                         "cpu" -> buildString {
-                            if (metrics.cpuTempC > 0) append("${metrics.cpuTempC.toInt()}°C")
-                            if (metrics.cpuName.isNotBlank()) {
-                                if (isNotEmpty()) append(" · ")
-                                append(metrics.cpuName)
-                            } else if (metrics.cpuMaxFreqGhz > 0) {
+                            if (metrics.cpuName.isNotBlank()) append(metrics.cpuName)
+                            if (metrics.cpuMaxFreqGhz > 0) {
                                 if (isNotEmpty()) append(" · ")
                                 append(String.format(Locale.US, "%.1f/%.1f GHz", metrics.cpuFreqGhz, metrics.cpuMaxFreqGhz))
                             }
                         }.ifBlank { subVal }
                         "gpu" -> buildString {
-                            if (metrics.gpuTempC > 0) append("${metrics.gpuTempC.toInt()}°C")
+                            val gName = metrics.gpuName.removePrefix("NVIDIA ").trim()
+                            if (gName.isNotBlank()) append(gName)
                             if (metrics.gpuMaxFreqGhz > 0) {
                                 if (isNotEmpty()) append(" · ")
                                 append(String.format(Locale.US, "%.1f/%.1f GHz", metrics.gpuFreqGhz, metrics.gpuMaxFreqGhz))
@@ -970,9 +968,10 @@ fun MetricWidgetTile(
                     if (cleanSub.isNotBlank()) {
                         Text(
                             text = cleanSub,
-                            color = TextPrimary.copy(alpha = 0.82f),
-                            fontSize = 10.sp,
-                            maxLines = 1,
+                            color = TextPrimary.copy(alpha = 0.85f),
+                            fontSize = 9.5.sp,
+                            lineHeight = 12.sp,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }

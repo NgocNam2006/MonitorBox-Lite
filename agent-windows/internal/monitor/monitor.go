@@ -84,9 +84,11 @@ type Sampler struct {
 	cachedProcs  []ProcInfo
 	lastDisksAt  time.Time
 	cachedDisks  []DiskInfo
-	cachedUptime uint64
-	cpuNameOnce  sync.Once
-	cpuName      string
+	cachedUptime    uint64
+	cpuNameOnce     sync.Once
+	cpuName         string
+	gpuNameOnce     sync.Once
+	gpuFallbackName string
 }
 
 type gpuReading struct {
@@ -362,20 +364,69 @@ func (s *Sampler) sampleCPUTemp() float64 {
 	return t
 }
 
+func (s *Sampler) resolveFallbackGPUName(ctx context.Context) string {
+	s.gpuNameOnce.Do(func() {
+		if runtime.GOOS != "windows" {
+			return
+		}
+		tctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(
+			tctx,
+			"powershell",
+			"-NoProfile",
+			"-NonInteractive",
+			"-Command",
+			"(Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name) -join \"`n\"",
+		)
+		desktop.HideCommandWindow(cmd)
+		out, err := cmd.Output()
+		if err != nil {
+			return
+		}
+		var best, first string
+		for _, raw := range strings.Split(string(out), "\n") {
+			name := strings.TrimSpace(raw)
+			if name == "" {
+				continue
+			}
+			if first == "" {
+				first = name
+			}
+			low := strings.ToLower(name)
+			if strings.Contains(low, "nvidia") || strings.Contains(low, "rtx") || strings.Contains(low, "gtx") || strings.Contains(low, "radeon rx") || strings.Contains(low, "arc ") {
+				best = name
+				break
+			}
+		}
+		if best != "" {
+			s.gpuFallbackName = best
+		} else {
+			s.gpuFallbackName = first
+		}
+	})
+	return s.gpuFallbackName
+}
+
 func (s *Sampler) sampleGPU(ctx context.Context) gpuReading {
 	s.mu.Lock()
 	if s.hasNvidiaSMI != nil && !*s.hasNvidiaSMI {
+		cachedName := s.cachedGPU.name
 		s.mu.Unlock()
-		return gpuReading{}
+		if cachedName == "" {
+			cachedName = s.resolveFallbackGPUName(ctx)
+		}
+		return gpuReading{name: cachedName}
 	}
 	if time.Since(s.lastGPUAt) < 2*time.Second && s.cachedGPU.name != "" {
 		g := s.cachedGPU
 		s.mu.Unlock()
 		return g
 	}
+	prev := s.cachedGPU
 	s.mu.Unlock()
 
-	tctx, cancel := context.WithTimeout(ctx, 1200*time.Millisecond)
+	tctx, cancel := context.WithTimeout(ctx, 1800*time.Millisecond)
 	defer cancel()
 
 	cmd := exec.CommandContext(
@@ -393,7 +444,10 @@ func (s *Sampler) sampleGPU(ctx context.Context) gpuReading {
 			s.hasNvidiaSMI = &f
 			s.mu.Unlock()
 		}
-		return gpuReading{}
+		if prev.name == "" {
+			prev.name = s.resolveFallbackGPUName(ctx)
+		}
+		return prev
 	}
 
 	t := true
@@ -404,6 +458,13 @@ func (s *Sampler) sampleGPU(ctx context.Context) gpuReading {
 		g.name = strings.TrimSpace(parts[0])
 		g.percent, _ = strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
 		g.tempC, _ = strconv.ParseFloat(strings.TrimSpace(parts[2]), 64)
+	}
+	if g.name == "" {
+		if prev.name != "" {
+			g.name = prev.name
+		} else {
+			g.name = s.resolveFallbackGPUName(ctx)
+		}
 	}
 	if len(parts) >= 5 {
 		curMhz, _ := strconv.ParseFloat(strings.TrimSpace(parts[3]), 64)

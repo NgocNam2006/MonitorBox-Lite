@@ -188,9 +188,11 @@ fun ExtendedWidgetRouter(
             title = "DUNG LƯỢNG VRAM",
             value = if (isConnected && metrics.gpuVramTotalGb > 0) String.format(Locale.US, "%.1f GB", metrics.gpuVramUsedGb) else "—",
             sub = if (isConnected && metrics.gpuVramTotalGb > 0) buildString {
-                append(String.format(Locale.US, "Tổng %.0f GB · %.0f%%", metrics.gpuVramTotalGb, metrics.gpuVramPercent))
+                val gName = metrics.gpuName.removePrefix("NVIDIA ").trim()
+                if (gName.isNotBlank()) append("$gName · ")
+                append(String.format(Locale.US, "%.0f GB", metrics.gpuVramTotalGb))
                 if (metrics.gpuTempC > 0) append(" · ${metrics.gpuTempC.toInt()}°C")
-            } else "Card đồ họa",
+            } else metrics.gpuName.ifBlank { "Card đồ họa" },
             pct = if (isConnected) (metrics.gpuVramPercent / 100.0).toFloat() else 0f,
             accent = parseHexColor(customCol, AccentCyan),
             cardColor = cardColor,
@@ -201,7 +203,8 @@ fun ExtendedWidgetRouter(
             title = "XUNG NHỊP CPU",
             value = if (isConnected && metrics.cpuMaxFreqGhz > 0) String.format(Locale.US, "%.2f GHz", metrics.cpuFreqGhz) else "—",
             sub = if (isConnected && metrics.cpuMaxFreqGhz > 0) buildString {
-                append(String.format(Locale.US, "Tối đa %.1f GHz · %d%%", metrics.cpuMaxFreqGhz, metrics.cpuPercent.toInt()))
+                if (metrics.cpuName.isNotBlank()) append("${metrics.cpuName} · ")
+                append(String.format(Locale.US, "Tối đa %.1f GHz", metrics.cpuMaxFreqGhz))
                 if (metrics.cpuTempC > 0) append(" · ${metrics.cpuTempC.toInt()}°C")
             } else "Chưa kết nối",
             pct = if (isConnected && metrics.cpuMaxFreqGhz > 0) (metrics.cpuFreqGhz / metrics.cpuMaxFreqGhz).toFloat() else 0f,
@@ -214,6 +217,8 @@ fun ExtendedWidgetRouter(
             title = "XUNG NHỊP GPU",
             value = if (isConnected && metrics.gpuMaxFreqGhz > 0) String.format(Locale.US, "%.2f GHz", metrics.gpuFreqGhz) else "—",
             sub = if (isConnected && metrics.gpuMaxFreqGhz > 0) buildString {
+                val gName = metrics.gpuName.removePrefix("NVIDIA ").trim()
+                if (gName.isNotBlank()) append("$gName · ")
                 append(String.format(Locale.US, "Tối đa %.1f GHz", metrics.gpuMaxFreqGhz))
                 if (metrics.gpuTempC > 0) append(" · ${metrics.gpuTempC.toInt()}°C")
             } else "Chưa kết nối",
