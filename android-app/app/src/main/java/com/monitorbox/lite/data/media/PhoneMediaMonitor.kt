@@ -4,11 +4,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.net.Uri
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import com.monitorbox.lite.data.model.MediaInfo
@@ -160,6 +162,12 @@ object PhoneMediaMonitor {
             ?: ""
         val rawArt = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            ?: loadArtFromUri(
+                meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+                    ?: meta?.getString(MediaMetadata.METADATA_KEY_ART_URI)
+                    ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
+            )
         val art = rawArt?.let { scaleBitmap(it, 192) }
 
         val posMs = (c.playbackState?.position ?: 0L).coerceAtLeast(0L)
@@ -175,6 +183,17 @@ object PhoneMediaMonitor {
             positionSec = posMs / 1000L,
             durationSec = durMs / 1000L
         )
+    }
+
+    private fun loadArtFromUri(uriStr: String?): Bitmap? {
+        if (uriStr.isNullOrBlank()) return null
+        val ctx = appContext ?: return null
+        return runCatching {
+            val uri = Uri.parse(uriStr)
+            if (uri.scheme == "content" || uri.scheme == "file" || uri.scheme == "android.resource") {
+                ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+            } else null
+        }.getOrNull()
     }
 
     private fun extractTitle(meta: MediaMetadata?): String? =

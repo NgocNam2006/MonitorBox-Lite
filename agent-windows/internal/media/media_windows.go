@@ -31,10 +31,12 @@ var (
 )
 
 type windowsController struct {
-	mu      sync.Mutex
-	cached  State
-	lastAt  time.Time
-	running bool
+	mu            sync.Mutex
+	cached        State
+	lastAt        time.Time
+	running       bool
+	lastArtKey    string
+	cachedArtB64  string
 }
 
 func NewController() Controller {
@@ -60,9 +62,29 @@ func (w *windowsController) Snapshot(ctx context.Context) State {
 		w.mu.Unlock()
 	}()
 
-	st := queryWindowsSMTC(ctx)
+	w.mu.Lock()
+	prevArtKey := w.lastArtKey
+	prevArtB64 := w.cachedArtB64
+	w.mu.Unlock()
+
+	st := queryWindowsSMTC(ctx, prevArtKey)
+	artKey := strings.TrimSpace(st.Title + "|" + st.Artist)
+	if artKey != "" {
+		if st.ArtworkBase64 != "" {
+			prevArtKey = artKey
+			prevArtB64 = st.ArtworkBase64
+		} else if artKey == prevArtKey && prevArtB64 != "" {
+			st.ArtworkBase64 = prevArtB64
+		}
+	} else {
+		prevArtKey = ""
+		prevArtB64 = ""
+	}
+
 	w.mu.Lock()
 	w.cached = st
+	w.lastArtKey = prevArtKey
+	w.cachedArtB64 = prevArtB64
 	w.lastAt = time.Now()
 	w.mu.Unlock()
 	return st
@@ -124,15 +146,19 @@ func tapKey(vk byte) {
 	_, _, _ = procKeybdEvent.Call(uintptr(vk), 0, keyeventfKeyUp, 0)
 }
 
-func queryWindowsSMTC(ctx context.Context) State {
-	tctx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
+func queryWindowsSMTC(ctx context.Context, skipArtForKey string) State {
+	tctx, cancel := context.WithTimeout(ctx, 3200*time.Millisecond)
 	defer cancel()
 
-	// Lightweight PowerShell WinRT SMTC query with explicit UTF-8 output encoding for Vietnamese/CJK track names.
-	ps := `
+	// Escape single quotes for PowerShell literal
+	safeSkip := strings.ReplaceAll(skipArtForKey, "'", "''")
+
+	// PowerShell WinRT SMTC query with UTF-8 output + thumbnail JPEG extraction (only when track changes).
+	ps := fmt.Sprintf(`
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'SilentlyContinue'
 [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+[void][Windows.Storage.Streams.DataReader,Windows.Storage.Streams,ContentType=WindowsRuntime]
 $mgr = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync().GetAwaiter().GetResult()
 $s = $mgr.GetCurrentSession()
 if ($null -eq $s) { Write-Output '{"volume":-1}'; exit 0 }
@@ -144,18 +170,56 @@ $durSec = if ($tl) { [int64][Math]::Max(0, [Math]::Floor($tl.EndTime.TotalSecond
 $appRaw = [string]$s.SourceAppUserModelId
 $appShort = ($appRaw -split '[!\\.]') | Where-Object { $_ -and $_ -notmatch '^(exe|App|com|org|net|Microsoft)$' } | Select-Object -First 1
 if (-not $appShort) { $appShort = $appRaw }
+$title = if ($p) { [string]$p.Title } else { "" }
+$artist = if ($p) { [string]$p.Artist } else { "" }
+$artKey = ($title + '|' + $artist).Trim()
+$artB64 = ""
+if ($p -and $p.Thumbnail -and $artKey -ne '' -and $artKey -ne '%s') {
+  try {
+    $stream = $p.Thumbnail.OpenReadAsync().GetAwaiter().GetResult()
+    if ($stream -and $stream.Size -gt 0 -and $stream.Size -lt 5242880) {
+      $size = [uint32]$stream.Size
+      $reader = New-Object Windows.Storage.Streams.DataReader($stream.GetInputStreamAt(0))
+      $null = $reader.LoadAsync($size).GetAwaiter().GetResult()
+      $bytes = New-Object byte[] $size
+      $reader.ReadBytes($bytes)
+      $reader.Dispose()
+      $stream.Dispose()
+      Add-Type -AssemblyName System.Drawing
+      $msIn = New-Object System.IO.MemoryStream(,$bytes)
+      $img = [System.Drawing.Image]::FromStream($msIn)
+      $maxDim = 180
+      $scale = [Math]::Min(1.0, [Math]::Min($maxDim / [double]$img.Width, $maxDim / [double]$img.Height))
+      $nw = [Math]::Max(1, [int][Math]::Round($img.Width * $scale))
+      $nh = [Math]::Max(1, [int][Math]::Round($img.Height * $scale))
+      $bmp = New-Object System.Drawing.Bitmap($nw, $nh)
+      $g = [System.Drawing.Graphics]::FromImage($bmp)
+      $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+      $g.DrawImage($img, 0, 0, $nw, $nh)
+      $g.Dispose()
+      $img.Dispose()
+      $msIn.Dispose()
+      $msOut = New-Object System.IO.MemoryStream
+      $bmp.Save($msOut, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+      $bmp.Dispose()
+      $artB64 = [Convert]::ToBase64String($msOut.ToArray())
+      $msOut.Dispose()
+    }
+  } catch {}
+}
 $obj = [PSCustomObject]@{
-  title = if ($p) { [string]$p.Title } else { "" }
-  artist = if ($p) { [string]$p.Artist } else { "" }
+  title = $title
+  artist = $artist
   appName = [string]$appShort
   isPlaying = ($pb -and $pb.PlaybackStatus -eq 4)
   volume = -1
   muted = $false
   positionSec = $posSec
   durationSec = $durSec
+  artworkBase64 = $artB64
 }
 $obj | ConvertTo-Json -Compress
-`
+`, safeSkip)
 	cmd := exec.CommandContext(tctx, "powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
 	desktop.HideCommandWindow(cmd)
 	out, err := cmd.Output()

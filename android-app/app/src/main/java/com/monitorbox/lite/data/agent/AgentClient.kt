@@ -1,5 +1,8 @@
 package com.monitorbox.lite.data.agent
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
 import com.monitorbox.lite.BuildConfig
 import com.monitorbox.lite.data.model.AppearanceConfig
 import com.monitorbox.lite.data.model.AudioSpectrum
@@ -107,6 +110,9 @@ class AgentClient(private val scope: CoroutineScope) {
 
     private val _metricsHistory = MutableStateFlow<List<PcMetrics>>(emptyList())
     val metricsHistory: StateFlow<List<PcMetrics>> = _metricsHistory.asStateFlow()
+
+    private var cachedPcArtB64: String = ""
+    private var cachedPcArtBitmap: Bitmap? = null
 
     private val _pcMedia = MutableStateFlow(MediaInfo(source = "pc"))
     val pcMedia: StateFlow<MediaInfo> = _pcMedia.asStateFlow()
@@ -432,12 +438,31 @@ class AgentClient(private val scope: CoroutineScope) {
                 _metricsHistory.value = (_metricsHistory.value + m).takeLast(60)
             }
             "pc_media" -> {
+                val artB64 = data.optString("artworkBase64", "").trim()
+                val artBmp = when {
+                    artB64.isEmpty() -> {
+                        cachedPcArtB64 = ""
+                        cachedPcArtBitmap = null
+                        null
+                    }
+                    artB64 == cachedPcArtB64 && cachedPcArtBitmap != null -> cachedPcArtBitmap
+                    else -> {
+                        val decoded = runCatching {
+                            val bytes = Base64.decode(artB64, Base64.DEFAULT)
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        }.getOrNull()
+                        cachedPcArtB64 = artB64
+                        cachedPcArtBitmap = decoded
+                        decoded
+                    }
+                }
                 _pcMedia.value = MediaInfo(
                     title = data.optString("title", ""),
                     artist = data.optString("artist", ""),
                     appName = data.optString("appName", ""),
                     isPlaying = data.optBoolean("isPlaying", false),
                     source = "pc",
+                    artwork = artBmp,
                     volume = data.optInt("volume", -1),
                     muted = data.optBoolean("muted", false),
                     positionSec = data.optLong("positionSec", 0L),

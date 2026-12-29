@@ -363,28 +363,64 @@ fun MediaWidgetTile(
         )
     )
 
+    val fxOn = LocalWidgetEffects.current
+    val pulse = LocalWidgetPulse.current
+    val mediaBorderCol = if (fxOn) mediaAccent.copy(alpha = (0.30f + pulse * 0.45f).coerceIn(0.28f, 0.76f)) else CardBorder
+
     Card(
         modifier = modifier.fillMaxSize().clip(RoundedCornerShape(cornerRadius)),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(if (fxOn) 1.5.dp else 1.dp, mediaBorderCol)
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(mediaBg)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(mediaBg)) {
+            val hDp = maxHeight.value
+            val wDp = maxWidth.value
+            val tightH = hDp < 135f
+            val compactH = hDp < 175f
+            val compactW = wDp < 230f
+
+            val padH = if (compactW) 9.dp else if (compactH) 11.dp else 14.dp
+            val padV = if (tightH) 6.dp else if (compactH) 8.dp else 11.dp
+            val artSize = (hDp * 0.27f).coerceIn(34f, 60f).dp
+            val playBtnSize = (hDp * 0.21f).coerceIn(30f, 46f).dp
+            val playIconSize = (playBtnSize.value * 0.58f).dp
+            val skipBtnSize = (playBtnSize.value * 0.72f).coerceIn(24f, 34f).dp
+            val seekFontSp = if (compactW || tightH) 8.5.sp else if (compactH) 9.5.sp else 10.sp
+            val seekPadV = if (tightH) 2.dp else if (compactH) 3.dp else 4.5.dp
+            val showTimestamps = hDp >= 122f
+
+            if (fxOn) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color.Transparent, mediaAccent.copy(alpha = (0.65f + pulse * 0.35f).coerceIn(0.6f, 1f)), Color.Transparent)
+                            )
+                        )
+                )
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(if (showDisconnectedOverlay) 0.16f else 1f)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = padH, vertical = padV),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Top Row: Square Artwork + App Name (tap to cycle Auto/PC/ĐT) + Title + Artist
-                Row(verticalAlignment = Alignment.Top) {
+                // Top Row: Square Artwork + App Name + Single-Line Title + Artist
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Box(
                         modifier = Modifier
-                            .size(62.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .size(artSize)
+                            .clip(RoundedCornerShape(if (tightH) 8.dp else 10.dp))
                             .background(Color(0xFF1E1420))
-                            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(10.dp)),
+                            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(if (tightH) 8.dp else 10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         val bmp = active.artwork
@@ -400,14 +436,14 @@ fun MediaWidgetTile(
                                 imageVector = Icons.Default.MusicNote,
                                 contentDescription = null,
                                 tint = mediaAccent.copy(alpha = 0.9f),
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size((artSize.value * 0.44f).dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(11.dp))
+                    Spacer(modifier = Modifier.width(if (compactW) 8.dp else 10.dp))
 
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (tightH) 1.dp else 2.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -416,9 +452,9 @@ fun MediaWidgetTile(
                             Text(
                                 text = active.appName.ifBlank { if (isPhone) "ĐIỆN THOẠI" else "MÁY TÍNH" }.uppercase(),
                                 color = mediaAccent,
-                                fontSize = 10.sp,
+                                fontSize = if (tightH) 8.5.sp else 9.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.7.sp,
+                                letterSpacing = 0.6.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
@@ -432,11 +468,13 @@ fun MediaWidgetTile(
                                         onSelectSource(nextMode)
                                     }
                             )
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = sourceMode.label,
-                                color = TextMuted.copy(alpha = 0.75f),
-                                fontSize = 9.5.sp,
+                                color = TextMuted.copy(alpha = 0.85f),
+                                fontSize = if (tightH) 8.sp else 9.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
                                     .background(Color(0x18FFFFFF))
@@ -448,41 +486,39 @@ fun MediaWidgetTile(
                                         }
                                         onSelectSource(nextMode)
                                     }
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = if (active.hasContent) active.title.ifBlank { "Đang phát" } else "Không có gì đang phát",
                             color = TextPrimary,
-                            fontSize = 13.5.sp,
-                            lineHeight = 16.sp,
+                            fontSize = if (tightH) 11.5.sp else if (compactH) 12.5.sp else 13.5.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = active.artist.ifBlank {
                                 if (!hasPhonePermission && sourceMode != MediaSourceMode.PC) "Chạm để cấp quyền đọc nhạc ĐT"
                                 else "Spotify · YouTube · Trình duyệt"
                             },
                             color = TextPrimary.copy(alpha = 0.78f),
-                            fontSize = 11.sp,
+                            fontSize = if (tightH) 9.5.sp else 10.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // Sleek white progress bar with circular thumb & timestamps underneath
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Sleek white progress bar with circular thumb & adaptive timestamps
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val prog = if (active.durationSec > 0L) {
                         (displayPosSec.toFloat() / active.durationSec.toFloat()).coerceIn(0f, 1f)
                     } else 0f
-                    Canvas(modifier = Modifier.fillMaxWidth().height(12.dp)) {
+                    Canvas(modifier = Modifier.fillMaxWidth().height(if (tightH) 8.dp else 10.dp)) {
                         val cy = size.height / 2f
-                        val trackH = 3.dp.toPx()
+                        val trackH = (if (tightH) 2.5.dp else 3.dp).toPx()
+                        val thumbR = (if (tightH) 3.5.dp else 4.5.dp).toPx()
                         drawLine(
                             color = Color(0x45FFFFFF),
                             start = androidx.compose.ui.geometry.Offset(0f, cy),
@@ -502,62 +538,65 @@ fun MediaWidgetTile(
                         }
                         drawCircle(
                             color = Color.White,
-                            radius = 5.dp.toPx(),
-                            center = androidx.compose.ui.geometry.Offset(fillW.coerceIn(5.dp.toPx(), (size.width - 5.dp.toPx()).coerceAtLeast(5.dp.toPx())), cy)
+                            radius = thumbR,
+                            center = androidx.compose.ui.geometry.Offset(fillW.coerceIn(thumbR, (size.width - thumbR).coerceAtLeast(thumbR)), cy)
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = if (active.durationSec > 0L) formatMediaTime(displayPosSec) else "0:00",
-                            color = TextPrimary.copy(alpha = 0.82f),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
-                        )
-                        Text(
-                            text = if (active.durationSec > 0L) formatMediaTime(active.durationSec) else "--:--",
-                            color = TextPrimary.copy(alpha = 0.82f),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
-                        )
+                    if (showTimestamps) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = if (active.durationSec > 0L) formatMediaTime(displayPosSec) else "0:00",
+                                color = TextPrimary.copy(alpha = 0.82f),
+                                fontSize = if (compactH) 9.sp else 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
+                            )
+                            Text(
+                                text = if (active.durationSec > 0L) formatMediaTime(active.durationSec) else "--:--",
+                                color = TextPrimary.copy(alpha = 0.82f),
+                                fontSize = if (compactH) 9.sp else 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
+                            )
+                        }
                     }
                 }
 
-                if (!hasPhonePermission && !showDisconnectedOverlay && sourceMode != MediaSourceMode.PC) {
+                if (!hasPhonePermission && !showDisconnectedOverlay && sourceMode != MediaSourceMode.PC && hDp >= 165f) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
                             .background(AccentAmber.copy(alpha = 0.14f))
                             .clickable { onGrantPhonePermission() }
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "⚡ Cấp quyền đọc thông báo để nhận nhạc ĐT →",
                             color = AccentAmber,
-                            fontSize = 10.sp,
+                            fontSize = 9.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // 4 translucent outlined seek pills: (-30s) (-10s) (+10s) (+30s)
+                // 4 translucent outlined seek pills: (-30s) (-10s) (+10s) (+30s) — never clipped!
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(if (compactW) 4.dp else 6.dp)
                 ) {
-                    SeekPillBtn("-30s", TextPrimary, Modifier.weight(1f)) { onSeekBack30(isPhone) }
-                    SeekPillBtn("-10s", TextPrimary, Modifier.weight(1f)) { onSeekBack(isPhone) }
-                    SeekPillBtn("+10s", TextPrimary, Modifier.weight(1f)) { onSeekForward(isPhone) }
-                    SeekPillBtn("+30s", TextPrimary, Modifier.weight(1f)) { onSeekForward30(isPhone) }
+                    SeekPillBtn("-30s", TextPrimary, Modifier.weight(1f), fontSize = seekFontSp, verticalPad = seekPadV) { onSeekBack30(isPhone) }
+                    SeekPillBtn("-10s", TextPrimary, Modifier.weight(1f), fontSize = seekFontSp, verticalPad = seekPadV) { onSeekBack(isPhone) }
+                    SeekPillBtn("+10s", TextPrimary, Modifier.weight(1f), fontSize = seekFontSp, verticalPad = seekPadV) { onSeekForward(isPhone) }
+                    SeekPillBtn("+30s", TextPrimary, Modifier.weight(1f), fontSize = seekFontSp, verticalPad = seekPadV) { onSeekForward30(isPhone) }
                 }
 
-                // Bottom transport row: Prev  [Big White Play/Pause Circle]  Next
+                // Bottom transport row: Prev  [Big White Play/Pause Circle]  Next — scales with widget height!
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
@@ -568,15 +607,15 @@ fun MediaWidgetTile(
                         contentDescription = "Trước",
                         tint = TextPrimary,
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(skipBtnSize)
                             .clip(CircleShape)
                             .clickable { onPrev(isPhone) }
-                            .padding(5.dp)
+                            .padding(if (tightH) 3.dp else 5.dp)
                     )
-                    Spacer(modifier = Modifier.width(20.dp))
+                    Spacer(modifier = Modifier.width(if (compactW) 14.dp else 20.dp))
                     FilledTonalIconButton(
                         onClick = { onPlayPause(isPhone) },
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(playBtnSize),
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = Color.White,
@@ -586,19 +625,19 @@ fun MediaWidgetTile(
                         Icon(
                             imageVector = if (active.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = "Play/Pause",
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(playIconSize)
                         )
                     }
-                    Spacer(modifier = Modifier.width(20.dp))
+                    Spacer(modifier = Modifier.width(if (compactW) 14.dp else 20.dp))
                     Icon(
                         imageVector = Icons.Default.SkipNext,
                         contentDescription = "Tiếp",
                         tint = TextPrimary,
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(skipBtnSize)
                             .clip(CircleShape)
                             .clickable { onNext(isPhone) }
-                            .padding(5.dp)
+                            .padding(if (tightH) 3.dp else 5.dp)
                     )
                 }
             }
@@ -727,6 +766,8 @@ private fun SeekPillBtn(
     label: String,
     accent: Color,
     modifier: Modifier = Modifier,
+    fontSize: androidx.compose.ui.unit.TextUnit = 10.sp,
+    verticalPad: Dp = 4.5.dp,
     onClick: () -> Unit
 ) {
     Box(
@@ -735,10 +776,10 @@ private fun SeekPillBtn(
             .background(Color(0x14FFFFFF))
             .border(1.dp, Color(0x52FFFFFF), RoundedCornerShape(999.dp))
             .clickable { onClick() }
-            .padding(vertical = 5.dp),
+            .padding(vertical = verticalPad, horizontal = 2.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Text(label, color = accent, fontSize = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 
