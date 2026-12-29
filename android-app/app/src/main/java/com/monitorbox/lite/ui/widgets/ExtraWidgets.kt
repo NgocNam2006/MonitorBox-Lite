@@ -987,10 +987,10 @@ fun VolumeWidgetTile(
     val animLevel by animateFloatAsState(targetValue = level, animationSpec = tween(140), label = "volLvl")
 
     Card(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().clip(RoundedCornerShape(cornerRadius)),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
+        border = BorderStroke(1.dp, CardBorder)
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 10.dp),
@@ -1001,31 +1001,36 @@ fun VolumeWidgetTile(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("MỨC ÂM THANH", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
-                if (spectrum.volume >= 0) {
+                Text("MỨC ÂM THANH", color = TextPrimary.copy(alpha = 0.90f), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("-", color = TextMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onVolumeDown() }.padding(horizontal = 4.dp))
                     Text(
-                        text = if (spectrum.muted) "Mute" else "${spectrum.volume}%",
-                        color = if (spectrum.muted) AccentRed else AccentTeal,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        text = if (spectrum.muted) "Tắt" else if (spectrum.volume >= 0) "${spectrum.volume}%" else "Mute",
+                        color = if (spectrum.muted) AccentRed else accent,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { onMute() }
                     )
+                    Text("+", color = TextMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onVolumeUp() }.padding(horizontal = 4.dp))
                 }
             }
 
+            // Inner frosted capsule matching reference photo
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF101922))
-                    .border(1.dp, Color(0xFF22303E), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                    .background(Color(0x14FFFFFF))
+                    .border(1.dp, CardBorder, RoundedCornerShape(10.dp))
+                    .clickable { onMute() }
+                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = devName,
                     color = TextPrimary,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1033,24 +1038,8 @@ fun VolumeWidgetTile(
                     progress = { animLevel },
                     modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
                     color = if (spectrum.muted) AccentRed else AccentTeal,
-                    trackColor = Color(0xFF1B2734)
+                    trackColor = Color(0x30FFFFFF)
                 )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilledTonalIconButton(onClick = onVolumeDown, modifier = Modifier.size(32.dp), colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFF17222D), contentColor = TextPrimary)) {
-                    Icon(Icons.Default.VolumeDown, contentDescription = "Giảm", modifier = Modifier.size(16.dp))
-                }
-                FilledTonalIconButton(onClick = onMute, modifier = Modifier.size(32.dp), colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = AccentRed.copy(alpha = 0.22f), contentColor = AccentRed)) {
-                    Icon(Icons.Default.VolumeOff, contentDescription = "Mute", modifier = Modifier.size(16.dp))
-                }
-                FilledTonalIconButton(onClick = onVolumeUp, modifier = Modifier.size(32.dp), colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFF17222D), contentColor = TextPrimary)) {
-                    Icon(Icons.Default.VolumeUp, contentDescription = "Tăng", modifier = Modifier.size(16.dp))
-                }
             }
         }
     }
@@ -1068,14 +1057,18 @@ fun MemoryWidgetTile(
     modifier: Modifier = Modifier
 ) {
     val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentPurple)
+    val upH = metrics.uptimeSec / 3600
+    val upM = (metrics.uptimeSec % 3600) / 60
+    val uptimeLabel = if (isConnected && metrics.uptimeSec > 0) "Lên ${upH}g ${upM}p" else ""
+
     Card(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().clip(RoundedCornerShape(cornerRadius)),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
+        border = BorderStroke(1.dp, CardBorder)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -1083,14 +1076,22 @@ fun MemoryWidgetTile(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("BỘ NHỚ", color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("BỘ NHỚ", color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                    if (uptimeLabel.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(uptimeLabel, color = TextMuted, fontSize = 10.5.sp, maxLines = 1)
+                    }
+                }
                 if (isConnected && metrics.gpuName.isNotBlank()) {
                     Text(
-                        text = metrics.gpuName,
-                        color = TextMuted,
+                        text = metrics.gpuName.removePrefix("NVIDIA ").trim(),
+                        color = TextPrimary.copy(alpha = 0.85f),
                         fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 8.dp)
                     )
                 }
             }
@@ -1109,38 +1110,49 @@ fun MemoryWidgetTile(
                     label = "vramBar"
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("RAM", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("RAM", color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 String.format(Locale.US, "%.1f / %.0f GB", metrics.ramUsedGb, metrics.ramTotalGb),
-                                color = TextMuted,
-                                fontSize = 11.5.sp
+                                color = TextPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                         LinearProgressIndicator(
                             progress = { animRam },
-                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                            modifier = Modifier.fillMaxWidth().height(3.5.dp).clip(RoundedCornerShape(2.dp)),
                             color = AccentPurple,
-                            trackColor = Color(0xFF1B2531)
+                            trackColor = Color(0x28FFFFFF)
                         )
                     }
 
                     if (metrics.gpuVramTotalGb > 0.0) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("VRAM", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = if (metrics.gpuName.isNotBlank()) "VRAM · ${metrics.gpuName.removePrefix("NVIDIA ")}" else "VRAM",
+                                    color = TextPrimary.copy(alpha = 0.9f),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     String.format(Locale.US, "%.1f / %.0f GB", metrics.gpuVramUsedGb, metrics.gpuVramTotalGb),
-                                    color = TextMuted,
-                                    fontSize = 11.5.sp
+                                    color = TextPrimary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                             LinearProgressIndicator(
                                 progress = { animVram },
-                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                                modifier = Modifier.fillMaxWidth().height(3.5.dp).clip(RoundedCornerShape(2.dp)),
                                 color = AccentLime,
-                                trackColor = Color(0xFF1B2531)
+                                trackColor = Color(0x28FFFFFF)
                             )
                         }
                     }

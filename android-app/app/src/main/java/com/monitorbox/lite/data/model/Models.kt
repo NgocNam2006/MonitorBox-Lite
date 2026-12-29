@@ -87,7 +87,9 @@ data class MediaInfo(
     val source: String = "pc", // "pc" or "phone"
     val artwork: Bitmap? = null,
     val volume: Int = -1,
-    val muted: Boolean = false
+    val muted: Boolean = false,
+    val positionSec: Long = 0L,
+    val durationSec: Long = 0L
 ) {
     val hasContent: Boolean get() = title.isNotBlank() || artist.isNotBlank()
 }

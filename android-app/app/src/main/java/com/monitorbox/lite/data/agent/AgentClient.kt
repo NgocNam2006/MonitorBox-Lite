@@ -421,7 +421,9 @@ class AgentClient(private val scope: CoroutineScope) {
                     isPlaying = data.optBoolean("isPlaying", false),
                     source = "pc",
                     volume = data.optInt("volume", -1),
-                    muted = data.optBoolean("muted", false)
+                    muted = data.optBoolean("muted", false),
+                    positionSec = data.optLong("positionSec", 0L),
+                    durationSec = data.optLong("durationSec", 0L)
                 )
             }
             "audio_spectrum" -> {

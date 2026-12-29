@@ -138,13 +138,21 @@ $s = $mgr.GetCurrentSession()
 if ($null -eq $s) { Write-Output '{"volume":-1}'; exit 0 }
 $p = $s.TryGetMediaPropertiesAsync().GetAwaiter().GetResult()
 $pb = $s.GetPlaybackInfo()
+$tl = $s.GetTimelineProperties()
+$posSec = if ($tl) { [int64][Math]::Max(0, [Math]::Floor($tl.Position.TotalSeconds)) } else { 0 }
+$durSec = if ($tl) { [int64][Math]::Max(0, [Math]::Floor($tl.EndTime.TotalSeconds)) } else { 0 }
+$appRaw = [string]$s.SourceAppUserModelId
+$appShort = ($appRaw -split '[!\\.]') | Where-Object { $_ -and $_ -notmatch '^(exe|App|com|org|net|Microsoft)$' } | Select-Object -First 1
+if (-not $appShort) { $appShort = $appRaw }
 $obj = [PSCustomObject]@{
   title = if ($p) { [string]$p.Title } else { "" }
   artist = if ($p) { [string]$p.Artist } else { "" }
-  appName = [string]$s.SourceAppUserModelId
+  appName = [string]$appShort
   isPlaying = ($pb -and $pb.PlaybackStatus -eq 4)
   volume = -1
   muted = $false
+  positionSec = $posSec
+  durationSec = $durSec
 }
 $obj | ConvertTo-Json -Compress
 `

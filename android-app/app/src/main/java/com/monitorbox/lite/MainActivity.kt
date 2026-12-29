@@ -371,11 +371,11 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val effectiveBgAlpha = if (appearance.visualizerEnabled && appearance.bgOpacity > 88) 0.055f
-            else ((appearance.bgOpacity.coerceIn(40, 100) / 100f) * 0.075f)
+        val effectiveBgAlpha = if (appearance.visualizerEnabled && appearance.bgOpacity > 88) 0.085f
+            else ((appearance.bgOpacity.coerceIn(40, 100) / 100f) * 0.11f)
         val cardColor = Color.White.copy(alpha = effectiveBgAlpha)
-        val cornerRadius = appearance.cornerRadius.coerceIn(8, 32).dp
-        val gap = appearance.widgetSpacing.coerceIn(4, 20).dp
+        val cornerRadius = appearance.cornerRadius.coerceIn(10, 30).dp
+        val gap = appearance.widgetSpacing.coerceIn(4, 18).dp
         val accent = parseHexColor(appearance.accentColor, AccentTeal)
         val anyMusicPlaying = pcMedia.isPlaying || phoneMedia.isPlaying
 
@@ -400,19 +400,19 @@ class MainActivity : ComponentActivity() {
                 .fillMaxSize()
                 .background(if (appearance.theme == "slate") BgSlate else BgDark)
         ) {
-            // PhoneBox signature ambient radial glow behind cards
+            // Rich warm-violet & cool-dark ambient radial glow matching reference photo
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawRect(
                     brush = Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.16f), Color.Transparent),
-                        center = Offset(size.width * 0.78f, size.height * 0.30f),
+                        colors = listOf(Color(0xFF7B3B6B).copy(alpha = 0.28f), Color.Transparent),
+                        center = Offset(size.width * 0.82f, size.height * 0.28f),
                         radius = size.maxDimension * 0.65f
                     )
                 )
                 drawRect(
                     brush = Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.06f), Color.Transparent),
-                        center = Offset(size.width * 0.10f, size.height * 1.0f),
+                        colors = listOf(accent.copy(alpha = 0.10f), Color.Transparent),
+                        center = Offset(size.width * 0.15f, size.height * 0.90f),
                         radius = size.maxDimension * 0.55f
                     )
                 )
@@ -820,16 +820,29 @@ class MainActivity : ComponentActivity() {
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                         .padding(bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     repeat(activePages.size) { idx ->
                         val active = idx == pagerState.currentPage
-                        Box(
-                            modifier = Modifier
-                                .size(width = if (active) 16.dp else 6.dp, height = 6.dp)
-                                .clip(CircleShape)
-                                .background(if (active) accent else TextMuted.copy(alpha = 0.35f))
-                        )
+                        if (active) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 22.dp, height = 8.dp)
+                                    .clip(CircleShape)
+                                    .border(1.dp, AccentGreen.copy(alpha = 0.75f), CircleShape)
+                                    .padding(2.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.65f))
+                            )
+                        }
                     }
                 }
             }

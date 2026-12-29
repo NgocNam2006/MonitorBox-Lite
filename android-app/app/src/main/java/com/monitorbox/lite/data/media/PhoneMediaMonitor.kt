@@ -162,13 +162,18 @@ object PhoneMediaMonitor {
             ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ART)
         val art = rawArt?.let { scaleBitmap(it, 192) }
 
+        val posMs = (c.playbackState?.position ?: 0L).coerceAtLeast(0L)
+        val durMs = (meta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L).coerceAtLeast(0L)
+
         _phoneMedia.value = MediaInfo(
             title = title,
             artist = artist,
             appName = resolveAppLabel(c.packageName),
             isPlaying = isPlayingState(c.playbackState),
             source = "phone",
-            artwork = art
+            artwork = art,
+            positionSec = posMs / 1000L,
+            durationSec = durMs / 1000L
         )
     }
 

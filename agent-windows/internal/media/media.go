@@ -3,12 +3,14 @@ package media
 import "context"
 
 type State struct {
-	Title     string `json:"title"`
-	Artist    string `json:"artist"`
-	AppName   string `json:"appName"`
-	IsPlaying bool   `json:"isPlaying"`
-	Volume    int    `json:"volume"` // -1 if unavailable
-	Muted     bool   `json:"muted"`
+	Title       string `json:"title"`
+	Artist      string `json:"artist"`
+	AppName     string `json:"appName"`
+	IsPlaying   bool   `json:"isPlaying"`
+	Volume      int    `json:"volume"` // -1 if unavailable
+	Muted       bool   `json:"muted"`
+	PositionSec int64  `json:"positionSec"`
+	DurationSec int64  `json:"durationSec"`
 }
 
 type Command struct {

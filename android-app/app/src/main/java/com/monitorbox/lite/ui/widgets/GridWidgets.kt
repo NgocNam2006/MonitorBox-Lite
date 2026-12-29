@@ -136,39 +136,38 @@ fun ClockWidgetTile(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         val wDp = maxWidth.value
         val hDp = maxHeight.value
         val compact = hDp < 135f || wDp < 240f
-        val timeSp = (minOf(wDp * 0.23f, hDp * 0.42f)).coerceIn(28f, 76f).sp
-        val secSp = (timeSp.value * 0.30f).coerceIn(11f, 23f).sp
-        val metaSp = if (compact) 10.5.sp else 13.sp
-        val dateSp = if (compact) 11.5.sp else 16.sp
+        val timeSp = (minOf(wDp * 0.21f, hDp * 0.40f)).coerceIn(28f, 54f).sp
+        val secSp = (timeSp.value * 0.30f).coerceIn(11f, 17f).sp
+        val metaSp = if (compact) 10.sp else 11.5.sp
+        val dateSp = if (compact) 11.5.sp else 13.5.sp
 
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.Start
         ) {
-            // Top status line: dot + PC model name + sleek battery badge
+            // Top status line: green dot + PC name · WI-FI · battery % (exact reference photo style)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier.clickable { onStatusClick() }
             ) {
                 Box(
                     modifier = Modifier
-                        .size(if (compact) 6.dp else 8.dp)
+                        .size(7.dp)
                         .clip(CircleShape)
                         .background(if (isConnected) AccentGreen else AccentRed)
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
-                    text = if (isConnected) hostname else statusText.ifBlank { "PC chưa kết nối" },
-                    color = TextMuted,
+                    text = if (isConnected) "$hostname · WI-FI" else statusText.ifBlank { "PC chưa kết nối" },
+                    color = TextPrimary.copy(alpha = 0.90f),
                     fontSize = metaSp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -180,61 +179,44 @@ fun ClockWidgetTile(
                     else -> isConnected && laptopBattery.hasLaptop && laptopBattery.laptopLevel in 0..100
                 }
                 if (showBat) {
-                    Spacer(modifier = Modifier.width(6.dp))
                     val batLevel = if (batSource == "phone") phoneBatteryLevel else laptopBattery.laptopLevel
                     val batCharging = if (batSource == "phone") phoneCharging else (laptopBattery.laptopCharging || laptopBattery.laptopPlugged)
-                    val batColor = when {
-                        batLevel <= 20 -> AccentRed
-                        batCharging -> AccentTeal
-                        else -> AccentGreen
-                    }
                     val batIcon = when {
                         batCharging -> Icons.Rounded.BatteryChargingFull
                         batLevel > 65 -> Icons.Rounded.BatteryFull
                         batLevel > 25 -> Icons.Rounded.Battery5Bar
                         else -> Icons.Rounded.Battery2Bar
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(batColor.copy(alpha = 0.14f))
-                            .border(1.dp, batColor.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Icon(
-                            imageVector = batIcon,
-                            contentDescription = null,
-                            tint = batColor,
-                            modifier = Modifier.size(if (compact) 12.dp else 14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Text(
-                            text = "${batLevel}%",
-                            color = batColor,
-                            fontSize = if (compact) 10.sp else 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                    Text(text = " · ", color = TextMuted, fontSize = metaSp)
+                    Icon(
+                        imageVector = batIcon,
+                        contentDescription = null,
+                        tint = if (batLevel <= 20) AccentRed else TextPrimary.copy(alpha = 0.85f),
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Text(
+                        text = "${batLevel}%",
+                        color = TextPrimary.copy(alpha = 0.90f),
+                        fontSize = metaSp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 
-            // Giant digital time + top-aligned seconds with tabular numerals (centered)
-            Row(
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.Center
-            ) {
+            // Crisp digital time + top-right seconds (left-aligned like reference photo)
+            Row(verticalAlignment = Alignment.Top) {
                 Text(
                     text = buildAnnotatedString {
                         withStyle(SpanStyle(color = hourColor)) { append(hourStr) }
-                        withStyle(SpanStyle(color = TextMuted.copy(alpha = 0.8f))) { append(":") }
+                        withStyle(SpanStyle(color = TextPrimary.copy(alpha = 0.85f))) { append(":") }
                         withStyle(SpanStyle(color = minuteColor)) { append(minStr) }
                     },
                     fontSize = timeSp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-1.5).sp,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = (-1).sp,
                     lineHeight = (timeSp.value * 1.02f).sp,
                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1
@@ -242,50 +224,79 @@ fun ClockWidgetTile(
                 if (showSeconds) {
                     Text(
                         text = secStr,
-                        color = clockAccent.copy(alpha = 0.92f),
+                        color = clockAccent.copy(alpha = 0.90f),
                         fontSize = secSp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                        modifier = Modifier.padding(start = 6.dp, top = (timeSp.value * 0.14f).dp)
+                        modifier = Modifier.padding(start = 5.dp, top = (timeSp.value * 0.14f).dp)
                     )
                 }
             }
 
-            if (showDate && hDp >= 100f) {
+            if (showDate && hDp >= 90f) {
                 Text(
                     text = dateStr,
-                    color = TextMuted,
+                    color = TextPrimary.copy(alpha = 0.92f),
                     fontSize = dateSp,
-                    fontWeight = FontWeight.Medium,
-                    softWrap = true
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            if (showWeather && hDp >= 125f) {
-                Spacer(modifier = Modifier.height(if (compact) 2.dp else 5.dp))
+            if (showWeather && hDp >= 105f) {
+                Spacer(modifier = Modifier.height(3.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { onChangeCityClick() }
-                        .padding(vertical = 2.dp, horizontal = 2.dp)
+                        .padding(vertical = 1.dp)
                 ) {
+                    Icon(
+                        imageVector = Icons.Default.WbSunny,
+                        contentDescription = null,
+                        tint = TextPrimary.copy(alpha = 0.92f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
                     if (weather != null) {
                         Text(
-                            text = String.format(Locale.US, "%.0f°  %s · %s", weather.tempC, weather.description, city.name),
-                            color = TextPrimary.copy(alpha = 0.9f),
-                            fontSize = if (compact) 11.sp else 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            softWrap = true,
-                            maxLines = 2
+                            text = String.format(Locale.US, "%.0f°", weather.tempC),
+                            color = TextPrimary,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold
                         )
+                        Spacer(modifier = Modifier.width(7.dp))
+                        Column {
+                            Text(
+                                text = "${weather.description} · ${city.name}",
+                                color = TextPrimary.copy(alpha = 0.92f),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = String.format(
+                                    Locale.US,
+                                    "↑%.0f° ↓%.0f° · Cảm giác như %.0f°",
+                                    weather.tempMaxC,
+                                    weather.tempMinC,
+                                    weather.feelsLikeC
+                                ),
+                                color = TextMuted,
+                                fontSize = 9.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     } else {
                         Text(
                             text = "--° · ${city.name}",
                             color = TextMuted,
-                            fontSize = if (compact) 11.sp else 14.sp,
-                            softWrap = true,
-                            maxLines = 2
+                            fontSize = 12.sp,
+                            maxLines = 1
                         )
                     }
                 }
@@ -326,99 +337,49 @@ fun MediaWidgetTile(
 ) {
     val active = resolveActiveMedia(pcMedia, phoneMedia, sourceMode)
     val isPhone = active.source == "phone"
-    val mediaAccent = parseHexColor(widget.optString("color", ""), AccentTeal)
-    val fxOn = LocalWidgetEffects.current
-    val pulse = LocalWidgetPulse.current
-    val borderCol = if (fxOn && active.isPlaying) mediaAccent.copy(alpha = 0.16f + pulse * 0.24f) else CardBorder
+    val mediaAccent = parseHexColor(widget.optString("color", ""), Color(0xFFF472B6))
     val showDisconnectedOverlay = !isConnected && !phoneMedia.hasContent && sourceMode != MediaSourceMode.PHONE
+
+    // Live ticking playback position so progress bar & timestamps feel alive
+    var displayPosSec by remember(active.title, active.positionSec) { mutableLongStateOf(active.positionSec) }
+    LaunchedEffect(active.isPlaying, active.positionSec, active.durationSec, active.title) {
+        displayPosSec = active.positionSec
+        if (!active.isPlaying || active.durationSec <= 0L) return@LaunchedEffect
+        while (displayPosSec < active.durationSec) {
+            delay(1000L)
+            displayPosSec++
+        }
+    }
+
+    val mediaBg = Brush.verticalGradient(
+        listOf(
+            Color(0xFF422A3D).copy(alpha = 0.65f),
+            Color(0xFF281B27).copy(alpha = 0.72f)
+        )
+    )
 
     Card(
         modifier = modifier.fillMaxSize().clip(RoundedCornerShape(cornerRadius)),
         shape = RoundedCornerShape(cornerRadius),
-        colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, borderCol)
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = BorderStroke(1.dp, CardBorder)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (fxOn) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(Brush.horizontalGradient(listOf(Color.Transparent, mediaAccent.copy(alpha = 0.50f), Color.Transparent)))
-                )
-            }
-            // Underlying media player surface (dimmed when PC disconnected & no phone music)
+        Box(modifier = Modifier.fillMaxSize().background(mediaBg)) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(if (showDisconnectedOverlay) 0.16f else 1f)
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Header: concise source badge + segmented pill switcher
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(if (active.isPlaying) mediaAccent else TextMuted.copy(alpha = 0.45f))
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (isPhone) "NHẠC · ĐT" else "NHẠC · PC",
-                            color = mediaAccent,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            maxLines = 1
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0x0DFFFFFF))
-                            .border(1.dp, CardBorder, RoundedCornerShape(999.dp))
-                            .padding(2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        MediaSourceMode.entries.forEach { mode ->
-                            val sel = mode == sourceMode
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (sel) mediaAccent.copy(alpha = 0.22f) else Color.Transparent)
-                                    .clickable(enabled = !showDisconnectedOverlay) { onSelectSource(mode) }
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    text = mode.label,
-                                    color = if (sel) mediaAccent else TextMuted,
-                                    fontSize = 10.sp,
-                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Track Info Row
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // Top Row: Square Artwork + App Name (tap to cycle Auto/PC/ĐT) + Title + Artist
+                Row(verticalAlignment = Alignment.Top) {
                     Box(
                         modifier = Modifier
-                            .size(54.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(mediaAccent.copy(alpha = 0.20f), Color(0xFF101720))
-                                )
-                            )
-                            .border(1.dp, mediaAccent.copy(alpha = 0.24f), RoundedCornerShape(13.dp)),
+                            .size(62.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF1E1420))
+                            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         val bmp = active.artwork
@@ -433,34 +394,130 @@ fun MediaWidgetTile(
                             Icon(
                                 imageVector = Icons.Default.MusicNote,
                                 contentDescription = null,
-                                tint = mediaAccent.copy(alpha = 0.85f),
-                                modifier = Modifier.size(24.dp)
+                                tint = mediaAccent.copy(alpha = 0.9f),
+                                modifier = Modifier.size(26.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(11.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = active.appName.ifBlank { if (isPhone) "ĐIỆN THOẠI" else "MÁY TÍNH" }.uppercase(),
+                                color = mediaAccent,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.7.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .clickable(enabled = !showDisconnectedOverlay) {
+                                        val nextMode = when (sourceMode) {
+                                            MediaSourceMode.AUTO -> MediaSourceMode.PC
+                                            MediaSourceMode.PC -> MediaSourceMode.PHONE
+                                            MediaSourceMode.PHONE -> MediaSourceMode.AUTO
+                                        }
+                                        onSelectSource(nextMode)
+                                    }
+                            )
+                            Text(
+                                text = sourceMode.label,
+                                color = TextMuted.copy(alpha = 0.75f),
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0x18FFFFFF))
+                                    .clickable(enabled = !showDisconnectedOverlay) {
+                                        val nextMode = when (sourceMode) {
+                                            MediaSourceMode.AUTO -> MediaSourceMode.PC
+                                            MediaSourceMode.PC -> MediaSourceMode.PHONE
+                                            MediaSourceMode.PHONE -> MediaSourceMode.AUTO
+                                        }
+                                        onSelectSource(nextMode)
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = if (active.hasContent) active.title.ifBlank { "Đang phát" } else "Không có gì đang phát",
                             color = TextPrimary,
-                            fontSize = 14.5.sp,
+                            fontSize = 13.5.sp,
+                            lineHeight = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            softWrap = true,
-                            maxLines = 2
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(2.dp))
-                        val sub = listOf(active.artist, active.appName).filter { it.isNotBlank() }.joinToString(" · ")
                         Text(
-                            text = sub.ifBlank {
+                            text = active.artist.ifBlank {
                                 if (!hasPhonePermission && sourceMode != MediaSourceMode.PC) "Chạm để cấp quyền đọc nhạc ĐT"
-                                else "Spotify · YouTube Music · Trình duyệt"
+                                else "Spotify · YouTube · Trình duyệt"
                             },
-                            color = TextMuted,
-                            fontSize = 11.5.sp,
+                            color = TextPrimary.copy(alpha = 0.78f),
+                            fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Sleek white progress bar with circular thumb & timestamps underneath
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val prog = if (active.durationSec > 0L) {
+                        (displayPosSec.toFloat() / active.durationSec.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                    Canvas(modifier = Modifier.fillMaxWidth().height(12.dp)) {
+                        val cy = size.height / 2f
+                        val trackH = 3.dp.toPx()
+                        drawLine(
+                            color = Color(0x45FFFFFF),
+                            start = androidx.compose.ui.geometry.Offset(0f, cy),
+                            end = androidx.compose.ui.geometry.Offset(size.width, cy),
+                            strokeWidth = trackH,
+                            cap = StrokeCap.Round
+                        )
+                        val fillW = size.width * prog
+                        if (fillW > 0f) {
+                            drawLine(
+                                color = Color.White,
+                                start = androidx.compose.ui.geometry.Offset(0f, cy),
+                                end = androidx.compose.ui.geometry.Offset(fillW, cy),
+                                strokeWidth = trackH,
+                                cap = StrokeCap.Round
+                            )
+                        }
+                        drawCircle(
+                            color = Color.White,
+                            radius = 5.dp.toPx(),
+                            center = androidx.compose.ui.geometry.Offset(fillW.coerceIn(5.dp.toPx(), (size.width - 5.dp.toPx()).coerceAtLeast(5.dp.toPx())), cy)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (active.durationSec > 0L) formatMediaTime(displayPosSec) else "0:00",
+                            color = TextPrimary.copy(alpha = 0.82f),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
+                        )
+                        Text(
+                            text = if (active.durationSec > 0L) formatMediaTime(active.durationSec) else "--:--",
+                            color = TextPrimary.copy(alpha = 0.82f),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
                         )
                     }
                 }
@@ -471,58 +528,73 @@ fun MediaWidgetTile(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
                             .background(AccentAmber.copy(alpha = 0.14f))
-                            .border(1.dp, AccentAmber.copy(alpha = 0.30f), RoundedCornerShape(8.dp))
                             .clickable { onGrantPhonePermission() }
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text = "⚡ Cấp quyền đọc thông báo để nhận nhạc trên điện thoại →",
+                            text = "⚡ Cấp quyền đọc thông báo để nhận nhạc ĐT →",
                             color = AccentAmber,
-                            fontSize = 10.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = 1
                         )
                     }
                 }
 
-                // 2-tier scientific controls: Seek pills above, spacious Transport below
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        SeekPillBtn("-30s", mediaAccent, Modifier.weight(1f)) { onSeekBack30(isPhone) }
-                        SeekPillBtn("-10s", mediaAccent, Modifier.weight(1f)) { onSeekBack(isPhone) }
-                        SeekPillBtn("+10s", mediaAccent, Modifier.weight(1f)) { onSeekForward(isPhone) }
-                        SeekPillBtn("+30s", mediaAccent, Modifier.weight(1f)) { onSeekForward30(isPhone) }
-                    }
+                // 4 translucent outlined seek pills: (-30s) (-10s) (+10s) (+30s)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SeekPillBtn("-30s", TextPrimary, Modifier.weight(1f)) { onSeekBack30(isPhone) }
+                    SeekPillBtn("-10s", TextPrimary, Modifier.weight(1f)) { onSeekBack(isPhone) }
+                    SeekPillBtn("+10s", TextPrimary, Modifier.weight(1f)) { onSeekForward(isPhone) }
+                    SeekPillBtn("+30s", TextPrimary, Modifier.weight(1f)) { onSeekForward30(isPhone) }
+                }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                // Bottom transport row: Prev  [Big White Play/Pause Circle]  Next
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SkipPrevious,
+                        contentDescription = "Trước",
+                        tint = TextPrimary,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .clickable { onPrev(isPhone) }
+                            .padding(5.dp)
+                    )
+                    Spacer(modifier = Modifier.width(20.dp))
+                    FilledTonalIconButton(
+                        onClick = { onPlayPause(isPhone) },
+                        modifier = Modifier.size(48.dp),
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = Color.White,
+                            contentColor = Color(0xFF1A151E)
+                        )
                     ) {
-                        SmallMediaBtn(Icons.Default.SkipPrevious) { onPrev(isPhone) }
-                        Spacer(modifier = Modifier.width(22.dp))
-                        FilledTonalIconButton(
-                            onClick = { onPlayPause(isPhone) },
-                            modifier = Modifier.size(44.dp),
-                            shape = CircleShape,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = Color.White,
-                                contentColor = Color(0xFF06080B)
-                            )
-                        ) {
-                            Icon(
-                                imageVector = if (active.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = "Play/Pause",
-                                modifier = Modifier.size(25.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(22.dp))
-                        SmallMediaBtn(Icons.Default.SkipNext) { onNext(isPhone) }
+                        Icon(
+                            imageVector = if (active.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = "Play/Pause",
+                            modifier = Modifier.size(28.dp)
+                        )
                     }
+                    Spacer(modifier = Modifier.width(20.dp))
+                    Icon(
+                        imageVector = Icons.Default.SkipNext,
+                        contentDescription = "Tiếp",
+                        tint = TextPrimary,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .clickable { onNext(isPhone) }
+                            .padding(5.dp)
+                    )
                 }
             }
 
@@ -640,6 +712,11 @@ fun MediaWidgetTile(
     }
 }
 
+private fun formatMediaTime(sec: Long): String {
+    val s = sec.coerceAtLeast(0L)
+    return String.format(Locale.US, "%d:%02d", s / 60L, s % 60L)
+}
+
 @Composable
 private fun SeekPillBtn(
     label: String,
@@ -650,13 +727,13 @@ private fun SeekPillBtn(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(Color(0x0DFFFFFF))
-            .border(1.dp, CardBorder, RoundedCornerShape(999.dp))
+            .background(Color(0x14FFFFFF))
+            .border(1.dp, Color(0x52FFFFFF), RoundedCornerShape(999.dp))
             .clickable { onClick() }
             .padding(vertical = 5.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = accent, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text(label, color = accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -707,26 +784,14 @@ fun MetricWidgetTile(
         else -> kind.uppercase()
     })
 
-    val fxOn = LocalWidgetEffects.current
-    val pulse = LocalWidgetPulse.current
-    val borderCol = if (fxOn && isConnected) accent.copy(alpha = 0.14f + pulse * 0.24f) else CardBorder
-
     Card(
         modifier = modifier.fillMaxSize().clip(RoundedCornerShape(cornerRadius)),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, borderCol)
+        border = BorderStroke(1.dp, CardBorder)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (fxOn) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(Brush.horizontalGradient(listOf(Color.Transparent, accent.copy(alpha = 0.55f), Color.Transparent)))
-                )
-            }
-            // Live filled sparkline area chart anchored at bottom (PhoneBox style)
+            // Live filled sparkline area chart anchored flush at bottom (matches reference photo)
             if (isConnected) {
                 val series = remember(history, kind, metrics) {
                     val src = if (history.size >= 2) history.takeLast(32) else listOf(metrics, metrics)
@@ -747,7 +812,7 @@ fun MetricWidgetTile(
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .fillMaxHeight(0.42f)
+                        .fillMaxHeight(0.46f)
                         .align(Alignment.BottomCenter)
                 ) {
                     val w = size.width
@@ -758,7 +823,7 @@ fun MetricWidgetTile(
                     val fillPath = Path()
                     series.forEachIndexed { idx, v ->
                         val px = idx * step
-                        val py = h - (v.coerceIn(0.04f, 0.96f) * h * 0.85f) - 2f
+                        val py = h - (v.coerceIn(0.06f, 0.94f) * h * 0.82f) - 2f
                         if (idx == 0) {
                             strokePath.moveTo(px, py)
                             fillPath.moveTo(px, h)
@@ -774,15 +839,15 @@ fun MetricWidgetTile(
                     drawPath(
                         path = fillPath,
                         brush = Brush.verticalGradient(
-                            colors = listOf(accent.copy(alpha = 0.36f), accent.copy(alpha = 0.03f)),
+                            colors = listOf(accent.copy(alpha = 0.44f), accent.copy(alpha = 0.06f)),
                             startY = 0f,
                             endY = h
                         )
                     )
                     drawPath(
                         path = strokePath,
-                        color = accent.copy(alpha = 0.90f),
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                        color = accent,
+                        style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
                     )
                 }
             }
@@ -790,101 +855,60 @@ fun MetricWidgetTile(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 13.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.Top
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = label,
-                        color = accent,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp
-                    )
-                    val tempBadge = if (!isConnected) "" else when (kind) {
-                        "cpu" -> if (metrics.cpuTempC > 0) String.format(Locale.US, "%.0f°C", metrics.cpuTempC) else ""
-                        "gpu" -> if (metrics.gpuTempC > 0) String.format(Locale.US, "%.0f°C", metrics.gpuTempC) else ""
-                        else -> ""
-                    }
-                    if (tempBadge.isNotBlank()) {
-                        val tempVal = if (kind == "cpu") metrics.cpuTempC else metrics.gpuTempC
-                        val tempCol = if (tempVal >= 82.0) AccentRed else if (tempVal >= 70.0) AccentAmber else TextMuted
-                        Text(
-                            text = tempBadge,
-                            color = tempCol,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+                Text(
+                    text = label.uppercase(),
+                    color = accent,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(2.dp))
 
                 if (!isConnected) {
-                    Text(
-                        text = "—",
-                        color = TextPrimary,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Text("—", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 } else {
                     val (mainVal, subVal, _) = formatMetricReading(kind, metrics, history, speedUnit)
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = mainVal,
-                                color = TextPrimary,
-                                fontSize = 23.sp,
-                                fontWeight = FontWeight.Bold,
-                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                                maxLines = 1
-                            )
-                            val hwName = when (kind) {
-                                "cpu" -> metrics.cpuName
-                                "gpu" -> metrics.gpuName
-                                else -> ""
-                            }
-                            if (hwName.isNotBlank()) {
-                                Text(
-                                    text = hwName,
-                                    color = TextMuted.copy(alpha = 0.92f),
-                                    fontSize = 9.5.sp,
-                                    lineHeight = 11.5.sp,
-                                    softWrap = true,
-                                    maxLines = 2,
-                                    modifier = Modifier
-                                        .weight(1f, fill = false)
-                                        .padding(start = 6.dp)
-                                )
-                            }
-                        }
-                        if (subVal.isNotBlank()) {
-                            Text(
-                                text = subVal,
-                                color = TextMuted,
-                                fontSize = 11.sp,
-                                softWrap = true,
-                                maxLines = 2
-                            )
-                        }
-                        if (kind == "gpu" && metrics.gpuVramTotalGb > 0.0) {
-                            Text(
-                                text = String.format(Locale.US, "VRAM %.1f/%.1f GB", metrics.gpuVramUsedGb, metrics.gpuVramTotalGb),
-                                color = AccentCyan,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
+                    // Split numeric value and unit (% or ms) for crisp big-number + small-unit look
+                    val unitPart = when {
+                        mainVal.endsWith("%") -> "%"
+                        mainVal.endsWith(" ms") -> " ms"
+                        else -> ""
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    val numPart = if (unitPart.isNotEmpty()) mainVal.removeSuffix(unitPart) else mainVal
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)) { append(numPart) }
+                            if (unitPart.isNotEmpty()) {
+                                withStyle(SpanStyle(color = TextPrimary.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)) { append(unitPart) }
+                            }
+                        },
+                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                        maxLines = 1
+                    )
+                    val cleanSub = when (kind) {
+                        "cpu" -> metrics.cpuName.ifBlank { subVal }
+                        "gpu" -> buildString {
+                            if (metrics.gpuTempC > 0) append("${metrics.gpuTempC.toInt()}°C")
+                            if (metrics.gpuMaxFreqGhz > 0) {
+                                if (isNotEmpty()) append(" · ")
+                                append(String.format(Locale.US, "%.1f/%.1f GHz", metrics.gpuFreqGhz, metrics.gpuMaxFreqGhz))
+                            }
+                        }.ifBlank { subVal }
+                        else -> subVal
+                    }
+                    if (cleanSub.isNotBlank()) {
+                        Text(
+                            text = cleanSub,
+                            color = TextPrimary.copy(alpha = 0.82f),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
