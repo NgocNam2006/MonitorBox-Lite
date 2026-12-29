@@ -371,6 +371,19 @@ fun MediaWidgetTile(
     onVolumeUp: (isPhone: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val widgetSourceOpt = widget.optString("source", "").lowercase()
+    LaunchedEffect(widget.id, widgetSourceOpt) {
+        val synced = when (widgetSourceOpt) {
+            "pc" -> MediaSourceMode.PC
+            "phone", "mobile" -> MediaSourceMode.PHONE
+            "auto" -> MediaSourceMode.AUTO
+            else -> null
+        }
+        if (synced != null && synced != sourceMode) {
+            onSelectSource(synced)
+        }
+    }
+
     val active = resolveActiveMedia(pcMedia, phoneMedia, sourceMode)
     val isPhone = active.source == "phone"
     val mediaAccent = parseHexColor(widget.optString("color", ""), Color(0xFFF472B6))
@@ -477,7 +490,7 @@ fun MediaWidgetTile(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (tightH) 1.dp else 2.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -499,16 +512,16 @@ fun MediaWidgetTile(
                                         onSelectSource(nextMode)
                                     }
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = sourceMode.label,
-                                color = TextMuted.copy(alpha = 0.85f),
-                                fontSize = if (tightH) 8.sp else 9.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                color = if (sourceMode == MediaSourceMode.AUTO) TextPrimary.copy(alpha = 0.9f) else mediaAccent,
+                                fontSize = if (tightH) 8.5.sp else 9.5.sp,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0x18FFFFFF))
+                                    .background(if (sourceMode == MediaSourceMode.AUTO) Color(0x24FFFFFF) else mediaAccent.copy(alpha = 0.22f))
+                                    .border(1.dp, if (sourceMode == MediaSourceMode.AUTO) Color(0x38FFFFFF) else mediaAccent.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
                                     .clickable(enabled = !showDisconnectedOverlay) {
                                         val nextMode = when (sourceMode) {
                                             MediaSourceMode.AUTO -> MediaSourceMode.PC
@@ -517,7 +530,7 @@ fun MediaWidgetTile(
                                         }
                                         onSelectSource(nextMode)
                                     }
-                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
                         Text(
