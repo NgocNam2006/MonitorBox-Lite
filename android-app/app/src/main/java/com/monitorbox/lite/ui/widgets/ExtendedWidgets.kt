@@ -93,7 +93,8 @@ fun GlassWidgetCard(
 ) {
     val fxOn = LocalWidgetEffects.current
     val pulse = LocalWidgetPulse.current
-    val borderColor = if (fxOn) accent.copy(alpha = (0.14f + pulse * 0.25f).coerceIn(0.10f, 0.38f)) else CardBorder
+    val borderColor = if (fxOn) accent.copy(alpha = (0.30f + pulse * 0.48f).coerceIn(0.28f, 0.78f)) else CardBorder
+    val borderWidth = if (fxOn) 1.5.dp else 1.dp
     val shape = RoundedCornerShape(cornerRadius)
     val baseMod = modifier
         .fillMaxSize()
@@ -104,17 +105,30 @@ fun GlassWidgetCard(
         modifier = baseMod,
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, borderColor)
+        border = BorderStroke(borderWidth, borderColor)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (fxOn) {
                 Box(
                     modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    accent.copy(alpha = (0.10f + pulse * 0.14f).coerceIn(0.08f, 0.24f)),
+                                    Color.Transparent,
+                                    accent.copy(alpha = (0.04f + pulse * 0.06f).coerceIn(0.03f, 0.12f))
+                                )
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .height(2.dp)
+                        .height(3.dp)
                         .background(
                             Brush.horizontalGradient(
-                                listOf(Color.Transparent, accent.copy(alpha = 0.55f), Color.Transparent)
+                                listOf(Color.Transparent, accent.copy(alpha = (0.65f + pulse * 0.35f).coerceIn(0.6f, 1f)), Color.Transparent)
                             )
                         )
                 )
@@ -173,7 +187,10 @@ fun ExtendedWidgetRouter(
         "vram" -> SimpleMetricCard(
             title = "DUNG LƯỢNG VRAM",
             value = if (isConnected && metrics.gpuVramTotalGb > 0) String.format(Locale.US, "%.1f GB", metrics.gpuVramUsedGb) else "—",
-            sub = if (isConnected && metrics.gpuVramTotalGb > 0) String.format(Locale.US, "Tổng %.0f GB · %.0f%%", metrics.gpuVramTotalGb, metrics.gpuVramPercent) else "Card đồ họa",
+            sub = if (isConnected && metrics.gpuVramTotalGb > 0) buildString {
+                append(String.format(Locale.US, "Tổng %.0f GB · %.0f%%", metrics.gpuVramTotalGb, metrics.gpuVramPercent))
+                if (metrics.gpuTempC > 0) append(" · ${metrics.gpuTempC.toInt()}°C")
+            } else "Card đồ họa",
             pct = if (isConnected) (metrics.gpuVramPercent / 100.0).toFloat() else 0f,
             accent = parseHexColor(customCol, AccentCyan),
             cardColor = cardColor,
@@ -196,7 +213,10 @@ fun ExtendedWidgetRouter(
         "gpu_clock" -> SimpleMetricCard(
             title = "XUNG NHỊP GPU",
             value = if (isConnected && metrics.gpuMaxFreqGhz > 0) String.format(Locale.US, "%.2f GHz", metrics.gpuFreqGhz) else "—",
-            sub = if (isConnected && metrics.gpuMaxFreqGhz > 0) String.format(Locale.US, "Tối đa %.1f GHz", metrics.gpuMaxFreqGhz) else "Chưa kết nối",
+            sub = if (isConnected && metrics.gpuMaxFreqGhz > 0) buildString {
+                append(String.format(Locale.US, "Tối đa %.1f GHz", metrics.gpuMaxFreqGhz))
+                if (metrics.gpuTempC > 0) append(" · ${metrics.gpuTempC.toInt()}°C")
+            } else "Chưa kết nối",
             pct = if (isConnected && metrics.gpuMaxFreqGhz > 0) (metrics.gpuFreqGhz / metrics.gpuMaxFreqGhz).toFloat() else 0f,
             accent = parseHexColor(customCol, AccentLime),
             cardColor = cardColor,
@@ -221,11 +241,15 @@ fun ExtendedWidgetRouter(
         }
         "pc_health" -> {
             val score = if (!isConnected) 0 else (100 - (metrics.cpuPercent * 0.25 + metrics.ramPercent * 0.25 + (metrics.cpuTempC - 45).coerceAtLeast(0.0) * 0.5)).toInt().coerceIn(20, 100)
+            val tempTag = buildString {
+                if (metrics.cpuTempC > 0) append(" · CPU ${metrics.cpuTempC.toInt()}°C")
+                if (metrics.gpuTempC > 0) append(" · GPU ${metrics.gpuTempC.toInt()}°C")
+            }
             val statusTxt = when {
                 !isConnected -> "Chờ kết nối"
-                score >= 80 -> "Rất ổn định" + if (metrics.cpuTempC > 0) " · CPU ${metrics.cpuTempC.toInt()}°C" else ""
-                score >= 60 -> "Bình thường" + if (metrics.cpuTempC > 0) " · CPU ${metrics.cpuTempC.toInt()}°C" else ""
-                else -> "Đang tải cao" + if (metrics.cpuTempC > 0) " · CPU ${metrics.cpuTempC.toInt()}°C" else ""
+                score >= 80 -> "Rất ổn định$tempTag"
+                score >= 60 -> "Bình thường$tempTag"
+                else -> "Đang tải cao$tempTag"
             }
             SimpleMetricCard(
                 title = "SỨC KHỎE MÁY TÍNH",

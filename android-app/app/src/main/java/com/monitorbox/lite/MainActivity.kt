@@ -83,9 +83,12 @@ import com.monitorbox.lite.data.media.PhoneMediaMonitor
 import com.monitorbox.lite.data.model.ConnectionStatus
 import com.monitorbox.lite.data.model.PageLayout
 import com.monitorbox.lite.data.model.WeatherInfo
+import com.monitorbox.lite.data.ota.OtaUpdater
 import com.monitorbox.lite.data.prefs.AppPrefs
 import com.monitorbox.lite.data.weather.WeatherRepository
 import com.monitorbox.lite.ui.dialogs.ConnectionDialog
+import com.monitorbox.lite.ui.dialogs.OtaUpdateDialog
+import com.monitorbox.lite.ui.dialogs.VersionMismatchOverlay
 import com.monitorbox.lite.ui.dialogs.WeatherSearchDialog
 import com.monitorbox.lite.ui.dialogs.parsePairingQrMulti
 import com.monitorbox.lite.ui.theme.AccentAmber
@@ -142,9 +145,11 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private lateinit var prefs: AppPrefs
     private lateinit var agentClient: AgentClient
+    private lateinit var otaUpdater: OtaUpdater
     private val weatherRepo = WeatherRepository()
 
     private val showConnDialogState = mutableStateOf(false)
+    private val showOtaDialogState = mutableStateOf(false)
     private val savedUrlState = mutableStateOf("")
     private val savedTokenState = mutableStateOf("")
     private val discoveredPcsState = mutableStateOf<List<DiscoveredPc>>(emptyList())
@@ -235,6 +240,8 @@ class MainActivity : ComponentActivity() {
         savedTokenState.value = prefs.apiToken
 
         agentClient = AgentClient(lifecycleScope)
+        otaUpdater = OtaUpdater(this)
+        lifecycleScope.launch { otaUpdater.checkForUpdate() }
         if (prefs.apiToken.isNotBlank() && initialUrls.isNotEmpty()) {
             agentClient.connect(initialUrls, prefs.apiToken)
         }
@@ -282,6 +289,8 @@ class MainActivity : ComponentActivity() {
         val status by agentClient.status.collectAsState()
         val statusMessage by agentClient.statusMessage.collectAsState()
         val hostname by agentClient.hostname.collectAsState()
+        val versionMismatch by agentClient.versionMismatch.collectAsState()
+        val otaState by otaUpdater.state.collectAsState()
         val pages by agentClient.pages.collectAsState()
         val appearance by agentClient.appearance.collectAsState()
         val deviceCfg by agentClient.deviceConfig.collectAsState()
@@ -310,6 +319,7 @@ class MainActivity : ComponentActivity() {
         var weather by remember { mutableStateOf<WeatherInfo?>(null) }
 
         var showConnDialog by showConnDialogState
+        var showOtaDialog by showOtaDialogState
         var showWeatherDialog by remember { mutableStateOf(false) }
 
         LaunchedEffect(remoteCity) {
@@ -863,6 +873,21 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
             }
+
+            versionMismatch?.let { (pcVer, appVer) ->
+                VersionMismatchOverlay(
+                    pcVersion = pcVer,
+                    appVersion = appVer,
+                    onOpenOtaUpdate = {
+                        showOtaDialog = true
+                        lifecycleScope.launch { otaUpdater.checkForUpdate() }
+                    },
+                    onOpenConnection = {
+                        showConnDialog = true
+                        triggerWifiScan()
+                    }
+                )
+            }
         }
 
         if (showConnDialog) {
@@ -872,6 +897,12 @@ class MainActivity : ComponentActivity() {
                 statusNote = statusMessage,
                 discoveredPcs = discoveredPcs,
                 isScanningWifi = isScanningWifi,
+                otaState = otaState,
+                onOpenOtaDialog = {
+                    showConnDialog = false
+                    showOtaDialog = true
+                    lifecycleScope.launch { otaUpdater.checkForUpdate() }
+                },
                 onRescanWifi = { triggerWifiScan() },
                 onConnectDiscoveredPc = { pairAndConnectDiscoveredPc(it) },
                 onScanQrClick = { launchQrScanner() },
@@ -885,6 +916,19 @@ class MainActivity : ComponentActivity() {
                     agentClient.connect(merged, token)
                     showConnDialog = false
                 }
+            )
+        }
+
+        if (showOtaDialog) {
+            OtaUpdateDialog(
+                otaState = otaState,
+                onCheckAgain = {
+                    lifecycleScope.launch { otaUpdater.checkForUpdate() }
+                },
+                onDownloadAndInstall = { apkUrl ->
+                    lifecycleScope.launch { otaUpdater.downloadAndInstall(apkUrl) }
+                },
+                onDismiss = { showOtaDialog = false }
             )
         }
 

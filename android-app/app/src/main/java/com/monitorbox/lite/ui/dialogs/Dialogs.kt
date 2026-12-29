@@ -31,9 +31,12 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,18 +50,27 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.monitorbox.lite.BuildConfig
 import com.monitorbox.lite.data.agent.DiscoveredPc
 import com.monitorbox.lite.data.model.WeatherCity
+import com.monitorbox.lite.data.ota.OtaState
 import com.monitorbox.lite.data.weather.WeatherRepository
+import com.monitorbox.lite.ui.theme.AccentAmber
 import com.monitorbox.lite.ui.theme.AccentCyan
 import com.monitorbox.lite.ui.theme.AccentGreen
+import com.monitorbox.lite.ui.theme.AccentPurple
+import com.monitorbox.lite.ui.theme.AccentRed
 import com.monitorbox.lite.ui.theme.AccentTeal
 import com.monitorbox.lite.ui.theme.CardBorder
 import com.monitorbox.lite.ui.theme.TextMuted
@@ -111,6 +123,8 @@ fun ConnectionDialog(
     statusNote: String = "",
     discoveredPcs: List<DiscoveredPc> = emptyList(),
     isScanningWifi: Boolean = false,
+    otaState: OtaState = OtaState(),
+    onOpenOtaDialog: () -> Unit = {},
     onRescanWifi: () -> Unit,
     onConnectDiscoveredPc: (DiscoveredPc) -> Unit,
     onScanQrClick: () -> Unit,
@@ -275,6 +289,47 @@ fun ConnectionDialog(
                         Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Quét mã QR ghép nối (Tailscale / Wi-Fi)", color = AccentCyan, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    // GitHub OTA Update Card inside Connection tab
+                    val hasOtaUpdate = otaState.release?.hasUpdate == true
+                    val otaAccent = if (hasOtaUpdate) AccentTeal else AccentPurple
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(otaAccent.copy(alpha = if (hasOtaUpdate) 0.16f else 0.10f))
+                            .border(1.dp, otaAccent.copy(alpha = if (hasOtaUpdate) 0.55f else 0.32f), RoundedCornerShape(12.dp))
+                            .clickable { onOpenOtaDialog() }
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = otaAccent, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = if (hasOtaUpdate) "Có bản cập nhật ${otaState.release?.latestVersion}!" else "Cập nhật OTA GitHub",
+                                    color = TextPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Phiên bản hiện tại: v${BuildConfig.VERSION_NAME}",
+                                    color = TextMuted,
+                                    fontSize = 10.5.sp
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (hasOtaUpdate) "Cập nhật →" else "Kiểm tra →",
+                            color = otaAccent,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
 
@@ -547,4 +602,391 @@ fun parsePairingQrMulti(raw: String): ParsedQrPayload? {
     }
     if (urls.isEmpty()) return null
     return ParsedQrPayload(urls = urls, token = token)
+}
+
+@Composable
+fun MarkdownReleaseView(
+    markdown: String,
+    modifier: Modifier = Modifier
+) {
+    val lines = remember(markdown) {
+        markdown.replace("\r\n", "\n").lines()
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0x88070B12))
+            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        if (markdown.isBlank()) {
+            Text("Chưa có ghi chú phát hành.", color = TextMuted, fontSize = 12.sp)
+        } else {
+            lines.forEach { raw ->
+                val line = raw.trim()
+                when {
+                    line.isEmpty() -> Spacer(modifier = Modifier.height(2.dp))
+                    line.startsWith("### ") -> Text(
+                        text = parseInlineMarkdown(line.removePrefix("### ")),
+                        color = AccentCyan,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    line.startsWith("## ") -> Text(
+                        text = parseInlineMarkdown(line.removePrefix("## ")),
+                        color = AccentTeal,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    line.startsWith("# ") -> Text(
+                        text = parseInlineMarkdown(line.removePrefix("# ")),
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    line.startsWith("- ") || line.startsWith("* ") -> Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("•", color = AccentTeal, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = parseInlineMarkdown(line.drop(2)),
+                            color = TextPrimary.copy(alpha = 0.92f),
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    else -> Text(
+                        text = parseInlineMarkdown(line),
+                        color = TextPrimary.copy(alpha = 0.88f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun parseInlineMarkdown(text: String) = buildAnnotatedString {
+    var i = 0
+    while (i < text.length) {
+        if (i + 1 < text.length && text[i] == '*' && text[i + 1] == '*') {
+            val end = text.indexOf("**", i + 2)
+            if (end > i + 2) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Color.White)) {
+                    append(text.substring(i + 2, end))
+                }
+                i = end + 2
+                continue
+            }
+        }
+        if (text[i] == '`') {
+            val end = text.indexOf('`', i + 1)
+            if (end > i + 1) {
+                withStyle(
+                    SpanStyle(
+                        fontFamily = FontFamily.Monospace,
+                        color = Color(0xFFBAE6FD),
+                        background = Color(0x2838BDF8)
+                    )
+                ) {
+                    append(" ${text.substring(i + 1, end)} ")
+                }
+                i = end + 1
+                continue
+            }
+        }
+        append(text[i])
+        i++
+    }
+}
+
+@Composable
+fun OtaUpdateDialog(
+    otaState: OtaState,
+    onCheckAgain: () -> Unit,
+    onDownloadAndInstall: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val rel = otaState.release
+    val hasUpdate = rel?.hasUpdate == true
+
+    Dialog(
+        onDismissRequest = { if (!otaState.downloading) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.88f)
+                .widthIn(max = 700.dp)
+                .heightIn(max = 370.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF131926), Color(0xFF090C13))
+                    )
+                )
+                .border(1.2.dp, AccentCyan.copy(alpha = 0.42f), RoundedCornerShape(22.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(AccentTeal.copy(alpha = 0.16f))
+                            .border(1.dp, AccentTeal.copy(alpha = 0.45f), RoundedCornerShape(11.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = AccentTeal, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = if (hasUpdate) "Cập nhật phiên bản mới ${rel?.latestVersion}" else "Cập nhật OTA GitHub",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Hiện tại: v${BuildConfig.VERSION_NAME}",
+                                color = TextMuted,
+                                fontSize = 11.sp
+                            )
+                            if (rel != null && rel.latestVersion.isNotBlank()) {
+                                Text("→", color = TextMuted, fontSize = 11.sp)
+                                Text(
+                                    text = "Mới nhất: ${rel.latestVersion}",
+                                    color = if (hasUpdate) AccentTeal else AccentGreen,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+                if (!otaState.downloading) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x18FFFFFF))
+                            .clickable { onDismiss() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Đóng", tint = TextMuted, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+
+            // Status / error line
+            if (otaState.error != null) {
+                Text(
+                    text = "⚠ ${otaState.error}",
+                    color = AccentRed,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            } else if (otaState.statusText.isNotBlank()) {
+                Text(
+                    text = otaState.statusText,
+                    color = if (hasUpdate) AccentTeal else AccentCyan,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            // Download progress bar
+            if (otaState.downloading) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (otaState.totalBytes > 0) {
+                        LinearProgressIndicator(
+                            progress = { otaState.downloadProgress.coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .clip(RoundedCornerShape(99.dp)),
+                            color = AccentTeal,
+                            trackColor = Color(0x22FFFFFF)
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .clip(RoundedCornerShape(99.dp)),
+                            color = AccentTeal,
+                            trackColor = Color(0x22FFFFFF)
+                        )
+                    }
+                }
+            }
+
+            // Scrollable Markdown Release Notes
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                if (otaState.checking) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = AccentTeal)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text("Đang tải thông tin bản phát hành...", color = TextMuted, fontSize = 12.5.sp)
+                    }
+                } else {
+                    MarkdownReleaseView(markdown = rel?.notesMarkdown.orEmpty())
+                }
+            }
+
+            // Footer buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0x14FFFFFF))
+                        .border(1.dp, CardBorder, RoundedCornerShape(10.dp))
+                        .clickable(enabled = !otaState.checking && !otaState.downloading) { onCheckAgain() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text("↻ Kiểm tra lại", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (!otaState.downloading) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onDismiss() }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text("Đóng", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    val apkUrl = rel?.apkUrl.orEmpty()
+                    if (apkUrl.isNotBlank() && hasUpdate) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    Brush.horizontalGradient(listOf(AccentTeal, AccentCyan))
+                                )
+                                .clickable(enabled = !otaState.downloading) { onDownloadAndInstall(apkUrl) }
+                                .padding(horizontal = 16.dp, vertical = 9.dp)
+                        ) {
+                            Text(
+                                text = if (otaState.downloading) "Đang tải ${(otaState.downloadProgress * 100).toInt()}%..." else "⬇ Tải & Cài đặt ngay",
+                                color = Color(0xFF042F2E),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun VersionMismatchOverlay(
+    pcVersion: String,
+    appVersion: String,
+    onOpenOtaUpdate: () -> Unit,
+    onOpenConnection: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight()
+            .background(Color(0xE806080E)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.76f)
+                .widthIn(max = 560.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xFF1A1424), Color(0xFF0B0E16)))
+                )
+                .border(1.4.dp, AccentAmber.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
+                .padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(AccentAmber.copy(alpha = 0.16f))
+                    .border(1.dp, AccentAmber.copy(alpha = 0.5f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Warning, contentDescription = null, tint = AccentAmber, modifier = Modifier.size(24.dp))
+            }
+            Text(
+                text = "Yêu cầu cùng phiên bản để kết nối",
+                color = Color.White,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = "Máy tính đang chạy $pcVersion, còn điện thoại đang ở $appVersion. Vui lòng cập nhật cả 2 thiết bị lên cùng phiên bản mới nhất để tránh lỗi hiển thị.",
+                color = TextPrimary.copy(alpha = 0.84f),
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0x18FFFFFF))
+                        .border(1.dp, CardBorder, RoundedCornerShape(12.dp))
+                        .clickable { onOpenConnection() }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Text("Đổi máy kết nối", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.horizontalGradient(listOf(AccentTeal, AccentCyan)))
+                        .clickable { onOpenOtaUpdate() }
+                        .padding(horizontal = 18.dp, vertical = 10.dp)
+                ) {
+                    Text("🚀 Cập nhật OTA ngay", color = Color(0xFF042F2E), fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+    }
 }

@@ -2,6 +2,13 @@ package com.monitorbox.lite.ui.widgets
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
+import android.widget.ImageView
+import androidx.compose.ui.viewinterop.AndroidView
+import java.nio.ByteBuffer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -233,11 +240,13 @@ fun BatteriesWidgetTile(
     }
 
     val customAccent = parseHexColor(widget.optString("color", ""), AccentGreen)
+    val fxOn = LocalWidgetEffects.current
+    val pulse = LocalWidgetPulse.current
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, customAccent.copy(alpha = 0.28f))
+        border = BorderStroke(if (fxOn) 1.5.dp else 1.dp, if (fxOn) customAccent.copy(alpha = (0.30f + pulse * 0.45f).coerceIn(0.28f, 0.76f)) else customAccent.copy(alpha = 0.28f))
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
             Row(
@@ -398,12 +407,14 @@ fun GaugeWidgetTile(
         else -> metrics.cpuPercent.toFloat()
     }
     val animPct by animateFloatAsState(targetValue = if (isConnected) (valuePct / 100f).coerceIn(0f, 1f) else 0f, animationSpec = tween(450), label = "gauge")
+    val fxOn = LocalWidgetEffects.current
+    val pulse = LocalWidgetPulse.current
 
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(if (fxOn) 1.5.dp else 1.dp, if (fxOn) accent.copy(alpha = (0.30f + pulse * 0.45f).coerceIn(0.28f, 0.76f)) else CardBorder)
     ) {
         Box(modifier = Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
             Canvas(modifier = Modifier.size(82.dp)) {
@@ -452,12 +463,14 @@ fun ChartWidgetTile(
         }
     }
     val curVal = values.lastOrNull() ?: 0f
+    val fxOn = LocalWidgetEffects.current
+    val pulse = LocalWidgetPulse.current
 
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(if (fxOn) 1.5.dp else 1.dp, if (fxOn) accent.copy(alpha = (0.30f + pulse * 0.45f).coerceIn(0.28f, 0.76f)) else CardBorder)
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1146,8 +1159,16 @@ fun MemoryWidgetTile(
                     if (metrics.gpuVramTotalGb > 0.0) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                val gpuLabel = buildString {
+                                    if (metrics.gpuName.isNotBlank()) {
+                                        append("VRAM · ${metrics.gpuName.removePrefix("NVIDIA ")}")
+                                    } else {
+                                        append("VRAM")
+                                    }
+                                    if (metrics.gpuTempC > 0) append(" · ${metrics.gpuTempC.toInt()}°C")
+                                }
                                 Text(
-                                    text = if (metrics.gpuName.isNotBlank()) "VRAM · ${metrics.gpuName.removePrefix("NVIDIA ")}" else "VRAM",
+                                    text = gpuLabel,
                                     color = TextPrimary.copy(alpha = 0.9f),
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Medium,
@@ -1199,42 +1220,84 @@ fun PhotoWidgetTile(
             else -> rawUrl
         }
     }
+    var decodedDrawable by remember(resolvedUrl) { mutableStateOf<Drawable?>(null) }
     var bitmap by remember(resolvedUrl) { mutableStateOf<Bitmap?>(null) }
     var loadError by remember(resolvedUrl) { mutableStateOf(false) }
 
     LaunchedEffect(resolvedUrl, token) {
         if (resolvedUrl.isBlank()) {
+            decodedDrawable = null
             bitmap = null
             loadError = false
             return@LaunchedEffect
         }
         loadError = false
-        val loaded = withContext(Dispatchers.IO) {
+        val result: Pair<Drawable?, Bitmap?> = withContext(Dispatchers.IO) {
             runCatching {
                 val reqBuilder = Request.Builder().url(resolvedUrl)
                 if (rawUrl.startsWith("/") && token.isNotBlank()) {
                     reqBuilder.header("Authorization", "Bearer $token")
                 }
                 photoHttpClient.newCall(reqBuilder.build()).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use null
-                    val bytes = resp.body?.bytes() ?: return@use null
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    if (!resp.isSuccessful) return@use (null to null)
+                    val bytes = resp.body?.bytes() ?: return@use (null to null)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        val drawable = runCatching {
+                            val src = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
+                            ImageDecoder.decodeDrawable(src)
+                        }.getOrNull()
+                        if (drawable != null) return@use (drawable to null)
+                    }
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    null to bmp
                 }
-            }.getOrNull()
+            }.getOrDefault(null to null)
         }
-        bitmap = loaded
-        loadError = loaded == null
+        decodedDrawable = result.first
+        bitmap = result.second
+        loadError = result.first == null && result.second == null
     }
+
+    val fxOn = LocalWidgetEffects.current
+    val pulse = LocalWidgetPulse.current
+    val photoAccent = parseHexColor(widget.optString("color", ""), AccentTeal)
 
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(
+            if (fxOn) 1.4.dp else 1.dp,
+            if (fxOn) photoAccent.copy(alpha = (0.28f + pulse * 0.42f).coerceIn(0.24f, 0.72f)) else CardBorder
+        )
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val drw = decodedDrawable
             val bmp = bitmap
             when {
+                drw != null -> AndroidView(
+                    factory = { ctx ->
+                        ImageView(ctx).apply {
+                            scaleType = if (fitMode == "contain") ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+                            setImageDrawable(drw)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && drw is AnimatedImageDrawable) {
+                                drw.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                                drw.start()
+                            }
+                        }
+                    },
+                    update = { iv ->
+                        iv.scaleType = if (fitMode == "contain") ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+                        if (iv.drawable !== drw) {
+                            iv.setImageDrawable(drw)
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && drw is AnimatedImageDrawable && !drw.isRunning) {
+                            drw.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                            drw.start()
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
                 bmp != null -> Image(
                     bitmap = bmp.asImageBitmap(),
                     contentDescription = "Photo Widget",
@@ -1242,7 +1305,7 @@ fun PhotoWidgetTile(
                     modifier = Modifier.fillMaxSize()
                 )
                 rawUrl.isBlank() -> Text(
-                    text = "🖼️ Chưa chọn ảnh\n(Thêm URL hoặc Import trên PC)",
+                    text = "🖼️ Chưa chọn ảnh / GIF\n(Thêm URL hoặc Import trên PC)",
                     color = TextMuted,
                     fontSize = 11.5.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,

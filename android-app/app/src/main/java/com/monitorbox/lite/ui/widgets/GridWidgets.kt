@@ -149,11 +149,12 @@ fun ClockWidgetTile(
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.Start
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top status line: green dot + PC name · WI-FI · battery % (exact reference photo style)
+            // Top status line: green dot + PC name · WI-FI · battery % (centered)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier.clickable { onStatusClick() }
             ) {
                 Box(
@@ -206,8 +207,11 @@ fun ClockWidgetTile(
                 }
             }
 
-            // Crisp digital time + top-right seconds (left-aligned like reference photo)
-            Row(verticalAlignment = Alignment.Top) {
+            // Crisp digital time + top-right seconds (centered in widget)
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.Center
+            ) {
                 Text(
                     text = buildAnnotatedString {
                         withStyle(SpanStyle(color = hourColor)) { append(hourStr) }
@@ -248,6 +252,7 @@ fun ClockWidgetTile(
                 Spacer(modifier = Modifier.height(3.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { onChangeCityClick() }
@@ -784,13 +789,41 @@ fun MetricWidgetTile(
         else -> kind.uppercase()
     })
 
+    val fxOn = LocalWidgetEffects.current
+    val pulse = LocalWidgetPulse.current
+    val cardBorderCol = if (fxOn) accent.copy(alpha = (0.32f + pulse * 0.46f).coerceIn(0.28f, 0.78f)) else CardBorder
+
     Card(
         modifier = modifier.fillMaxSize().clip(RoundedCornerShape(cornerRadius)),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(if (fxOn) 1.5.dp else 1.dp, cardBorderCol)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            if (fxOn) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    accent.copy(alpha = (0.10f + pulse * 0.14f).coerceIn(0.08f, 0.24f)),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color.Transparent, accent.copy(alpha = (0.65f + pulse * 0.35f).coerceIn(0.6f, 1f)), Color.Transparent)
+                            )
+                        )
+                )
+            }
             // Live filled sparkline area chart anchored flush at bottom (matches reference photo)
             if (isConnected) {
                 val series = remember(history, kind, metrics) {

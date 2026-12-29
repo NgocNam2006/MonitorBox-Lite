@@ -1,5 +1,6 @@
 package com.monitorbox.lite.data.agent
 
+import com.monitorbox.lite.BuildConfig
 import com.monitorbox.lite.data.model.AppearanceConfig
 import com.monitorbox.lite.data.model.AudioSpectrum
 import com.monitorbox.lite.data.model.BatterySnapshot
@@ -75,6 +76,10 @@ class AgentClient(private val scope: CoroutineScope) {
 
     private val _hostname = MutableStateFlow("Windows PC")
     val hostname: StateFlow<String> = _hostname.asStateFlow()
+
+    // Pair(pcVersion, appVersion) when PC and Android versions do not match; null when matched
+    private val _versionMismatch = MutableStateFlow<Pair<String, String>?>(null)
+    val versionMismatch: StateFlow<Pair<String, String>?> = _versionMismatch.asStateFlow()
 
     private val _customized = MutableStateFlow(false)
     val customized: StateFlow<Boolean> = _customized.asStateFlow()
@@ -160,6 +165,7 @@ class AgentClient(private val scope: CoroutineScope) {
         reconnectJob?.cancel()
         socket?.close(1000, "disconnect")
         socket = null
+        _versionMismatch.value = null
         _status.value = ConnectionStatus.DISCONNECTED
         _statusMessage.value = "PC chưa kết nối"
     }
@@ -320,8 +326,20 @@ class AgentClient(private val scope: CoroutineScope) {
             "snapshot" -> {
                 val host = data.optString("hostname", "Windows PC")
                 _hostname.value = host
-                if (_status.value == ConnectionStatus.CONNECTED) {
-                    _statusMessage.value = host
+
+                // Strict same-version enforcement between Windows Agent and Android App
+                val pcVerRaw = data.optString("version", "").trim()
+                val appVerNorm = BuildConfig.VERSION_NAME.removePrefix("v").removePrefix("V").trim()
+                val pcVerNorm = pcVerRaw.removePrefix("v").removePrefix("V").trim()
+                if (pcVerNorm.isEmpty() || pcVerNorm != appVerNorm) {
+                    val pcDisplay = if (pcVerNorm.isEmpty()) "cũ (< v2.3.2)" else "v$pcVerNorm"
+                    _versionMismatch.value = pcDisplay to "v$appVerNorm"
+                    _statusMessage.value = "Khác phiên bản: PC $pcDisplay ≠ App v$appVerNorm"
+                } else {
+                    _versionMismatch.value = null
+                    if (_status.value == ConnectionStatus.CONNECTED) {
+                        _statusMessage.value = host
+                    }
                 }
                 val isCust = data.optBoolean("customized", false)
                 _customized.value = isCust

@@ -145,6 +145,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/local/firewall", s.requireLocal(s.handleLocalFirewall))
 	mux.HandleFunc("GET /api/local/batteries/debug", s.requireLocal(s.handleLocalBatteriesDebug))
 	mux.HandleFunc("POST /api/local/upload-image", s.requireLocal(s.handleLocalUploadImage))
+	mux.HandleFunc("GET /api/local/ota/check", s.requireLocal(s.handleLocalOTACheck))
+	mux.HandleFunc("POST /api/local/ota/apply", s.requireLocal(s.handleLocalOTAApply))
 	mux.HandleFunc("POST /api/local/quit", s.requireLocal(s.handleLocalQuit))
 
 	// Authenticated Tailscale / Android / Webhook APIs
@@ -656,6 +658,7 @@ func (s *Server) snapshotData() map[string]any {
 
 	pushes, notifs := s.webhooks.Snapshot()
 	return map[string]any{
+		"version":       s.version,
 		"hostname":      s.hostname,
 		"customized":    customized,
 		"pages":         enabledPages,

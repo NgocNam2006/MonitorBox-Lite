@@ -184,23 +184,141 @@
   input[type=range] { width: 100%; accent-color: var(--accent); }
   pre.code { background: #070a0e; border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; font-size: 12px; overflow-x: auto; color: #cbd5e1; margin: 6px 0 0; }
 
-  /* v1.2.0 polish */
-  .card { background: linear-gradient(160deg, #141c26 0%, #10161e 100%); box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 8px 24px rgba(0,0,0,0.25); }
-  .w-tile { background: linear-gradient(155deg, #13202c, #0c141c); }
-  .sec-title { letter-spacing: -0.02em; }
-  .nav-item { transition: background 0.12s, color 0.12s; }
+  /* v2.3.2 Frosted Glass Desktop Redesign + OTA Modal */
+  body {
+    background:
+      radial-gradient(ellipse 80% 60% at 15% 0%, rgba(45, 212, 191, 0.09), transparent 60%),
+      radial-gradient(ellipse 70% 55% at 85% 10%, rgba(139, 92, 246, 0.09), transparent 58%),
+      radial-gradient(ellipse 65% 55% at 50% 100%, rgba(236, 72, 153, 0.06), transparent 60%),
+      #080b11;
+    background-attachment: fixed;
+  }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.38); }
+  .topbar {
+    height: 58px;
+    background: rgba(11, 16, 24, 0.78);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  }
+  .workspace { height: calc(100vh - 58px); }
+  .sidebar {
+    background: rgba(10, 14, 21, 0.72);
+    backdrop-filter: blur(14px);
+    border-right: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .card {
+    background: linear-gradient(155deg, rgba(22, 31, 44, 0.78) 0%, rgba(13, 19, 28, 0.84) 100%);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.06) inset, 0 12px 32px rgba(0,0,0,0.34);
+  }
+  .btn {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(24, 34, 48, 0.82);
+    border-radius: 10px;
+  }
+  .btn:hover { background: rgba(36, 51, 70, 0.92); border-color: rgba(255, 255, 255, 0.22); }
+  .btn-ota {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(139, 92, 246, 0.22));
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #e0f2fe;
+    position: relative;
+  }
+  .btn-ota.has-update {
+    border-color: #2dd4bf;
+    box-shadow: 0 0 14px rgba(45, 212, 191, 0.35);
+    color: #ccfbf1;
+  }
+  .ota-dot {
+    display: none; width: 8px; height: 8px; border-radius: 50%;
+    background: #2dd4bf; box-shadow: 0 0 8px #2dd4bf;
+    position: absolute; top: -3px; right: -3px;
+  }
+  .btn-ota.has-update .ota-dot { display: block; }
+  .phone-frame {
+    background: radial-gradient(circle at 30% 25%, #161425, #07090f 80%);
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    border-radius: 26px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(45, 212, 191, 0.08) inset;
+  }
+  .w-tile {
+    background: linear-gradient(155deg, rgba(28, 39, 54, 0.85), rgba(15, 22, 32, 0.88));
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    backdrop-filter: blur(8px);
+  }
+  .color-picker-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .color-input {
+    width: 38px; height: 28px; padding: 2px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.2); background: #090d12; cursor: pointer;
+  }
+  .sec-title { letter-spacing: -0.025em; }
+  .nav-item { transition: background 0.14s, color 0.14s, transform 0.12s; }
+  .nav-item.active { box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.28) inset; }
   .bat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-bottom: 16px; }
-  .bat-card { background: linear-gradient(160deg, #141c26, #0f151d); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+  .bat-card { background: linear-gradient(160deg, rgba(22, 31, 44, 0.8), rgba(14, 20, 29, 0.88)); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 14px 16px; }
   .bat-bar { height: 8px; background: #1c2836; border-radius: 6px; overflow: hidden; margin-top: 10px; }
   .bat-bar > div { height: 100%; border-radius: 6px; transition: width 0.4s; }
   .note-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
   .note-row.done span { text-decoration: line-through; color: var(--muted); }
   b, .w-name, .bat-card { font-variant-numeric: tabular-nums; }
   .toast {
-    position: fixed; bottom: 20px; right: 24px; background: #0f1722; border: 1px solid var(--accent);
-    color: #f8fafc; padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 100;
-    box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+    position: fixed; bottom: 20px; right: 24px; background: rgba(15, 23, 34, 0.94); border: 1px solid var(--accent);
+    backdrop-filter: blur(12px);
+    color: #f8fafc; padding: 10px 16px; border-radius: 12px; font-size: 13px; display: none; z-index: 140;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.55);
   }
+  /* OTA Update Modal + Markdown Reader */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(4, 7, 12, 0.72);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    display: none; align-items: center; justify-content: center; z-index: 120; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .ota-modal {
+    width: 100%; max-width: 620px; max-height: 86vh; display: flex; flex-direction: column;
+    background: linear-gradient(155deg, rgba(24, 32, 48, 0.96), rgba(12, 16, 26, 0.98));
+    border: 1px solid rgba(56, 189, 248, 0.34); border-radius: 22px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.68), 0 0 0 1px rgba(255,255,255,0.06) inset;
+    overflow: hidden;
+  }
+  .ota-head {
+    padding: 18px 22px; border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: linear-gradient(90deg, rgba(45,212,191,0.10), rgba(139,92,246,0.10));
+  }
+  .ota-ver-badges { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .ota-pill {
+    font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 99px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #e2e8f0;
+  }
+  .ota-pill.new { background: rgba(45,212,191,0.18); border-color: rgba(45,212,191,0.5); color: #5eead4; }
+  .ota-body { padding: 18px 22px; overflow-y: auto; flex: 1; }
+  .md-view {
+    background: rgba(7, 10, 16, 0.65); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px; padding: 14px 16px; font-size: 13px; line-height: 1.6; color: #dbe5f0;
+  }
+  .md-view h1 { font-size: 17px; color: #f8fafc; margin: 4px 0 8px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px; }
+  .md-view h2 { font-size: 14.5px; color: #5eead4; margin: 12px 0 6px; }
+  .md-view h3 { font-size: 13.5px; color: #7dd3fc; margin: 10px 0 4px; }
+  .md-view ul { margin: 4px 0 8px; padding-left: 20px; }
+  .md-view li { margin: 3px 0; }
+  .md-view code { background: rgba(56,189,248,0.14); color: #bae6fd; padding: 1px 6px; border-radius: 5px; font-size: 12px; }
+  .md-view p { margin: 5px 0; }
+  .ota-foot {
+    padding: 14px 22px; border-top: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: rgba(8, 11, 17, 0.55);
+  }
+  .ota-progress { width: 100%; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 10px; display: none; }
+  .ota-progress > div { height: 100%; width: 35%; background: linear-gradient(90deg, #2dd4bf, #38bdf8, #a78bfa); border-radius: 99px; animation: otaSlide 1.2s infinite ease-in-out; }
+  @keyframes otaSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 </style>
 </head>
 <body>
@@ -216,6 +334,7 @@
     </div>
   </div>
   <div class="top-actions">
+    <button class="btn btn-ota" id="otaTopBtn" onclick="openOtaModal()">🔄 Cập nhật OTA<span class="ota-dot"></span></button>
     <button class="btn" onclick="openCurrentPageOnPhone()">Mở trên điện thoại</button>
     <button class="btn" onclick="revertConfig()">Hoàn tác</button>
     <button class="btn btn-save" id="saveBtn" onclick="saveFullConfig()">Lưu (Save)</button>
@@ -735,10 +854,43 @@
   </main>
 </div>
 
+<div class="modal-backdrop" id="otaModal" onclick="if(event.target===this)closeOtaModal()">
+  <div class="ota-modal">
+    <div class="ota-head">
+      <div>
+        <div style="font-size:17px;font-weight:800;color:#f8fafc;">🚀 Cập nhật OTA từ GitHub</div>
+        <div class="ota-ver-badges">
+          <span class="ota-pill">Hiện tại: <b id="otaCurVer">—</b></span>
+          <span style="color:var(--muted);">→</span>
+          <span class="ota-pill new">Mới nhất: <b id="otaNewVer">Đang kiểm tra...</b></span>
+        </div>
+      </div>
+      <button class="btn btn-sm" onclick="closeOtaModal()">✕ Đóng</button>
+    </div>
+    <div class="ota-body">
+      <div id="otaStatusText" style="font-size:13px;color:var(--muted);margin-bottom:10px;">Đang kết nối GitHub Releases...</div>
+      <div class="md-view" id="otaNotesMd">Đang tải ghi chú phát hành (Markdown)...</div>
+      <div class="ota-progress" id="otaProgress"><div></div></div>
+    </div>
+    <div class="ota-foot">
+      <button class="btn btn-sm" onclick="checkOtaUpdate(true)">↻ Kiểm tra lại</button>
+      <div class="row">
+        <button class="btn btn-sm" onclick="closeOtaModal()">Để sau</button>
+        <button class="btn btn-save" id="otaInstallBtn" style="display:none;" onclick="applyOtaUpdate()">⬇ Tải & Cập nhật trực tiếp</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
-const PALETTE = ['#2dd4bf','#38bdf8','#3b82f6','#8b5cf6','#a78bfa','#ec4899','#ef4444','#f97316','#f59e0b','#eab308','#84cc16','#22c55e'];
+const PALETTE = [
+  '#ffffff','#cbd5e1','#94a3b8','#2dd4bf','#14b8a6','#00f0ff','#38bdf8',
+  '#0ea5e9','#3b82f6','#6366f1','#818cf8','#8b5cf6','#a78bfa','#c084fc',
+  '#d946ef','#ec4899','#f43f5e','#ff2a6d','#ef4444','#fb7185','#f97316',
+  '#fb923c','#f59e0b','#facc15','#fcee0a','#a3e635','#84cc16','#22c55e'
+];
 const EMOJIS = ['⌨️','📁','🌐','🧮','📊','📝','🎧','⏯️','⏭️','🔇','🔒','⚡','🎮','📷','🌙','🚀'];
 
 const CATALOG = [
@@ -1342,11 +1494,13 @@ function renderInspector() {
     html += swOpt('showSeconds', 'Hiển thị giây (:ss)', w.options.showSeconds !== false);
     html += swOpt('showDate', 'Hiển thị thứ & ngày tháng', w.options.showDate !== false);
     html += swOpt('showWeather', 'Hiển thị dòng thời tiết bên dưới', w.options.showWeather !== false);
-    const clkColors = ['#f4f6ff','#00f0ff','#38bdf8','#d946ef','#ff2a6d','#39ff14','#fcee0a','#f97316'];
+    const clkColors = ['#f8fafc','#00f0ff','#2dd4bf','#38bdf8','#6366f1','#a78bfa','#d946ef','#ec4899','#ff2a6d','#ef4444','#f97316','#f59e0b','#fcee0a','#a3e635','#22c55e','#39ff14'];
     html += '<label style="margin-top:8px;">Màu chữ Giờ (HH)</label><div class="swatches">' +
-      clkColors.map(c => '<div class="swatch' + ((w.options.hourColor || '').toLowerCase() === c ? ' active' : '') + '" style="background:' + c + '" onclick="setWOpt(\'hourColor\',\'' + c + '\',true)"></div>').join('') + '</div>';
+      clkColors.map(c => '<div class="swatch' + ((w.options.hourColor || '').toLowerCase() === c ? ' active' : '') + '" style="background:' + c + '" onclick="setWOpt(\'hourColor\',\'' + c + '\',true)"></div>').join('') + '</div>' +
+      '<div class="color-picker-row"><input class="color-input" type="color" value="' + esc(w.options.hourColor || '#f8fafc') + '" onchange="setWOpt(\'hourColor\',this.value,true)"><span style="font-size:12px;color:var(--muted);">Chọn màu tùy ý cho Giờ</span></div>';
     html += '<label style="margin-top:8px;">Màu chữ Phút (mm)</label><div class="swatches">' +
-      clkColors.map(c => '<div class="swatch' + ((w.options.minuteColor || '').toLowerCase() === c ? ' active' : '') + '" style="background:' + c + '" onclick="setWOpt(\'minuteColor\',\'' + c + '\',true)"></div>').join('') + '</div>';
+      clkColors.map(c => '<div class="swatch' + ((w.options.minuteColor || '').toLowerCase() === c ? ' active' : '') + '" style="background:' + c + '" onclick="setWOpt(\'minuteColor\',\'' + c + '\',true)"></div>').join('') + '</div>' +
+      '<div class="color-picker-row"><input class="color-input" type="color" value="' + esc(w.options.minuteColor || '#f8fafc') + '" onchange="setWOpt(\'minuteColor\',this.value,true)"><span style="font-size:12px;color:var(--muted);">Chọn màu tùy ý cho Phút</span></div>';
   } else if (w.type === 'media') {
     const s = w.options.source || 'auto';
     html += '<label>Nguồn phát</label><select onchange="setWOpt(\'source\', this.value)">' +
@@ -1404,9 +1558,13 @@ function renderInspector() {
   } else {
     html += '<div style="color:var(--muted);font-size:12.5px;">Module này tự động cập nhật dữ liệu trực tiếp. Kéo góc dưới phải trên lưới để đổi kích thước.</div>';
   }
-  html += '<label style="margin-top:10px;">Màu chủ đạo Widget (tùy chọn)</label><div class="swatches">' +
+  html += '<label style="margin-top:10px;">Màu chủ đạo Widget (' + PALETTE.length + ' màu + bảng màu tự chọn)</label><div class="swatches">' +
     PALETTE.map(c => '<div class="swatch' + ((w.options.color || '').toLowerCase() === c ? ' active' : '') + '" style="background:' + c + '" onclick="setWOpt(\'color\',\'' + c + '\',true)"></div>').join('') +
-    '</div><button class="btn btn-ghost btn-sm" style="margin-top:6px;" type="button" onclick="setWOpt(\'color\',\'\',true)">Màu mặc định</button>';
+    '</div><div class="color-picker-row">' +
+    '<input class="color-input" type="color" value="' + esc(w.options.color || '#2dd4bf') + '" onchange="setWOpt(\'color\',this.value,true)">' +
+    '<span style="font-size:12px;color:var(--muted);">Tự chọn mã màu bất kỳ</span>' +
+    '<button class="btn btn-sm" type="button" onclick="setWOpt(\'color\',\'\',true)">Màu mặc định</button>' +
+    '</div>';
   body.innerHTML = html;
 }
 
@@ -1839,7 +1997,118 @@ async function quitAgent() {
   setTimeout(() => window.close(), 300);
 }
 
+/* ================= GITHUB OTA UPDATE + MARKDOWN READER ================= */
+let otaData = null;
+
+function renderMarkdown(md) {
+  if (!md) return '<p style="color:var(--muted);">Không có ghi chú phát hành.</p>';
+  const lines = String(md).replace(/\r\n/g, '\n').split('\n');
+  let html = '';
+  let inList = false;
+  const inlineFmt = (txt) => esc(txt)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      if (inList) { html += '</ul>'; inList = false; }
+      continue;
+    }
+    if (line.startsWith('### ')) {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += '<h3>' + inlineFmt(line.slice(4)) + '</h3>';
+    } else if (line.startsWith('## ')) {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += '<h2>' + inlineFmt(line.slice(3)) + '</h2>';
+    } else if (line.startsWith('# ')) {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += '<h1>' + inlineFmt(line.slice(2)) + '</h1>';
+    } else if (line.startsWith('- ') || line.startsWith('* ')) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += '<li>' + inlineFmt(line.slice(2)) + '</li>';
+    } else {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += '<p>' + inlineFmt(line) + '</p>';
+    }
+  }
+  if (inList) html += '</ul>';
+  return html;
+}
+
+function openOtaModal() {
+  document.getElementById('otaModal').classList.add('open');
+  checkOtaUpdate(false);
+}
+
+function closeOtaModal() {
+  document.getElementById('otaModal').classList.remove('open');
+}
+
+async function checkOtaUpdate(silent) {
+  const statusEl = document.getElementById('otaStatusText');
+  const notesEl = document.getElementById('otaNotesMd');
+  const btn = document.getElementById('otaInstallBtn');
+  const topBtn = document.getElementById('otaTopBtn');
+  if (!silent && statusEl) {
+    statusEl.textContent = 'Đang kiểm tra bản mới nhất từ GitHub Releases...';
+    btn.style.display = 'none';
+  }
+  try {
+    const res = await fetch('/api/local/ota/check');
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || ('HTTP ' + res.status));
+    otaData = d;
+    if (document.getElementById('otaCurVer')) document.getElementById('otaCurVer').textContent = d.currentVersion || '—';
+    if (document.getElementById('otaNewVer')) document.getElementById('otaNewVer').textContent = d.latestVersion || '—';
+    if (d.hasUpdate) {
+      topBtn.classList.add('has-update');
+      if (statusEl) statusEl.innerHTML = '<b style="color:#5eead4;">✨ Đã có phiên bản mới ' + esc(d.latestVersion) + '!</b> Bấm nút bên dưới để tải trực tiếp trong ứng dụng (không cần mở trình duyệt).';
+      if (btn) {
+        btn.style.display = d.exeUrl ? 'inline-block' : 'none';
+        btn.disabled = false;
+        btn.textContent = '⬇ Tải & Cập nhật trực tiếp (' + d.latestVersion + ')';
+      }
+    } else {
+      topBtn.classList.remove('has-update');
+      if (statusEl) statusEl.innerHTML = '<b style="color:#22c55e;">✅ Bạn đang dùng phiên bản mới nhất (' + esc(d.currentVersion) + ').</b>';
+      if (btn) btn.style.display = 'none';
+    }
+    if (notesEl) notesEl.innerHTML = renderMarkdown(d.notesMarkdown || '');
+  } catch (e) {
+    if (!silent && statusEl) statusEl.innerHTML = '<span style="color:#fca5a5;">Không kiểm tra được bản cập nhật: ' + esc(e.message) + '</span>';
+  }
+}
+
+async function applyOtaUpdate() {
+  if (!otaData || !otaData.exeUrl) return;
+  const btn = document.getElementById('otaInstallBtn');
+  const prog = document.getElementById('otaProgress');
+  const statusEl = document.getElementById('otaStatusText');
+  btn.disabled = true;
+  btn.textContent = 'Đang tải bản cập nhật...';
+  prog.style.display = 'block';
+  statusEl.textContent = 'Đang tải MonitorBoxLite-Agent.exe trực tiếp từ GitHub Releases...';
+  try {
+    const res = await fetch('/api/local/ota/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ exeUrl: otaData.exeUrl })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || ('HTTP ' + res.status));
+    statusEl.innerHTML = '<b style="color:#5eead4;">✅ Tải xong! Ứng dụng đang tự cập nhật và khởi động lại...</b>';
+    toast('Đang khởi động lại phiên bản mới!');
+    setTimeout(() => location.reload(), 4500);
+  } catch (e) {
+    prog.style.display = 'none';
+    btn.disabled = false;
+    btn.textContent = '⬇ Thử tải lại';
+    statusEl.innerHTML = '<span style="color:#fca5a5;">Lỗi tải cập nhật: ' + esc(e.message) + '</span>';
+  }
+}
+
 initApp();
+setTimeout(() => checkOtaUpdate(true), 2500);
 </script>
 </body>
 </html>
