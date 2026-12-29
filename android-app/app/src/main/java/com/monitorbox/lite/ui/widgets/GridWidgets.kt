@@ -123,7 +123,9 @@ fun ClockWidgetTile(
 
     val showSeconds = widget.optBool("showSeconds", true)
     val showDate = widget.optBool("showDate", true)
-    val showWeather = widget.optBool("showWeather", true)
+    val defaultShowWeather = widget.optBool("showWeather", true)
+    var localWeatherVisible by remember(widget.id, defaultShowWeather) { mutableStateOf(defaultShowWeather) }
+    val showWeather = localWeatherVisible
     val clockAccent = parseHexColor(widget.optString("color", ""), AccentTeal)
     val hourColor = parseHexColor(widget.optString("hourColor", ""), TextPrimary)
     val minuteColor = parseHexColor(widget.optString("minuteColor", ""), TextPrimary)
@@ -140,11 +142,14 @@ fun ClockWidgetTile(
     ) {
         val wDp = maxWidth.value
         val hDp = maxHeight.value
-        val compact = hDp < 135f || wDp < 240f
-        val timeSp = (minOf(wDp * 0.21f, hDp * 0.40f)).coerceIn(28f, 54f).sp
-        val secSp = (timeSp.value * 0.30f).coerceIn(11f, 17f).sp
-        val metaSp = if (compact) 10.sp else 11.5.sp
-        val dateSp = if (compact) 11.5.sp else 13.5.sp
+        val compact = hDp < 140f || wDp < 240f
+        val weatherVisibleNow = showWeather && hDp >= 100f
+        // Automatically scale clock down when weather row is shown so weather NEVER gets clipped!
+        val hScale = if (weatherVisibleNow) 0.30f else 0.42f
+        val timeSp = (minOf(wDp * 0.20f, hDp * hScale)).coerceIn(24f, 52f).sp
+        val secSp = (timeSp.value * 0.30f).coerceIn(10f, 16f).sp
+        val metaSp = if (compact) 9.5.sp else 11.sp
+        val dateSp = if (compact) 10.5.sp else 12.5.sp
 
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -237,70 +242,95 @@ fun ClockWidgetTile(
                 }
             }
 
-            if (showDate && hDp >= 90f) {
-                Text(
-                    text = dateStr,
-                    color = TextPrimary.copy(alpha = 0.92f),
-                    fontSize = dateSp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (showDate && hDp >= 84f) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = dateStr,
+                        color = TextPrimary.copy(alpha = 0.92f),
+                        fontSize = dateSp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    // Quick 1-tap toggle to show/hide weather on Clock widget
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (showWeather) clockAccent.copy(alpha = 0.18f) else Color(0x18FFFFFF))
+                            .clickable { localWeatherVisible = !localWeatherVisible }
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.WbSunny,
+                            contentDescription = "Bật/tắt thời tiết",
+                            tint = if (showWeather) clockAccent else TextMuted.copy(alpha = 0.6f),
+                            modifier = Modifier.size(11.dp)
+                        )
+                    }
+                }
             }
 
-            if (showWeather && hDp >= 105f) {
-                Spacer(modifier = Modifier.height(3.dp))
+            if (weatherVisibleNow) {
+                Spacer(modifier = Modifier.height(2.dp))
+                val weatherCompact = hDp < 148f
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { onChangeCityClick() }
-                        .padding(vertical = 1.dp)
+                        .padding(horizontal = 4.dp, vertical = 1.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.WbSunny,
                         contentDescription = null,
                         tint = TextPrimary.copy(alpha = 0.92f),
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(if (weatherCompact) 14.dp else 17.dp)
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     if (weather != null) {
                         Text(
                             text = String.format(Locale.US, "%.0f°", weather.tempC),
                             color = TextPrimary,
-                            fontSize = 19.sp,
+                            fontSize = if (weatherCompact) 14.sp else 17.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Spacer(modifier = Modifier.width(7.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Column {
                             Text(
                                 text = "${weather.description} · ${city.name}",
                                 color = TextPrimary.copy(alpha = 0.92f),
-                                fontSize = 10.5.sp,
+                                fontSize = if (weatherCompact) 9.5.sp else 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text(
-                                text = String.format(
-                                    Locale.US,
-                                    "↑%.0f° ↓%.0f° · Cảm giác như %.0f°",
-                                    weather.tempMaxC,
-                                    weather.tempMinC,
-                                    weather.feelsLikeC
-                                ),
-                                color = TextMuted,
-                                fontSize = 9.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            if (!weatherCompact) {
+                                Text(
+                                    text = String.format(
+                                        Locale.US,
+                                        "↑%.0f° ↓%.0f° · Cảm giác như %.0f°",
+                                        weather.tempMaxC,
+                                        weather.tempMinC,
+                                        weather.feelsLikeC
+                                    ),
+                                    color = TextMuted,
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     } else {
                         Text(
                             text = "--° · ${city.name}",
                             color = TextMuted,
-                            fontSize = 12.sp,
+                            fontSize = if (weatherCompact) 10.5.sp else 12.sp,
                             maxLines = 1
                         )
                     }

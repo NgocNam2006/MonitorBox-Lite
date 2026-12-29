@@ -55,10 +55,13 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -1034,71 +1037,153 @@ fun VolumeWidgetTile(
     onVolumeDown: () -> Unit,
     onMute: () -> Unit,
     onVolumeUp: () -> Unit,
+    onSetVolume: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val accent = parseHexColor(widget?.optString("color", "").orEmpty(), AccentTeal)
     val devName = spectrum.deviceName.ifBlank { "Speakers (Audio)" }
-    val level = when {
-        spectrum.muted -> 0f
-        spectrum.active && spectrum.peak > 0.005f -> spectrum.peak.coerceIn(0f, 1f)
-        spectrum.volume >= 0 -> (spectrum.volume / 100f).coerceIn(0f, 1f)
-        else -> 0f
+    val remoteVol = if (spectrum.volume >= 0) spectrum.volume.coerceIn(0, 100) else 50
+
+    var isDragging by remember { mutableStateOf(false) }
+    var sliderVal by remember { mutableFloatStateOf(remoteVol.toFloat()) }
+    var lastSentMs by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(remoteVol, isDragging) {
+        if (!isDragging && spectrum.volume >= 0) {
+            sliderVal = remoteVol.toFloat()
+        }
     }
-    val animLevel by animateFloatAsState(targetValue = level, animationSpec = tween(140), label = "volLvl")
+
+    val displayPct = sliderVal.toInt().coerceIn(0, 100)
+    val fxOn = LocalWidgetEffects.current
+    val pulse = LocalWidgetPulse.current
+    val borderCol = if (fxOn) accent.copy(alpha = (0.30f + pulse * 0.45f).coerceIn(0.28f, 0.76f)) else CardBorder
 
     Card(
         modifier = modifier.fillMaxSize().clip(RoundedCornerShape(cornerRadius)),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(1.dp, CardBorder)
+        border = BorderStroke(if (fxOn) 1.5.dp else 1.dp, borderCol)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
+            // Header: MỨC ÂM THANH + Big tappable [-], [Mute/%], [+] controls
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("MỨC ÂM THANH", color = TextPrimary.copy(alpha = 0.90f), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("-", color = TextMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onVolumeDown() }.padding(horizontal = 4.dp))
-                    Text(
-                        text = if (spectrum.muted) "Tắt" else if (spectrum.volume >= 0) "${spectrum.volume}%" else "Mute",
-                        color = if (spectrum.muted) AccentRed else accent,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { onMute() }
-                    )
-                    Text("+", color = TextMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onVolumeUp() }.padding(horizontal = 4.dp))
+                Text(
+                    text = "MỨC ÂM THANH",
+                    color = TextPrimary.copy(alpha = 0.90f),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp,
+                    maxLines = 1
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x1CFFFFFF))
+                            .border(1.dp, Color(0x2EFFFFFF), CircleShape)
+                            .clickable {
+                                val next = (displayPct - 5).coerceIn(0, 100)
+                                sliderVal = next.toFloat()
+                                onVolumeDown()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.VolumeDown, contentDescription = "Giảm âm lượng", tint = TextPrimary, modifier = Modifier.size(15.dp))
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (spectrum.muted) AccentRed.copy(alpha = 0.22f) else accent.copy(alpha = 0.16f))
+                            .border(1.dp, if (spectrum.muted) AccentRed.copy(alpha = 0.55f) else accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                            .clickable { onMute() }
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (spectrum.muted || displayPct == 0) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                            contentDescription = "Tắt tiếng",
+                            tint = if (spectrum.muted) AccentRed else accent,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = if (spectrum.muted) "Tắt" else "$displayPct%",
+                            color = if (spectrum.muted) AccentRed else accent,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x1CFFFFFF))
+                            .border(1.dp, Color(0x2EFFFFFF), CircleShape)
+                            .clickable {
+                                val next = (displayPct + 5).coerceIn(0, 100)
+                                sliderVal = next.toFloat()
+                                onVolumeUp()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.VolumeUp, contentDescription = "Tăng âm lượng", tint = TextPrimary, modifier = Modifier.size(15.dp))
+                    }
                 }
             }
 
-            // Inner frosted capsule matching reference photo
+            // Inner frosted capsule with interactive draggable Slider
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0x14FFFFFF))
                     .border(1.dp, CardBorder, RoundedCornerShape(10.dp))
-                    .clickable { onMute() }
-                    .padding(horizontal = 11.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 Text(
                     text = devName,
                     color = TextPrimary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                LinearProgressIndicator(
-                    progress = { animLevel },
-                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
-                    color = if (spectrum.muted) AccentRed else AccentTeal,
-                    trackColor = Color(0x30FFFFFF)
+                Slider(
+                    value = if (spectrum.muted) 0f else sliderVal,
+                    onValueChange = { v ->
+                        isDragging = true
+                        sliderVal = v
+                        val now = System.currentTimeMillis()
+                        if (now - lastSentMs >= 180L) {
+                            lastSentMs = now
+                            onSetVolume(v.toInt().coerceIn(0, 100))
+                        }
+                    },
+                    onValueChangeFinished = {
+                        isDragging = false
+                        onSetVolume(sliderVal.toInt().coerceIn(0, 100))
+                    },
+                    valueRange = 0f..100f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = if (spectrum.muted) AccentRed else Color.White,
+                        activeTrackColor = if (spectrum.muted) AccentRed else accent,
+                        inactiveTrackColor = Color(0x30FFFFFF)
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(26.dp)
                 )
             }
         }

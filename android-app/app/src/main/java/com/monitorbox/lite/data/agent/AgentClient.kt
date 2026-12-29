@@ -180,12 +180,14 @@ class AgentClient(private val scope: CoroutineScope) {
         _activeBanner.value = null
     }
 
-    fun sendMediaCommand(action: String) {
+    fun sendMediaCommand(action: String, value: Int? = null) {
         val base = activeBaseUrl
         if (base.isBlank() || token.isBlank()) return
         scope.launch(Dispatchers.IO) {
             runCatching {
-                val body = JSONObject().put("action", action).toString().toRequestBody(jsonType)
+                val obj = JSONObject().put("action", action)
+                if (value != null) obj.put("value", value)
+                val body = obj.toString().toRequestBody(jsonType)
                 val req = Request.Builder()
                     .url("$base/api/media/command")
                     .header("Authorization", "Bearer $token")

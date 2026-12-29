@@ -718,6 +718,7 @@ class MainActivity : ComponentActivity() {
                                 onVolumeDown = { agentClient.sendMediaCommand("vol_down") },
                                 onMute = { agentClient.sendMediaCommand("mute") },
                                 onVolumeUp = { agentClient.sendMediaCommand("vol_up") },
+                                onSetVolume = { pct -> agentClient.sendMediaCommand("set_volume", pct) },
                                 modifier = tileMod
                             )
                             "power" -> PowerWidgetTile(

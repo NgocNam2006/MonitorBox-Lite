@@ -104,6 +104,8 @@ func (w *windowsController) Execute(_ context.Context, cmd Command) error {
 		tapKey(vkVolumeUp)
 	case "vol_down":
 		tapKey(vkVolumeDown)
+	case "set_volume":
+		setWindowsMasterVolume(cmd.Value)
 	case "seek_back":
 		seekWindowsSMTC(-10)
 	case "seek_fwd":
@@ -119,6 +121,67 @@ func (w *windowsController) Execute(_ context.Context, cmd Command) error {
 	w.lastAt = time.Time{} // refresh on next tick
 	w.mu.Unlock()
 	return nil
+}
+
+func setWindowsMasterVolume(pct int) {
+	if pct < 0 {
+		pct = 0
+	}
+	if pct > 100 {
+		pct = 100
+	}
+	level := float64(pct) / 100.0
+	ps := fmt.Sprintf(`
+$ErrorActionPreference = 'SilentlyContinue'
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+[Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioEndpointVolume {
+    int RegisterControlChangeNotify(IntPtr pNotify);
+    int UnregisterControlChangeNotify(IntPtr pNotify);
+    int GetChannelCount(out int pnChannelCount);
+    int SetMasterVolumeLevel(float fLevelDB, Guid pguidEventContext);
+    int SetMasterVolumeLevelScalar(float fLevel, Guid pguidEventContext);
+    int GetMasterVolumeLevel(out float pfLevelDB);
+    int GetMasterVolumeLevelScalar(out float pfLevel);
+    int SetChannelVolumeLevel(uint nChannel, float fLevelDB, Guid pguidEventContext);
+    int SetChannelVolumeLevelScalar(uint nChannel, float fLevel, Guid pguidEventContext);
+    int GetChannelVolumeLevel(uint nChannel, out float pfLevelDB);
+    int GetChannelVolumeLevelScalar(uint nChannel, out float pfLevel);
+    int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, Guid pguidEventContext);
+    int GetMute(out bool pbMute);
+}
+[Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice {
+    int Activate(ref Guid id, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+}
+[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator {
+    int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+    int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint);
+}
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+class MMDeviceEnumeratorCom {}
+public class WinVol {
+    public static void Set(float level) {
+        var en = (IMMDeviceEnumerator)(new MMDeviceEnumeratorCom());
+        IMMDevice dev;
+        en.GetDefaultAudioEndpoint(0, 1, out dev);
+        var iid = typeof(IAudioEndpointVolume).GUID;
+        object o;
+        dev.Activate(ref iid, 23, IntPtr.Zero, out o);
+        var vol = (IAudioEndpointVolume)o;
+        vol.SetMute(false, Guid.Empty);
+        vol.SetMasterVolumeLevelScalar(level, Guid.Empty);
+    }
+}
+"@
+[WinVol]::Set([float]%.3f)
+`, level)
+	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
+	desktop.HideCommandWindow(cmd)
+	_ = cmd.Run()
 }
 
 func seekWindowsSMTC(deltaSec int) {
