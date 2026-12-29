@@ -93,6 +93,15 @@ type DeviceSettings struct {
 	BackHomeSec       int    `json:"backHomeSec"`
 }
 
+type ExtDisplaySettings struct {
+	Enabled      bool `json:"enabled"`      // false = Dashboard Widget, true = Wireless HDMI Extended Display
+	MonitorIndex int  `json:"monitorIndex"` // -1 = auto secondary monitor, 0..N = specific Windows display
+	FPS          int  `json:"fps"`          // 60..144
+	Quality      int  `json:"quality"`      // 45..90 JPEG quality
+	MaxWidth     int  `json:"maxWidth"`     // 960 | 1280 | 1600 | 1920
+	TouchEnabled bool `json:"touchEnabled"` // allow touch -> Windows mouse injection
+}
+
 type NoteItem struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
@@ -112,6 +121,7 @@ type Config struct {
 	NowPlaying     NowPlayingSettings `json:"nowPlaying"`
 	Appearance     AppearanceSettings `json:"appearance"`
 	Device         DeviceSettings     `json:"device"`
+	ExtDisplay     ExtDisplaySettings `json:"extDisplay"`
 }
 
 func DefaultPages() []PageConfig {
@@ -424,6 +434,15 @@ func (c *Config) Normalize() bool {
 	if strings.TrimSpace(c.Device.NightStart) == "" {
 		c.Device.NightStart = "23:00"
 		c.Device.NightEnd = "06:30"
+	}
+	if c.ExtDisplay.FPS < 60 || c.ExtDisplay.FPS > 144 {
+		c.ExtDisplay.FPS = 60
+		if c.ExtDisplay.MaxWidth < 640 {
+			c.ExtDisplay.MonitorIndex = -1
+			c.ExtDisplay.Quality = 72
+			c.ExtDisplay.MaxWidth = 1280
+			c.ExtDisplay.TouchEnabled = true
+		}
 	}
 	return changed
 }

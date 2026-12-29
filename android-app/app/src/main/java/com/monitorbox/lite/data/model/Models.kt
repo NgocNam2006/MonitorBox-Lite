@@ -183,6 +183,15 @@ data class MarketSnapshot(
     val updatedAt: String = ""
 )
 
+data class ExtDisplayConfig(
+    val enabled: Boolean = false,
+    val monitorIndex: Int = -1,
+    val fps: Int = 60,
+    val quality: Int = 72,
+    val maxWidth: Int = 1280,
+    val touchEnabled: Boolean = true
+)
+
 data class WebhookNotification(
     val id: String,
     val title: String,

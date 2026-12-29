@@ -149,12 +149,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/local/ota/apply", s.requireLocal(s.handleLocalOTAApply))
 	mux.HandleFunc("GET /api/local/presets/export", s.requireLocal(s.handleLocalExportPreset))
 	mux.HandleFunc("POST /api/local/presets/import", s.requireLocal(s.handleLocalImportPreset))
+	mux.HandleFunc("GET /api/local/extdisplay/monitors", s.requireLocal(s.handleLocalExtDisplayMonitors))
+	mux.HandleFunc("POST /api/local/extdisplay/open-settings", s.requireLocal(s.handleLocalOpenDisplaySettings))
 	mux.HandleFunc("POST /api/local/quit", s.requireLocal(s.handleLocalQuit))
 
 	// Authenticated Tailscale / Android / Webhook APIs
 	mux.HandleFunc("GET /api/config/public", s.requireAuth(s.handlePublicConfig))
 	mux.HandleFunc("GET /api/media-asset/{name}", s.handleMediaAsset)
 	mux.HandleFunc("GET /api/ws", s.requireAuth(s.handleWS))
+	mux.HandleFunc("GET /api/extdisplay/stream", s.requireAuth(s.handleExtDisplayStream))
+	mux.HandleFunc("POST /api/extdisplay/input", s.requireAuth(s.handleExtDisplayInput))
 	mux.HandleFunc("POST /api/media/command", s.requireAuth(s.handleMediaCommand))
 	mux.HandleFunc("POST /api/deck/trigger/{id}", s.requireAuth(s.handleDeckTrigger))
 	mux.HandleFunc("POST /api/macro", s.requireAuth(s.handleTriggerMacro))
@@ -708,6 +712,7 @@ func (s *Server) snapshotData() map[string]any {
 	nowPlaying := s.cfg.NowPlaying
 	appearance := s.cfg.Appearance
 	device := s.cfg.Device
+	extDisplay := s.cfg.ExtDisplay
 	s.cfgMu.RUnlock()
 
 	pushes, notifs := s.webhooks.Snapshot()
@@ -718,6 +723,7 @@ func (s *Server) snapshotData() map[string]any {
 		"pages":         enabledPages,
 		"deckActions":   pubDeck,
 		"notes":         notes,
+		"extDisplay":    extDisplay,
 		"weather":       weather,
 		"ping":          ping,
 		"nowPlaying":    nowPlaying,

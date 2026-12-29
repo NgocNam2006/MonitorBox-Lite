@@ -93,6 +93,7 @@ import com.monitorbox.lite.ui.dialogs.OtaUpdateDialog
 import com.monitorbox.lite.ui.dialogs.VersionMismatchOverlay
 import com.monitorbox.lite.ui.dialogs.WeatherSearchDialog
 import com.monitorbox.lite.ui.dialogs.parsePairingQrMulti
+import com.monitorbox.lite.ui.extdisplay.ExtendedDisplayScreen
 import com.monitorbox.lite.ui.theme.AccentAmber
 import com.monitorbox.lite.ui.theme.AccentGreen
 import com.monitorbox.lite.ui.theme.AccentTeal
@@ -320,6 +321,8 @@ class MainActivity : ComponentActivity() {
         val clipboardText by agentClient.clipboardText.collectAsState()
         val appAudioSessions by agentClient.appAudioSessions.collectAsState()
         val market by agentClient.market.collectAsState()
+        val extDisplayCfg by agentClient.extDisplay.collectAsState()
+        var tempHideExtDisplay by remember(extDisplayCfg.enabled) { mutableStateOf(false) }
 
         val phoneMedia by PhoneMediaMonitor.phoneMedia.collectAsState()
         val hasPhonePerm by PhoneMediaMonitor.hasPermission.collectAsState()
@@ -1016,6 +1019,21 @@ class MainActivity : ComponentActivity() {
                     notification = banner,
                     onDismiss = { agentClient.dismissBanner() },
                     modifier = Modifier.align(Alignment.TopCenter)
+                )
+            }
+
+            if (extDisplayCfg.enabled && isConnected && !tempHideExtDisplay && versionMismatch == null) {
+                ExtendedDisplayScreen(
+                    baseUrl = agentClient.currentBaseUrl(),
+                    token = agentClient.currentToken(),
+                    hostname = hostname,
+                    touchEnabled = extDisplayCfg.touchEnabled,
+                    onSendInput = { act, nx, ny, dy -> agentClient.sendExtDisplayInput(act, nx, ny, dy) },
+                    onSwitchToDashboard = { tempHideExtDisplay = true },
+                    onOpenConnection = {
+                        triggerWifiScan()
+                        showConnDialog = true
+                    }
                 )
             }
 

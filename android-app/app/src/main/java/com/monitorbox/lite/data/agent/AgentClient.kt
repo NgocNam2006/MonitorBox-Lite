@@ -13,6 +13,7 @@ import com.monitorbox.lite.data.model.DeckAction
 import com.monitorbox.lite.data.model.DeviceBattery
 import com.monitorbox.lite.data.model.DeviceConfig
 import com.monitorbox.lite.data.model.DiskInfo
+import com.monitorbox.lite.data.model.ExtDisplayConfig
 import com.monitorbox.lite.data.model.MarketSnapshot
 import com.monitorbox.lite.data.model.MediaInfo
 import com.monitorbox.lite.data.model.NoteItem
@@ -149,6 +150,9 @@ class AgentClient(private val scope: CoroutineScope) {
     private val _market = MutableStateFlow(MarketSnapshot())
     val market: StateFlow<MarketSnapshot> = _market.asStateFlow()
 
+    private val _extDisplay = MutableStateFlow(ExtDisplayConfig())
+    val extDisplay: StateFlow<ExtDisplayConfig> = _extDisplay.asStateFlow()
+
     fun connect(url: String, apiToken: String) {
         connect(listOf(url), apiToken)
     }
@@ -276,6 +280,26 @@ class AgentClient(private val scope: CoroutineScope) {
                     .url("$base/api/clipboard")
                     .header("Authorization", "Bearer $token")
                     .post(body)
+                    .build()
+                http.newCall(req).execute().close()
+            }
+        }
+    }
+
+    fun sendExtDisplayInput(action: String, nx: Float, ny: Float, deltaY: Int = 0) {
+        val base = activeBaseUrl
+        if (base.isBlank() || token.isBlank()) return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val obj = JSONObject()
+                    .put("action", action)
+                    .put("nx", nx.toDouble())
+                    .put("ny", ny.toDouble())
+                if (deltaY != 0) obj.put("deltaY", deltaY)
+                val req = Request.Builder()
+                    .url("$base/api/extdisplay/input")
+                    .header("Authorization", "Bearer $token")
+                    .post(obj.toString().toRequestBody(jsonType))
                     .build()
                 http.newCall(req).execute().close()
             }
@@ -452,6 +476,16 @@ class AgentClient(private val scope: CoroutineScope) {
                         autoRotatePages = dv.optBoolean("autoRotatePages", false),
                         rotateEverySec = dv.optInt("rotateEverySec", 15),
                         backHomeSec = dv.optInt("backHomeSec", 0)
+                    )
+                }
+                data.optJSONObject("extDisplay")?.let { ed ->
+                    _extDisplay.value = ExtDisplayConfig(
+                        enabled = ed.optBoolean("enabled", false),
+                        monitorIndex = ed.optInt("monitorIndex", -1),
+                        fps = ed.optInt("fps", 60),
+                        quality = ed.optInt("quality", 72),
+                        maxWidth = ed.optInt("maxWidth", 1280),
+                        touchEnabled = ed.optBoolean("touchEnabled", true)
                     )
                 }
                 data.optJSONObject("ping")?.let { pg ->

@@ -361,7 +361,8 @@
     <button class="nav-item" data-sec="notes" onclick="showSec('notes', this)"><span>📝 Ghi chú & Checklist</span></button>
 
     <div class="nav-group">THIẾT BỊ (DEVICE)</div>
-    <button class="nav-item" data-sec="display" onclick="showSec('display', this)"><span>🖥 Display & Appearance</span></button>
+    <button class="nav-item" data-sec="extdisplay" onclick="showSec('extdisplay', this);refreshExtDisplayMonitors()"><span>🖥️ Màn phụ HDMI (Kéo tab)</span><span class="nav-badge" id="nbExtDisp">Off</span></button>
+    <button class="nav-item" data-sec="display" onclick="showSec('display', this)"><span>🎨 Display & Appearance</span></button>
     <button class="nav-item" data-sec="night" onclick="showSec('night', this)"><span>☾ Night mode</span><span class="nav-badge" id="nbNight">Off</span></button>
     <button class="nav-item" data-sec="oled" onclick="showSec('oled', this)"><span>🛡 Bảo vệ màn OLED</span><span class="nav-badge" id="nbOled">Off</span></button>
     <button class="nav-item" data-sec="pageswitch" onclick="showSec('pageswitch', this)"><span>↻ Chuyển trang tự động</span></button>
@@ -620,6 +621,76 @@
           <button class="btn" onclick="addNote()">+ Thêm</button>
         </div>
         <div id="notesList"></div>
+      </div>
+    </section>
+
+    <!-- 7a. EXTENDED DISPLAY (WIRELESS HDMI) -->
+    <section id="sec-extdisplay" class="section">
+      <h1 class="sec-title">🖥️ Màn hình phụ mở rộng (HDMI không dây)</h1>
+      <p class="sec-desc">Biến điện thoại Android thành <b>màn hình rời thực thụ qua Wi-Fi / Tailscale</b> — kéo thả cửa sổ &amp; tab trình duyệt qua lại mượt mà như cắm dây HDMI, hỗ trợ cả cảm ứng ngược lên Windows.</p>
+
+      <div class="card" style="border-color:rgba(45,212,191,0.4);">
+        <div class="switch-line" style="border-bottom:0;padding:4px 0;">
+          <div>
+            <b style="font-size:15px;color:#5eead4;">⚡ Bật chế độ Màn hình phụ mở rộng (Extended Display)</b>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:3px;">Khi bật và bấm <b>Lưu (Save)</b>, điện thoại sẽ tự chuyển từ giao diện Widget sang màn hình phụ Windows qua đúng kết nối Wi-Fi / Tailscale hiện tại. Tắt đi để quay lại Dashboard Widget.</div>
+          </div>
+          <input type="checkbox" id="edEnabled" style="width:22px;height:22px;" onchange="ensureExtDisp();cfg.extDisplay.enabled=this.checked;updateExtDispBadge();markDirty()">
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>Màn hình Windows phát xuống điện thoại</span>
+          <div class="row">
+            <button class="btn btn-sm" onclick="refreshExtDisplayMonitors()">↻ Quét màn hình</button>
+            <button class="btn btn-sm" onclick="openWinDisplaySettings()">⚙ Mở Windows Display Settings</button>
+          </div>
+        </h3>
+        <div id="edDriverBanner" style="font-size:12.5px;padding:10px 12px;border-radius:10px;background:rgba(56,189,248,0.10);border:1px solid rgba(56,189,248,0.3);margin-bottom:12px;color:#e0f2fe;">
+          Đang kiểm tra danh sách màn hình và Virtual Display Driver (IDD)...
+        </div>
+        <label>Chọn màn hình chiếu lên điện thoại</label>
+        <select id="edMonitorIdx" onchange="ensureExtDisp();cfg.extDisplay.monitorIndex=Number(this.value);markDirty()">
+          <option value="-1">Tự động chọn Màn hình phụ mở rộng (khuyên dùng)</option>
+        </select>
+        <div class="grid-2" style="margin-top:8px;">
+          <div>
+            <label>Độ phân giải tối đa</label>
+            <select id="edMaxW" onchange="ensureExtDisp();cfg.extDisplay.maxWidth=Number(this.value);markDirty()">
+              <option value="960">960p (Siêu mượt · Tiết kiệm băng thông Tailscale)</option>
+              <option value="1280">1280p HD (Cân bằng · Khuyên dùng)</option>
+              <option value="1600">1600p (Sắc nét · Khuyên dùng Wi-Fi 5GHz)</option>
+              <option value="1920">1920p Full HD (Nét tối đa)</option>
+            </select>
+          </div>
+          <div>
+            <label>Tốc độ khung hình (FPS): <b id="edFpsVal">60</b> FPS (60 – 144 FPS)</label>
+            <input type="range" id="edFps" min="60" max="144" step="1" oninput="ensureExtDisp();cfg.extDisplay.fps=Number(this.value);document.getElementById('edFpsVal').textContent=this.value;markDirty()">
+            <div class="row" style="margin-top:6px;gap:6px;">
+              <button class="btn btn-sm" type="button" onclick="setExtFps(60)">60</button>
+              <button class="btn btn-sm" type="button" onclick="setExtFps(90)">90</button>
+              <button class="btn btn-sm" type="button" onclick="setExtFps(120)">120</button>
+              <button class="btn btn-sm" type="button" onclick="setExtFps(144)">144</button>
+            </div>
+          </div>
+        </div>
+        <label>Chất lượng nén ảnh JPEG: <b id="edQualVal">72</b>%</label>
+        <input type="range" id="edQual" min="45" max="90" step="3" oninput="ensureExtDisp();cfg.extDisplay.quality=Number(this.value);document.getElementById('edQualVal').textContent=this.value;markDirty()">
+        <div class="switch-line" style="margin-top:8px;">
+          <div>
+            <b>👆 Điều khiển cảm ứng ngược từ điện thoại</b>
+            <div style="font-size:12px;color:var(--muted);">Chạm = Click trái · Chạm đúp = Double Click · Nhấn giữ = Click phải · Kéo = Di chuyển cửa sổ/tab.</div>
+          </div>
+          <input type="checkbox" id="edTouch" onchange="ensureExtDisp();cfg.extDisplay.touchEnabled=this.checked;markDirty()">
+        </div>
+      </div>
+
+      <div class="card" style="font-size:12.5px;color:var(--muted);line-height:1.6;">
+        <b style="color:var(--text);">💡 Hướng dẫn để kéo thả tab qua lại như cắm dây HDMI thật:</b><br>
+        1. Nếu laptop chưa có màn hình thứ 2, hãy cài driver màn hình ảo chuẩn nguồn mở <b>Virtual Display Driver (IDD)</b> (ví dụ <code>Virtual-Display-Driver</code> / <code>IddSampleDriver</code>).<br>
+        2. Bấm <b>⚙ Mở Windows Display Settings</b> ở trên → ở mục <i>Multiple displays</i> chọn <b>Extend these displays (Mở rộng màn hình)</b> và kéo vị trí màn hình 2 sang trái/phải tùy bàn làm việc.<br>
+        3. Bật công tắc <b>Màn hình phụ mở rộng</b> ở trên rồi bấm <b>Lưu (Save)</b> → kéo tab Chrome/Discord sang màn hình 2 là hiện ngay trên điện thoại!
       </div>
     </section>
 
@@ -1220,6 +1291,23 @@ function syncFormInputs() {
   document.getElementById('dvRotate').checked = !!cfg.device.autoRotatePages;
   document.getElementById('dvRotateSec').value = cfg.device.rotateEverySec || 15;
   document.getElementById('dvBackSec').value = cfg.device.backHomeSec || 0;
+
+  ensureExtDisp();
+  const edEn = document.getElementById('edEnabled');
+  if (edEn) edEn.checked = !!cfg.extDisplay.enabled;
+  const edMaxW = document.getElementById('edMaxW');
+  if (edMaxW) edMaxW.value = String(cfg.extDisplay.maxWidth || 1280);
+  const edFps = document.getElementById('edFps');
+  if (edFps) {
+    const fv = Math.max(60, Math.min(144, Number(cfg.extDisplay.fps) || 60));
+    edFps.value = fv;
+    document.getElementById('edFpsVal').textContent = fv;
+  }
+  const edQual = document.getElementById('edQual');
+  if (edQual) { edQual.value = cfg.extDisplay.quality || 72; document.getElementById('edQualVal').textContent = cfg.extDisplay.quality || 72; }
+  const edTouch = document.getElementById('edTouch');
+  if (edTouch) edTouch.checked = cfg.extDisplay.touchEnabled !== false;
+  updateExtDispBadge();
 
   document.getElementById('sysListen').value = cfg.listen || ':5353';
   document.getElementById('sysPoll').value = cfg.poll_interval_ms || 1500;
@@ -2233,6 +2321,68 @@ async function importPresetJson(inputEl) {
     toast('Không nhập được Preset: ' + e.message);
   }
   inputEl.value = '';
+}
+
+function ensureExtDisp() {
+  if (!cfg) return;
+  if (!cfg.extDisplay) {
+    cfg.extDisplay = { enabled: false, monitorIndex: -1, fps: 60, quality: 72, maxWidth: 1280, touchEnabled: true };
+  }
+}
+
+function setExtFps(v) {
+  ensureExtDisp();
+  cfg.extDisplay.fps = v;
+  const el = document.getElementById('edFps');
+  if (el) el.value = v;
+  const lbl = document.getElementById('edFpsVal');
+  if (lbl) lbl.textContent = v;
+  markDirty();
+}
+
+function updateExtDispBadge() {
+  const b = document.getElementById('nbExtDisp');
+  if (b && cfg && cfg.extDisplay) {
+    b.textContent = cfg.extDisplay.enabled ? 'HDMI ON' : 'Off';
+    b.style.color = cfg.extDisplay.enabled ? 'var(--accent)' : '';
+  }
+}
+
+async function refreshExtDisplayMonitors() {
+  const sel = document.getElementById('edMonitorIdx');
+  const banner = document.getElementById('edDriverBanner');
+  if (!sel) return;
+  try {
+    const res = await fetch('/api/local/extdisplay/monitors');
+    const d = await res.json();
+    const mons = d.monitors || [];
+    const drv = d.driver || {};
+    ensureExtDisp();
+    const curVal = cfg.extDisplay.monitorIndex != null ? cfg.extDisplay.monitorIndex : -1;
+    sel.innerHTML = '<option value="-1">Tự động chọn Màn hình phụ mở rộng (' + mons.length + ' màn hình phát hiện)</option>' +
+      mons.map(m => '<option value="' + m.index + '">' + esc(m.name) + '</option>').join('');
+    sel.value = String(curVal);
+    if (banner) {
+      if (mons.length >= 2) {
+        banner.style.borderColor = 'rgba(34,197,94,0.45)';
+        banner.style.background = 'rgba(34,197,94,0.12)';
+        banner.innerHTML = '✅ <b>Đã phát hiện ' + mons.length + ' màn hình Windows!</b> Bạn có thể bật chế độ Màn hình phụ ngay để kéo tab qua lại như cắm dây HDMI.' + (drv.installed ? ' (Driver: ' + esc(drv.name) + ')' : '');
+      } else if (drv.installed) {
+        banner.innerHTML = 'ℹ️ Đã có Virtual Display Driver (<b>' + esc(drv.name) + '</b>) nhưng hiện mới thấy 1 màn hình. Bấm <b>Mở Windows Display Settings</b> → chọn <b>Extend these displays</b>.';
+      } else {
+        banner.style.borderColor = 'rgba(245,158,11,0.45)';
+        banner.style.background = 'rgba(245,158,11,0.10)';
+        banner.innerHTML = '⚠️ Hiện Windows chỉ có 1 màn hình chính. Bạn vẫn có thể phản chiếu màn chính ngay, hoặc cài <b>Virtual Display Driver (IDD)</b> để tạo màn hình thứ 2 kéo tab độc lập như cắm dây HDMI.';
+      }
+    }
+  } catch (e) {
+    if (banner) banner.textContent = 'Không quét được màn hình: ' + e.message;
+  }
+}
+
+async function openWinDisplaySettings() {
+  await fetch('/api/local/extdisplay/open-settings', { method: 'POST' });
+  toast('Đã mở Windows Display Settings!');
 }
 
 initApp();
