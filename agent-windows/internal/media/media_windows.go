@@ -184,19 +184,39 @@ public class WinVol {
 	_ = cmd.Run()
 }
 
+const psWinRTAwaitHelper = `
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+  $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation` + "`" + `1'
+})[0]
+function AwaitOp($WinRtTask, $ResultType) {
+  if ($null -eq $WinRtTask) { return $null }
+  $netTask = $asTaskGeneric.MakeGenericMethod($ResultType).Invoke($null, @($WinRtTask))
+  $null = $netTask.Wait(2500)
+  if ($netTask.IsCompleted -and -not $netTask.IsFaulted) { return $netTask.Result }
+  return $null
+}
+`
+
 func seekWindowsSMTC(deltaSec int) {
-	ps := fmt.Sprintf(`
+	ps := psWinRTAwaitHelper + fmt.Sprintf(`
 $ErrorActionPreference = 'SilentlyContinue'
 [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
-$mgr = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync().GetAwaiter().GetResult()
-$s = $mgr.GetCurrentSession()
+$mgr = AwaitOp ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+if ($null -eq $mgr) { exit 0 }
+$s = $null
+foreach ($cand in $mgr.GetSessions()) {
+  $pb = $cand.GetPlaybackInfo()
+  if ($pb -and $pb.PlaybackStatus -eq 4) { $s = $cand; break }
+}
+if ($null -eq $s) { $s = $mgr.GetCurrentSession() }
 if ($null -eq $s) { exit 0 }
 $tl = $s.GetTimelineProperties()
 if ($null -eq $tl) { exit 0 }
 $cur = $tl.Position.Ticks
 $delta = [TimeSpan]::FromSeconds(%d).Ticks
 $next = [Math]::Max($tl.StartTime.Ticks, [Math]::Min($tl.EndTime.Ticks, $cur + $delta))
-$null = $s.TryChangePlaybackPositionAsync([long]$next).GetAwaiter().GetResult()
+$null = AwaitOp ($s.TryChangePlaybackPositionAsync([long]$next)) ([bool])
 `, deltaSec)
 	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
 	desktop.HideCommandWindow(cmd)
@@ -210,22 +230,31 @@ func tapKey(vk byte) {
 }
 
 func queryWindowsSMTC(ctx context.Context, skipArtForKey string) State {
-	tctx, cancel := context.WithTimeout(ctx, 3200*time.Millisecond)
+	tctx, cancel := context.WithTimeout(ctx, 4000*time.Millisecond)
 	defer cancel()
 
-	// Escape single quotes for PowerShell literal
 	safeSkip := strings.ReplaceAll(skipArtForKey, "'", "''")
 
-	// PowerShell WinRT SMTC query with UTF-8 output + thumbnail JPEG extraction (only when track changes).
-	ps := fmt.Sprintf(`
+	// Windows PowerShell 5.1 compatible WinRT SMTC query with AsTask awaiter + smart active session picker + thumbnail JPEG.
+	ps := psWinRTAwaitHelper + fmt.Sprintf(`
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'SilentlyContinue'
 [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+[void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
+[void][Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
 [void][Windows.Storage.Streams.DataReader,Windows.Storage.Streams,ContentType=WindowsRuntime]
-$mgr = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync().GetAwaiter().GetResult()
-$s = $mgr.GetCurrentSession()
+$mgr = AwaitOp ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+if ($null -eq $mgr) { Write-Output '{"volume":-1}'; exit 0 }
+$sessions = @($mgr.GetSessions())
+$s = $null
+foreach ($cand in $sessions) {
+  $pb0 = $cand.GetPlaybackInfo()
+  if ($pb0 -and $pb0.PlaybackStatus -eq 4) { $s = $cand; break }
+}
+if ($null -eq $s) { $s = $mgr.GetCurrentSession() }
+if ($null -eq $s -and $sessions.Count -gt 0) { $s = $sessions[0] }
 if ($null -eq $s) { Write-Output '{"volume":-1}'; exit 0 }
-$p = $s.TryGetMediaPropertiesAsync().GetAwaiter().GetResult()
+$p = AwaitOp ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
 $pb = $s.GetPlaybackInfo()
 $tl = $s.GetTimelineProperties()
 $posSec = if ($tl) { [int64][Math]::Max(0, [Math]::Floor($tl.Position.TotalSeconds)) } else { 0 }
@@ -239,11 +268,11 @@ $artKey = ($title + '|' + $artist).Trim()
 $artB64 = ""
 if ($p -and $p.Thumbnail -and $artKey -ne '' -and $artKey -ne '%s') {
   try {
-    $stream = $p.Thumbnail.OpenReadAsync().GetAwaiter().GetResult()
+    $stream = AwaitOp ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
     if ($stream -and $stream.Size -gt 0 -and $stream.Size -lt 5242880) {
       $size = [uint32]$stream.Size
       $reader = New-Object Windows.Storage.Streams.DataReader($stream.GetInputStreamAt(0))
-      $null = $reader.LoadAsync($size).GetAwaiter().GetResult()
+      $null = AwaitOp ($reader.LoadAsync($size)) ([uint32])
       $bytes = New-Object byte[] $size
       $reader.ReadBytes($bytes)
       $reader.Dispose()
