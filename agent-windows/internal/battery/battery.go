@@ -31,10 +31,10 @@ type RawNode struct {
 }
 
 var (
-	reHeadphones = regexp.MustCompile(`(?i)buds|airpods|headphone|headset|earbud|earphone|tai nghe|\bwh-|\bwf-|jabra|bose|beats|sennheiser|soundcore|\bqc\d|xm\d|arctis|hyperx cloud|blackshark|barracuda|kraken|nari|kaira|opus|cetra|delta|pelta|edifier|marshall|soundpeats|baseus|anker|linkbuds|momentum|major iv|major v|space q|life q`)
-	reMouse      = regexp.MustCompile(`(?i)mouse|chuột|mx master|mx anywhere|pebble|trackball|trackpad|\bm\d{3}\b|g\d{3}\b|pro x superlight|superlight|lightsync|basilisk|viper|deathadder|naga|orochi|cobra|lancehead|mamba|gladius|harpe|keris|chakram|aerox|rival|prime|pulsefire|model o|model d|pulsar|lamzu|atk|vxe|dragonfly`)
-	reKeyboard   = regexp.MustCompile(`(?i)keyboard|bàn phím|keys|\bk\d{3}\b|mx mechanical|craft|magic keyboard|blackwidow|huntsman|deathstalker|ornata|tartarus|azoth|falchion|strix scope|keychron|nuphy|akko|aula|ajazz|rk\d{2,3}`)
-	reController = regexp.MustCompile(`(?i)controller|gamepad|tay cầm|xbox|dualsense|dualshock|wireless controller|joy-con|pro controller|8bitdo|flydigi|gamesir`)
+	reHeadphones = regexp.MustCompile(`(?i)buds|airpods|headphone|headset|earbud|earphone|tai nghe|realfit|hands-free|audio|\bwh-|\bwf-|jabra|bose|beats|sennheiser|soundcore|\bqc\d|xm\d|arctis|hyperx|blackshark|barracuda|kraken|nari|kaira|opus|cetra|delta|pelta|edifier|marshall|soundpeats|baseus|anker|linkbuds|momentum|major iv|major v|space q|life q|moondrop|qcy|haylou|kz |tronsmart`)
+	reMouse      = regexp.MustCompile(`(?i)mouse|chuột|mchose|mx master|mx anywhere|pebble|trackball|trackpad|\bm\d{3}\b|g\d{3}\b|pro x superlight|superlight|lightsync|basilisk|viper|deathadder|naga|orochi|cobra|lancehead|mamba|gladius|harpe|keris|chakram|aerox|rival|prime|pulsefire|model o|model d|pulsar|lamzu|atk|vxe|vgn|dragonfly|zaopin|rapoo|dareu|fantech|scryox|incotte|wlmouse`)
+	reKeyboard   = regexp.MustCompile(`(?i)keyboard|bàn phím|keys|\bk\d{3}\b|mx mechanical|craft|magic keyboard|blackwidow|huntsman|deathstalker|ornata|tartarus|azoth|falchion|strix scope|keychron|nuphy|akko|aula|ajazz|rk\d{2,3}|monsgeek|leobog|rainy|wobkey|wooting|drunkdeer|epomaker|cidoo|xinmeng|langtu|nova75|f75|f99`)
+	reController = regexp.MustCompile(`(?i)controller|gamepad|tay cầm|xbox|dualsense|dualshock|wireless controller|joy-con|pro controller|8bitdo|flydigi|gamesir|gulikit|machenike|easysmx|vader|apex`)
 	reBtAddr     = regexp.MustCompile(`(?i)(?:DEV_|&|_)([0-9A-F]{12})(?:_C[0-9A-F]{8}|\\|$)`)
 )
 

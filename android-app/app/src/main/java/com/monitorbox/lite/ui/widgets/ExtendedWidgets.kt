@@ -183,7 +183,10 @@ fun ExtendedWidgetRouter(
         "cpu_clock" -> SimpleMetricCard(
             title = "XUNG NHỊP CPU",
             value = if (isConnected && metrics.cpuMaxFreqGhz > 0) String.format(Locale.US, "%.2f GHz", metrics.cpuFreqGhz) else "—",
-            sub = if (isConnected && metrics.cpuMaxFreqGhz > 0) String.format(Locale.US, "Tối đa %.1f GHz · %d%%", metrics.cpuMaxFreqGhz, metrics.cpuPercent.toInt()) else "Chưa kết nối",
+            sub = if (isConnected && metrics.cpuMaxFreqGhz > 0) buildString {
+                append(String.format(Locale.US, "Tối đa %.1f GHz · %d%%", metrics.cpuMaxFreqGhz, metrics.cpuPercent.toInt()))
+                if (metrics.cpuTempC > 0) append(" · ${metrics.cpuTempC.toInt()}°C")
+            } else "Chưa kết nối",
             pct = if (isConnected && metrics.cpuMaxFreqGhz > 0) (metrics.cpuFreqGhz / metrics.cpuMaxFreqGhz).toFloat() else 0f,
             accent = parseHexColor(customCol, AccentTeal),
             cardColor = cardColor,
@@ -220,9 +223,9 @@ fun ExtendedWidgetRouter(
             val score = if (!isConnected) 0 else (100 - (metrics.cpuPercent * 0.25 + metrics.ramPercent * 0.25 + (metrics.cpuTempC - 45).coerceAtLeast(0.0) * 0.5)).toInt().coerceIn(20, 100)
             val statusTxt = when {
                 !isConnected -> "Chờ kết nối"
-                score >= 80 -> "Rất ổn định"
-                score >= 60 -> "Hoạt động bình thường"
-                else -> "Đang tải cao"
+                score >= 80 -> "Rất ổn định" + if (metrics.cpuTempC > 0) " · CPU ${metrics.cpuTempC.toInt()}°C" else ""
+                score >= 60 -> "Bình thường" + if (metrics.cpuTempC > 0) " · CPU ${metrics.cpuTempC.toInt()}°C" else ""
+                else -> "Đang tải cao" + if (metrics.cpuTempC > 0) " · CPU ${metrics.cpuTempC.toInt()}°C" else ""
             }
             SimpleMetricCard(
                 title = "SỨC KHỎE MÁY TÍNH",

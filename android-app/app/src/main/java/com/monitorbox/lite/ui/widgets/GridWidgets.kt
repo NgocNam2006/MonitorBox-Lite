@@ -858,14 +858,39 @@ fun MetricWidgetTile(
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalArrangement = Arrangement.Top
             ) {
-                Text(
-                    text = label.uppercase(),
-                    color = accent,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp,
-                    maxLines = 1
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = label.uppercase(),
+                        color = accent,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp,
+                        maxLines = 1
+                    )
+                    val tempVal = when (kind) {
+                        "cpu" -> metrics.cpuTempC
+                        "gpu" -> metrics.gpuTempC
+                        else -> 0.0
+                    }
+                    if (isConnected && tempVal > 0.0) {
+                        val tempCol = when {
+                            tempVal >= 82.0 -> AccentRed
+                            tempVal >= 72.0 -> AccentAmber
+                            else -> TextPrimary.copy(alpha = 0.85f)
+                        }
+                        Text(
+                            text = "${tempVal.toInt()}°C",
+                            color = tempCol,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(2.dp))
 
                 if (!isConnected) {
@@ -890,7 +915,16 @@ fun MetricWidgetTile(
                         maxLines = 1
                     )
                     val cleanSub = when (kind) {
-                        "cpu" -> metrics.cpuName.ifBlank { subVal }
+                        "cpu" -> buildString {
+                            if (metrics.cpuTempC > 0) append("${metrics.cpuTempC.toInt()}°C")
+                            if (metrics.cpuName.isNotBlank()) {
+                                if (isNotEmpty()) append(" · ")
+                                append(metrics.cpuName)
+                            } else if (metrics.cpuMaxFreqGhz > 0) {
+                                if (isNotEmpty()) append(" · ")
+                                append(String.format(Locale.US, "%.1f/%.1f GHz", metrics.cpuFreqGhz, metrics.cpuMaxFreqGhz))
+                            }
+                        }.ifBlank { subVal }
                         "gpu" -> buildString {
                             if (metrics.gpuTempC > 0) append("${metrics.gpuTempC.toInt()}°C")
                             if (metrics.gpuMaxFreqGhz > 0) {

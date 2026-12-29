@@ -414,6 +414,14 @@ fun GaugeWidgetTile(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (isConnected) "${valuePct.toInt()}%" else "—", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text(label, color = accent, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                val gaugeTemp = when (kind) {
+                    "cpu" -> metrics.cpuTempC
+                    "gpu" -> metrics.gpuTempC
+                    else -> 0.0
+                }
+                if (isConnected && gaugeTemp > 0.0) {
+                    Text("${gaugeTemp.toInt()}°C", color = TextMuted, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
@@ -454,8 +462,15 @@ fun ChartWidgetTile(
         Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("BIỂU ĐỒ $label", color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                val lastM = history.lastOrNull()
+                val tempSuffix = when {
+                    !isConnected || lastM == null -> ""
+                    kind == "cpu" && lastM.cpuTempC > 0 -> " · ${lastM.cpuTempC.toInt()}°C"
+                    kind == "gpu" && lastM.gpuTempC > 0 -> " · ${lastM.gpuTempC.toInt()}°C"
+                    else -> ""
+                }
                 Text(
-                    text = if (!isConnected) "—" else if (kind == "ping") "${curVal.toInt()} ms" else "${curVal.toInt()}%",
+                    text = if (!isConnected) "—" else if (kind == "ping") "${curVal.toInt()} ms" else "${curVal.toInt()}%$tempSuffix",
                     color = TextPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold

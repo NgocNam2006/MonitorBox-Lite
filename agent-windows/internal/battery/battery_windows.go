@@ -3,6 +3,7 @@
 package battery
 
 import (
+	"context"
 	"encoding/binary"
 	"fmt"
 	"os/exec"
@@ -232,16 +233,62 @@ func (r *Reader) refreshPeripherals() {
 		}
 	}
 
-	// Source A: Windows Bluetooth & PnP Battery SetupAPI
+	// Source A: Windows Bluetooth & PnP Battery SetupAPI (instant, <20ms)
 	addUnique(readSetupAPIBatteries())
-	// Source B: USB HID Logitech HID++ 2.0, Razer Wireless, SONiX 2.4GHz
+	// Source A2: XInput wireless controllers (Xbox / 2.4GHz XInput gamepads, <1ms)
+	addUnique(readXInputBatteries())
+	// Publish SetupAPI + XInput results immediately so UI never waits for slower HID/PowerShell scans
+	if len(combined) > 0 {
+		r.mu.Lock()
+		r.cachedPerip = append([]DeviceBattery(nil), combined...)
+		r.mu.Unlock()
+	}
+
+	// Source B: USB HID Logitech HID++ 2.0, Razer Wireless, SONiX 2.4GHz, Standard HID Battery
 	addUnique(readUSBHidBatteries())
-	// Source C: PowerShell Get-PnpDeviceProperty + WinRT Bluetooth fallback (catches BLE peripherals missed by SetupAPI)
+	// Source C: PowerShell Get-PnpDeviceProperty fallback (with strict timeout)
 	addUnique(readPnpBatteryFallback())
 
 	r.mu.Lock()
 	r.cachedPerip = combined
 	r.mu.Unlock()
+}
+
+type xinputBatteryInfo struct {
+	BatteryType  byte
+	BatteryLevel byte
+}
+
+var (
+	xinputDll            = syscall.NewLazyDLL("xinput1_4.dll")
+	procXInputGetBattery = xinputDll.NewProc("XInputGetBatteryInformation")
+)
+
+func readXInputBatteries() []DeviceBattery {
+	if err := xinputDll.Load(); err != nil {
+		return nil
+	}
+	var out []DeviceBattery
+	for idx := uintptr(0); idx < 4; idx++ {
+		var bi xinputBatteryInfo
+		// BATTERY_DEVTYPE_GAMEPAD = 0
+		ret, _, _ := procXInputGetBattery.Call(idx, 0, uintptr(unsafe.Pointer(&bi)))
+		if ret != 0 {
+			continue
+		}
+		// 0 = disconnected, 1 = wired (no battery needed), 2 = alkaline, 3 = nimh
+		if bi.BatteryType != 2 && bi.BatteryType != 3 {
+			continue
+		}
+		lvl := map[byte]int{0: 10, 1: 35, 2: 70, 3: 100}[bi.BatteryLevel]
+		out = append(out, DeviceBattery{
+			ID:    fmt.Sprintf("xinput-%d", idx),
+			Name:  fmt.Sprintf("Tay cầm Xbox #%d", idx+1),
+			Level: lvl,
+			Kind:  "controller",
+		})
+	}
+	return out
 }
 
 /* ==================== SOURCE A: WINDOWS SETUPAPI BLUETOOTH / PNP ==================== */
@@ -343,7 +390,9 @@ foreach ($d in $devs) {
   }
 }
 `
-	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
 	desktop.HideCommandWindow(cmd)
 	out, err := cmd.Output()
 	if err != nil {
@@ -445,9 +494,9 @@ func readUSBHidBatteries() []DeviceBattery {
 		}
 	}
 
-	// 4. Standard HID Battery / Generic Device BatteryStrength (UsagePage 0x85 or 0x06) for 2.4GHz dongles
+	// 4. Standard HID Battery / Generic Device BatteryStrength (strictly filter UsagePage 0x85 or 0x06 to prevent blocking)
 	for _, dev := range ifaces {
-		if dev.featLen < 2 {
+		if dev.featLen < 2 || (dev.usagePage != 0x85 && dev.usagePage != 0x06) {
 			continue
 		}
 		if d, ok := queryStandardHidBattery(dev); ok {
