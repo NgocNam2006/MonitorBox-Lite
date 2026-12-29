@@ -45,9 +45,15 @@ func (e *Executor) Trigger(ctx context.Context, id string) error {
 		return turnScreenOff()
 	case "sleep":
 		return sleepWorkstation()
+	case "macro":
+		return sendHotkeyCombo(action.Target)
 	default:
 		return fmt.Errorf("unsupported action type: %s", action.Type)
 	}
+}
+
+func (e *Executor) TriggerMacro(combo string) error {
+	return sendHotkeyCombo(combo)
 }
 
 func (e *Executor) RunPowerAction(action string) error {

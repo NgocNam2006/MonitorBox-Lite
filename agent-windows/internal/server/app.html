@@ -334,6 +334,9 @@
     </div>
   </div>
   <div class="top-actions">
+    <button class="btn btn-sm" onclick="exportPresetJson()" title="Xuất bố cục ra file .json">💾 Xuất Preset</button>
+    <input type="file" id="presetFileInput" accept=".json,application/json" style="display:none" onchange="importPresetJson(this)">
+    <button class="btn btn-sm" onclick="document.getElementById('presetFileInput').click()" title="Nhập bố cục từ file .json">📂 Nhập</button>
     <button class="btn btn-ota" id="otaTopBtn" onclick="openOtaModal()">🔄 Cập nhật OTA<span class="ota-dot"></span></button>
     <button class="btn" onclick="openCurrentPageOnPhone()">Mở trên điện thoại</button>
     <button class="btn" onclick="revertConfig()">Hoàn tác</button>
@@ -625,11 +628,13 @@
       <h1 class="sec-title">Display & Appearance</h1>
       <p class="sec-desc">Tùy chỉnh phong cách nền, màu nhấn chủ đạo, độ bo góc và khoảng cách giữa các thẻ trên điện thoại (màn hình điện thoại luôn cố định nằm ngang).</p>
       <div class="card">
-        <label>Chủ đề nền (Theme)</label>
+        <label>Chủ đề giao diện (Theme Presets — chuyển 1 chạm)</label>
         <select id="apTheme" onchange="cfg.appearance.theme=this.value;markDirty()">
-          <option value="oled">Pure OLED Black (Đen sâu tiết kiệm pin)</option>
-          <option value="slate">Deep Slate (Xám xanh hiện đại)</option>
-          <option value="dark">Carbon Dark</option>
+          <option value="oled">🌌 Pure OLED Black (Đen sâu tiết kiệm pin & kính mờ)</option>
+          <option value="slate">🧊 Deep Slate (Xám xanh hiện đại)</option>
+          <option value="cyber">⚡ Cyber Neon (Viền phát sáng mạnh phong cách Gaming)</option>
+          <option value="acrylic">🪟 Minimal Acrylic (Kính mờ sáng nhẹ tối giản kiểu Apple)</option>
+          <option value="retro">📟 Retro Matrix (Phong cách LED xanh cổ điển)</option>
         </select>
 
         <label>Màu nhấn chủ đạo (Accent colour)</label>
@@ -644,12 +649,37 @@
         <label>Độ đậm nền thẻ (Widget background fill): <b id="apBgVal">85</b>%</label>
         <input type="range" id="apBg" min="40" max="100" oninput="cfg.appearance.bgOpacity=Number(this.value);document.getElementById('apBgVal').textContent=this.value;markDirty()">
 
+        <label style="margin-top:14px;">🖼️ Hình nền toàn màn hình điện thoại (Ảnh / GIF URL hoặc tải lên)</label>
+        <div class="row">
+          <input type="text" id="apWallpaper" placeholder="Để trống = nền mặc định theo Theme" oninput="cfg.appearance.wallpaperUrl=this.value;markDirty()">
+          <input type="file" id="wpFileInput" accept="image/*" style="display:none" onchange="uploadWallpaperFile(this)">
+          <button class="btn btn-sm" type="button" onclick="document.getElementById('wpFileInput').click()">📁 Tải ảnh/GIF</button>
+          <button class="btn btn-sm" type="button" onclick="cfg.appearance.wallpaperUrl='';document.getElementById('apWallpaper').value='';markDirty()">Xóa</button>
+        </div>
+        <label>Độ làm tối hình nền (chống chói chữ): <b id="apWpDimVal">45</b>%</label>
+        <input type="range" id="apWpDim" min="0" max="90" oninput="cfg.appearance.wallpaperDim=Number(this.value);document.getElementById('apWpDimVal').textContent=this.value;markDirty()">
+
+        <label>✨ Hiệu ứng chuyển trang khi vuốt ngang</label>
+        <select id="apTransition" onchange="cfg.appearance.pageTransition=this.value;markDirty()">
+          <option value="slide">Trượt mượt (Slide mặc định)</option>
+          <option value="fade">Mờ dần (Fade)</option>
+          <option value="zoom">Thu phóng nhẹ (Zoom Depth)</option>
+        </select>
+
         <div class="switch-line" style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
           <div>
             <b>✨ Hiệu ứng chuyển động & phát sáng Widget</b>
-            <div style="font-size:12px;color:var(--muted);">Bật/tắt hiệu ứng viền phát sáng nhẹ và chuyển động mượt trên các thẻ widget (mặc định bật).</div>
+            <div style="font-size:12px;color:var(--muted);">Bật/tắt hiệu ứng viền phát sáng và chuyển động mượt trên các thẻ widget (mặc định bật).</div>
           </div>
           <input type="checkbox" id="apEffects" onchange="cfg.appearance.widgetEffects=this.checked;markDirty()">
+        </div>
+
+        <div class="switch-line">
+          <div>
+            <b>🔔 Cảnh báo thông minh (Alert Glow)</b>
+            <div style="font-size:12px;color:var(--muted);">Tự động nhấp nháy viền đỏ nhẹ khi CPU/GPU nóng &gt; 85°C hoặc pin thiết bị &lt; 15%.</div>
+          </div>
+          <input type="checkbox" id="apAlertGlow" onchange="cfg.appearance.alertGlow=this.checked;markDirty()">
         </div>
 
         <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:12px;">
@@ -685,8 +715,15 @@
       <p class="sec-desc">Làm dịu độ sáng giao diện màn hình phụ vào ban đêm để không gây chói mắt trên bàn làm việc.</p>
       <div class="card">
         <div class="switch-line">
-          <span>Bật chế độ Ban đêm (Night mode)</span>
+          <span>Bật chế độ Ban đêm ngay lập tức (Night mode)</span>
           <input type="checkbox" id="dvNight" onchange="cfg.device.nightMode=this.checked;updateBadges();markDirty()">
+        </div>
+        <div class="switch-line">
+          <div>
+            <b>😴 Tự động bật theo khung giờ (Auto Night Stand)</b>
+            <div style="font-size:12px;color:var(--muted);">Tự động giảm độ sáng vào ban đêm theo giờ bắt đầu / kết thúc bên dưới.</div>
+          </div>
+          <input type="checkbox" id="dvAutoNight" onchange="cfg.device.autoNightSchedule=this.checked;markDirty()">
         </div>
         <div class="grid-2" style="margin-top:8px;">
           <div>
@@ -961,7 +998,15 @@ const CATALOG = [
   { type: 'quick_lock', cat: 'Control Deck', icon: '🔒', name: 'Khóa nhanh PC', desc: 'Nút riêng khóa màn hình Windows (chạm 2 lần xác nhận)', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
   { type: 'quick_sleep', cat: 'Control Deck', icon: '🌙', name: 'Ngủ máy PC', desc: 'Nút riêng đưa máy tính vào chế độ Sleep', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
   { type: 'screen_off', cat: 'Control Deck', icon: '🖥️', name: 'Tắt màn hình PC', desc: 'Nút riêng tắt màn hình laptop/PC tiết kiệm điện', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
-  { type: 'flashlight_btn', cat: 'Productivity', icon: '🔦', name: 'Đèn bàn màn hình', desc: 'Bật/tắt nền trắng sáng tối đa làm đèn bàn', w: 3, h: 2, minW: 2, minH: 2, defaults: {} }
+  { type: 'flashlight_btn', cat: 'Productivity', icon: '🔦', name: 'Đèn bàn màn hình', desc: 'Bật/tắt nền trắng sáng tối đa làm đèn bàn', w: 3, h: 2, minW: 2, minH: 2, defaults: {} },
+  { type: 'gaming_hud', cat: 'Hardware', icon: '🎮', name: 'Gaming HUD & Nhiệt độ', desc: 'Bảng tải CPU/GPU, nhiệt độ cảnh báo nóng & phím tắt Gaming', w: 4, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'app_mixer', cat: 'Control Deck', icon: '🎚️', name: 'Âm lượng từng App', desc: 'Kéo âm lượng riêng từng ứng dụng đang phát trên Windows', w: 4, h: 3, minW: 3, minH: 2, defaults: {} },
+  { type: 'clipboard', cat: 'Productivity', icon: '📋', name: 'Clipboard PC ↔ ĐT', desc: 'Xem & đồng bộ nhanh nội dung copy 2 chiều giữa PC và Điện thoại', w: 4, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'macro_pad', cat: 'Control Deck', icon: '⌨️', name: 'Bàn phím Macro', desc: 'Gửi tổ hợp phím Windows (Ctrl+Shift+M, Win+Shift+S, Alt+Tab...)', w: 4, h: 2, minW: 3, minH: 2, defaults: { macros: 'Mute Mic=Ctrl+Shift+M,Chụp ảnh=Win+Shift+S,Đổi cửa sổ=Alt+Tab,Thu nhỏ=Win+D' } },
+  { type: 'forecast_5d', cat: 'Time', icon: '🗓️', name: 'Dự báo 5 ngày & Âm lịch', desc: 'Dự báo nhiệt độ 5 ngày tới kèm ngày Âm lịch Việt Nam', w: 5, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'market_ticker', cat: 'Web & data', icon: '💹', name: 'Giá Vàng · USD · Crypto', desc: 'Theo dõi giá BTC, ETH, tỷ giá USD/VND và giá Vàng quy đổi', w: 4, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'net_info', cat: 'Hardware', icon: '📡', name: 'Mạng LAN & Tailscale', desc: 'IP mạng nội bộ, IP Tailscale, Ping 1.1.1.1 và Google 8.8.8.8', w: 4, h: 2, minW: 3, minH: 2, defaults: {} },
+  { type: 'slideshow', cat: 'Media', icon: '🎞️', name: 'Slideshow Ảnh / GIF', desc: 'Tự động chuyển mượt nhiều ảnh hoặc GIF theo chu kỳ (giây)', w: 4, h: 3, minW: 2, minH: 2, defaults: { urls: '', intervalSec: 15, fit: 'cover' } }
 ];
 
 let cfg = null;
@@ -1146,6 +1191,18 @@ function syncFormInputs() {
   document.getElementById('apBgVal').textContent = cfg.appearance.bgOpacity || 85;
   const apFx = document.getElementById('apEffects');
   if (apFx) apFx.checked = cfg.appearance.widgetEffects !== false;
+  const apAlert = document.getElementById('apAlertGlow');
+  if (apAlert) apAlert.checked = cfg.appearance.alertGlow !== false;
+  const apWp = document.getElementById('apWallpaper');
+  if (apWp) apWp.value = cfg.appearance.wallpaperUrl || '';
+  const apWpDim = document.getElementById('apWpDim');
+  if (apWpDim) {
+    const dv = cfg.appearance.wallpaperDim != null ? cfg.appearance.wallpaperDim : 45;
+    apWpDim.value = dv;
+    document.getElementById('apWpDimVal').textContent = dv;
+  }
+  const apTr = document.getElementById('apTransition');
+  if (apTr) apTr.value = cfg.appearance.pageTransition || 'slide';
   document.getElementById('apVisEnabled').checked = !!cfg.appearance.visualizerEnabled;
   document.getElementById('apVisMode').value = cfg.appearance.visualizerColorMode || 'rgb';
   document.getElementById('apVisColor').value = cfg.appearance.visualizerColor || '#2dd4bf';
@@ -1153,6 +1210,8 @@ function syncFormInputs() {
   renderAppearanceSwatches();
 
   document.getElementById('dvNight').checked = !!cfg.device.nightMode;
+  const dvAuto = document.getElementById('dvAutoNight');
+  if (dvAuto) dvAuto.checked = !!cfg.device.autoNightSchedule;
   document.getElementById('dvNightStart').value = cfg.device.nightStart || '23:00';
   document.getElementById('dvNightEnd').value = cfg.device.nightEnd || '06:30';
   document.getElementById('dvDim').value = cfg.device.nightDimPercent || 55;
@@ -1552,6 +1611,13 @@ function renderInspector() {
     html += '<label>Mục tiêu mỗi ngày (ml)</label><input type="number" min="250" max="10000" value="' + Number(w.options.goalMl || 2000) + '" oninput="setWOpt(\'goalMl\', Number(this.value)||2000)">';
   } else if (w.type === 'notes') {
     html += '<div style="color:var(--muted);font-size:12.5px;">Nội dung ghi chú chỉnh trong mục <b>📝 Ghi chú & Checklist</b> ở thanh bên trái. Trên điện thoại chạm để tick hoàn thành.</div>';
+  } else if (w.type === 'macro_pad') {
+    html += '<label>Danh sách phím tắt Macro (Nhãn=Tổ hợp phím, cách nhau dấu phẩy)</label><textarea rows="3" oninput="setWOpt(\'macros\', this.value)">' + esc(w.options.macros || 'Mute Mic=Ctrl+Shift+M,Chụp ảnh=Win+Shift+S,Đổi cửa sổ=Alt+Tab,Thu nhỏ=Win+D') + '</textarea>';
+    html += '<div style="color:var(--muted);font-size:11.5px;margin-top:4px;">Hỗ trợ: Ctrl, Shift, Alt, Win, Tab, Enter, Esc, Space, A–Z, 0–9, F1–F24.</div>';
+  } else if (w.type === 'slideshow') {
+    html += '<label>Danh sách URL ảnh / GIF (mỗi dòng 1 link)</label><textarea rows="3" id="slideUrlsInput" placeholder="https://.../1.gif&#10;https://.../2.jpg" oninput="setWOpt(\'urls\', this.value)">' + esc(w.options.urls || '') + '</textarea>';
+    html += '<div class="row" style="margin-top:6px;"><input type="file" id="slideFileInput" accept="image/*" style="display:none" onchange="uploadSlideImage(this)"><button class="btn btn-sm" type="button" onclick="document.getElementById(\'slideFileInput\').click()">📁 Thêm ảnh/GIF từ máy</button></div>';
+    html += '<label>Chuyển ảnh sau mỗi (giây)</label><input type="number" min="3" max="300" value="' + Number(w.options.intervalSec || 15) + '" oninput="setWOpt(\'intervalSec\', Number(this.value)||15)">';
   } else if (w.type === 'push') {
     html += '<label>Webhook Key (/api/push/{key})</label><input type="text" value="' + esc(w.options.key || 'demo') + '" oninput="setWOpt(\'key\', this.value, true)">';
     html += '<label>Tiêu đề thẻ</label><input type="text" value="' + esc(w.options.title || '') + '" oninput="setWOpt(\'title\', this.value)">';
@@ -2105,6 +2171,68 @@ async function applyOtaUpdate() {
     btn.textContent = '⬇ Thử tải lại';
     statusEl.innerHTML = '<span style="color:#fca5a5;">Lỗi tải cập nhật: ' + esc(e.message) + '</span>';
   }
+}
+
+async function uploadWallpaperFile(inputEl) {
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch('/api/local/upload-image', { method: 'POST', body: fd });
+  const d = await res.json();
+  if (res.ok && d.url) {
+    cfg.appearance.wallpaperUrl = d.url;
+    document.getElementById('apWallpaper').value = d.url;
+    markDirty();
+    toast('Đã tải hình nền! Bấm Lưu (Save) để áp dụng lên điện thoại.');
+  } else {
+    toast('Lỗi tải hình nền: ' + (d.error || res.status));
+  }
+}
+
+async function uploadSlideImage(inputEl) {
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch('/api/local/upload-image', { method: 'POST', body: fd });
+  const d = await res.json();
+  if (res.ok && d.url) {
+    const cur = (document.getElementById('slideUrlsInput').value || '').trim();
+    const next = cur ? (cur + '\n' + d.url) : d.url;
+    setWOpt('urls', next, true);
+    toast('Đã thêm ảnh vào Slideshow!');
+  }
+}
+
+function exportPresetJson() {
+  window.location.href = '/api/local/presets/export';
+  toast('Đang tải file cấu hình monitorbox-preset.json...');
+}
+
+async function importPresetJson(inputEl) {
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  try {
+    const txt = await file.text();
+    const res = await fetch('/api/local/presets/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: txt
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Import lỗi');
+    cfg = d;
+    savedBackup = JSON.stringify(cfg);
+    clearDirty();
+    syncFormInputs();
+    renderPagesSection();
+    renderShortcutsSection();
+    toast('Đã nhập Preset và đồng bộ lên điện thoại!');
+  } catch (e) {
+    toast('Không nhập được Preset: ' + e.message);
+  }
+  inputEl.value = '';
 }
 
 initApp();

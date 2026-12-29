@@ -66,7 +66,7 @@ type NowPlayingSettings struct {
 }
 
 type AppearanceSettings struct {
-	Theme               string `json:"theme"` // dark | slate | oled
+	Theme               string `json:"theme"` // oled | slate | cyber | acrylic | retro
 	AccentColor         string `json:"accentColor"`
 	CornerRadius        int    `json:"cornerRadius"`  // 8..32
 	WidgetSpacing       int    `json:"widgetSpacing"` // 4..20
@@ -75,17 +75,22 @@ type AppearanceSettings struct {
 	VisualizerColorMode string `json:"visualizerColorMode"` // rgb | custom
 	VisualizerColor     string `json:"visualizerColor"`
 	WidgetEffects       bool   `json:"widgetEffects"`
+	WallpaperUrl        string `json:"wallpaperUrl,omitempty"`
+	WallpaperDim        int    `json:"wallpaperDim"` // 0..90
+	PageTransition      string `json:"pageTransition"` // slide | fade | zoom
+	AlertGlow           bool   `json:"alertGlow"`
 }
 
 type DeviceSettings struct {
-	NightMode       bool   `json:"nightMode"`
-	NightStart      string `json:"nightStart"`
-	NightEnd        string `json:"nightEnd"`
-	NightDimPercent int    `json:"nightDimPercent"`
-	OledProtection  bool   `json:"oledProtection"`
-	AutoRotatePages bool   `json:"autoRotatePages"`
-	RotateEverySec  int    `json:"rotateEverySec"`
-	BackHomeSec     int    `json:"backHomeSec"`
+	NightMode         bool   `json:"nightMode"`
+	AutoNightSchedule bool   `json:"autoNightSchedule"`
+	NightStart        string `json:"nightStart"`
+	NightEnd          string `json:"nightEnd"`
+	NightDimPercent   int    `json:"nightDimPercent"`
+	OledProtection    bool   `json:"oledProtection"`
+	AutoRotatePages   bool   `json:"autoRotatePages"`
+	RotateEverySec    int    `json:"rotateEverySec"`
+	BackHomeSec       int    `json:"backHomeSec"`
 }
 
 type NoteItem struct {

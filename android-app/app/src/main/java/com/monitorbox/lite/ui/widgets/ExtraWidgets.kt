@@ -245,11 +245,18 @@ fun BatteriesWidgetTile(
     val customAccent = parseHexColor(widget.optString("color", ""), AccentGreen)
     val fxOn = LocalWidgetEffects.current
     val pulse = LocalWidgetPulse.current
+    val alertOn = LocalAlertGlow.current
+    val hasLowBattery = alertOn && isConnected && list.any { it.level in 1..15 && !it.charging }
+    val batBorder = when {
+        hasLowBattery -> AccentRed.copy(alpha = (0.45f + pulse * 0.55f).coerceIn(0.45f, 1.0f))
+        fxOn -> customAccent.copy(alpha = (0.30f + pulse * 0.45f).coerceIn(0.28f, 0.76f))
+        else -> customAccent.copy(alpha = 0.28f)
+    }
     Card(
         modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(if (fxOn) 1.5.dp else 1.dp, if (fxOn) customAccent.copy(alpha = (0.30f + pulse * 0.45f).coerceIn(0.28f, 0.76f)) else customAccent.copy(alpha = 0.28f))
+        border = BorderStroke(if (fxOn || hasLowBattery) 1.6.dp else 1.dp, batBorder)
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
             Row(

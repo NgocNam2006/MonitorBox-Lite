@@ -60,6 +60,9 @@ type Metrics struct {
 	NetDownMbps     float64          `json:"netDownMbps"`
 	NetUpMbps       float64          `json:"netUpMbps"`
 	PingMs          float64          `json:"pingMs"`
+	PingGoogleMs    float64          `json:"pingGoogleMs"`
+	LanIP           string           `json:"lanIp,omitempty"`
+	TailscaleIP     string           `json:"tailscaleIp,omitempty"`
 	UptimeSec       uint64           `json:"uptimeSec"`
 	Batteries       battery.Snapshot `json:"batteries"`
 	TopProcs        []ProcInfo       `json:"topProcs,omitempty"`
@@ -78,8 +81,11 @@ type Sampler struct {
 	hasNvidiaSMI *bool
 	lastCPUTemp  time.Time
 	cachedCPUTmp float64
-	lastPingAt   time.Time
-	cachedPingMs float64
+	lastPingAt      time.Time
+	cachedPingMs    float64
+	cachedPingGMs   float64
+	cachedLanIP     string
+	cachedTsIP      string
 	lastProcsAt  time.Time
 	cachedProcs  []ProcInfo
 	lastDisksAt  time.Time
@@ -190,7 +196,7 @@ func (s *Sampler) Sample(ctx context.Context) Metrics {
 	m.GPUVramTotalGB = gpu.vramTotalGB
 	m.GPUVramPercent = gpu.vramPercent
 
-	m.PingMs = s.samplePing()
+	m.PingMs, m.PingGoogleMs, m.LanIP, m.TailscaleIP = s.sampleNetDetails()
 	m.Batteries = s.batReader.Read()
 	m.TopProcs = s.sampleTopProcs(ctx)
 
@@ -253,44 +259,85 @@ func (s *Sampler) sampleDisksAndUptime(ctx context.Context) ([]DiskInfo, uint64)
 	return disks, up
 }
 
-func (s *Sampler) samplePing() float64 {
+func (s *Sampler) sampleNetDetails() (float64, float64, string, string) {
 	s.mu.Lock()
 	hostAddr := s.pingHost
-	if hostAddr == "" {
-		s.mu.Unlock()
-		return 0
-	}
 	if time.Since(s.lastPingAt) < 5*time.Second {
-		val := s.cachedPingMs
+		p1, p2, lan, ts := s.cachedPingMs, s.cachedPingGMs, s.cachedLanIP, s.cachedTsIP
 		s.mu.Unlock()
-		return val
+		return p1, p2, lan, ts
 	}
 	s.lastPingAt = time.Now()
-	prev := s.cachedPingMs
+	prev1, prev2 := s.cachedPingMs, s.cachedPingGMs
 	s.mu.Unlock()
 
-	target := hostAddr
-	if !strings.Contains(target, ":") {
-		target = net.JoinHostPort(hostAddr, "443")
+	dialPing := func(addr string) float64 {
+		if addr == "" {
+			return -1
+		}
+		target := addr
+		if !strings.Contains(target, ":") {
+			target = net.JoinHostPort(addr, "443")
+		}
+		start := time.Now()
+		conn, err := net.DialTimeout("tcp", target, 1200*time.Millisecond)
+		if err != nil && !strings.Contains(addr, ":") {
+			start = time.Now()
+			conn, err = net.DialTimeout("tcp", net.JoinHostPort(addr, "53"), 1200*time.Millisecond)
+		}
+		if err == nil && conn != nil {
+			ms := round1(float64(time.Since(start).Microseconds()) / 1000.0)
+			_ = conn.Close()
+			return ms
+		}
+		return -1
 	}
-	start := time.Now()
-	conn, err := net.DialTimeout("tcp", target, 1200*time.Millisecond)
-	if err != nil && !strings.Contains(hostAddr, ":") {
-		start = time.Now()
-		conn, err = net.DialTimeout("tcp", net.JoinHostPort(hostAddr, "53"), 1200*time.Millisecond)
-	}
-	ms := prev
-	if err == nil && conn != nil {
-		ms = round1(float64(time.Since(start).Microseconds()) / 1000.0)
-		_ = conn.Close()
+
+	p1 := prev1
+	if hostAddr != "" {
+		p1 = dialPing(hostAddr)
 	} else {
-		ms = -1
+		p1 = 0
+	}
+	p2 := prev2
+	p2 = dialPing("8.8.8.8")
+
+	var lanIP, tsIP string
+	if ifaces, err := net.Interfaces(); err == nil {
+		for _, iface := range ifaces {
+			if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+				continue
+			}
+			addrs, _ := iface.Addrs()
+			for _, a := range addrs {
+				ipNet, ok := a.(*net.IPNet)
+				if !ok || ipNet.IP == nil {
+					continue
+				}
+				ip4 := ipNet.IP.To4()
+				if ip4 == nil {
+					continue
+				}
+				if ip4[0] == 100 && ip4[1] >= 64 && ip4[1] <= 127 {
+					if tsIP == "" {
+						tsIP = ip4.String()
+					}
+				} else if ip4[0] == 192 && ip4[1] == 168 || ip4[0] == 10 || (ip4[0] == 172 && ip4[1] >= 16 && ip4[1] <= 31) {
+					if lanIP == "" {
+						lanIP = ip4.String()
+					}
+				}
+			}
+		}
 	}
 
 	s.mu.Lock()
-	s.cachedPingMs = ms
+	s.cachedPingMs = p1
+	s.cachedPingGMs = p2
+	s.cachedLanIP = lanIP
+	s.cachedTsIP = tsIP
 	s.mu.Unlock()
-	return ms
+	return p1, p2, lanIP, tsIP
 }
 
 func (s *Sampler) sampleTopProcs(ctx context.Context) []ProcInfo {
@@ -467,10 +514,12 @@ func (s *Sampler) sampleGPU(ctx context.Context) gpuReading {
 		}
 	}
 	if len(parts) >= 5 {
-		curMhz, _ := strconv.ParseFloat(strings.TrimSpace(parts[3]), 64)
 		maxMhz, _ := strconv.ParseFloat(strings.TrimSpace(parts[4]), 64)
-		g.freqGHz = round2(curMhz / 1000.0)
 		g.maxFreqGHz = round2(maxMhz / 1000.0)
+		if g.maxFreqGHz > 0 {
+			// Formula requested: current GPU clock = max clock * GPU usage %
+			g.freqGHz = round2(g.maxFreqGHz * (g.percent / 100.0))
+		}
 	}
 	if len(parts) >= 7 {
 		usedMiB, _ := strconv.ParseFloat(strings.TrimSpace(parts[5]), 64)

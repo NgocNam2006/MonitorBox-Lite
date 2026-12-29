@@ -147,6 +147,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/local/upload-image", s.requireLocal(s.handleLocalUploadImage))
 	mux.HandleFunc("GET /api/local/ota/check", s.requireLocal(s.handleLocalOTACheck))
 	mux.HandleFunc("POST /api/local/ota/apply", s.requireLocal(s.handleLocalOTAApply))
+	mux.HandleFunc("GET /api/local/presets/export", s.requireLocal(s.handleLocalExportPreset))
+	mux.HandleFunc("POST /api/local/presets/import", s.requireLocal(s.handleLocalImportPreset))
 	mux.HandleFunc("POST /api/local/quit", s.requireLocal(s.handleLocalQuit))
 
 	// Authenticated Tailscale / Android / Webhook APIs
@@ -155,6 +157,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/ws", s.requireAuth(s.handleWS))
 	mux.HandleFunc("POST /api/media/command", s.requireAuth(s.handleMediaCommand))
 	mux.HandleFunc("POST /api/deck/trigger/{id}", s.requireAuth(s.handleDeckTrigger))
+	mux.HandleFunc("POST /api/macro", s.requireAuth(s.handleTriggerMacro))
+	mux.HandleFunc("GET /api/clipboard", s.requireAuth(s.handleGetClipboard))
+	mux.HandleFunc("POST /api/clipboard", s.requireAuth(s.handleSetClipboard))
+	mux.HandleFunc("GET /api/audio/apps", s.requireAuth(s.handleGetAppVolumes))
+	mux.HandleFunc("POST /api/audio/app-volume", s.requireAuth(s.handleSetAppVolume))
+	mux.HandleFunc("GET /api/market", s.requireAuth(s.handleGetMarket))
 	mux.HandleFunc("POST /api/power/{action}", s.requireAuth(s.handlePowerAction))
 	mux.HandleFunc("POST /api/notes/toggle/{id}", s.requireAuth(s.handleNoteToggle))
 	mux.HandleFunc("POST /api/notify", s.requireAuth(s.handleNotify))
@@ -213,6 +221,52 @@ func (s *Server) StartLoops(ctx context.Context) {
 					s.Broadcast("audio_spectrum", snap)
 					wasActive = snap.Active
 				}
+			}
+		}
+	}()
+
+	// v2.4.0 lightweight background loop: Clipboard sync (2.5s), App Volumes (6s), Market Ticker (5m)
+	go func() {
+		clipTick := time.NewTicker(2500 * time.Millisecond)
+		appTick := time.NewTicker(6 * time.Second)
+		mktTick := time.NewTicker(60 * time.Second)
+		defer clipTick.Stop()
+		defer appTick.Stop()
+		defer mktTick.Stop()
+		lastClip := ""
+		sentMarketOnce := false
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-clipTick.C:
+				if s.ClientCount() == 0 {
+					continue
+				}
+				txt := readWindowsClipboard()
+				if txt != lastClip {
+					lastClip = txt
+					s.Broadcast("clipboard", map[string]string{"text": txt})
+				}
+			case <-appTick.C:
+				if s.ClientCount() == 0 {
+					continue
+				}
+				apps := getAppAudioCached(ctx, false)
+				s.Broadcast("app_volumes", map[string]any{"apps": apps})
+				if !sentMarketOnce {
+					sentMarketOnce = true
+					go func() {
+						m := fetchMarketCached(context.Background())
+						s.Broadcast("market", m)
+					}()
+				}
+			case <-mktTick.C:
+				if s.ClientCount() == 0 {
+					continue
+				}
+				m := fetchMarketCached(ctx)
+				s.Broadcast("market", m)
 			}
 		}
 	}()

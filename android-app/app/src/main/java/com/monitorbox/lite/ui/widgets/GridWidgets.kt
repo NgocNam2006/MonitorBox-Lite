@@ -1,5 +1,6 @@
 package com.monitorbox.lite.ui.widgets
 
+import android.graphics.Bitmap
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -7,10 +8,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -386,7 +390,9 @@ fun MediaWidgetTile(
 
     val active = resolveActiveMedia(pcMedia, phoneMedia, sourceMode)
     val isPhone = active.source == "phone"
-    val mediaAccent = parseHexColor(widget.optString("color", ""), Color(0xFFF472B6))
+    val baseMediaAccent = parseHexColor(widget.optString("color", ""), Color(0xFFF472B6))
+    val dominantArtColor = remember(active.artwork) { extractDominantColor(active.artwork) }
+    val mediaAccent = dominantArtColor ?: baseMediaAccent
     val showDisconnectedOverlay = !isConnected && !phoneMedia.hasContent && sourceMode != MediaSourceMode.PHONE
 
     // Live ticking playback position so progress bar & timestamps feel alive
@@ -400,12 +406,21 @@ fun MediaWidgetTile(
         }
     }
 
-    val mediaBg = Brush.verticalGradient(
-        listOf(
-            Color(0xFF422A3D).copy(alpha = 0.65f),
-            Color(0xFF281B27).copy(alpha = 0.72f)
+    val mediaBg = if (dominantArtColor != null) {
+        Brush.verticalGradient(
+            listOf(
+                dominantArtColor.copy(alpha = 0.38f),
+                Color(0xFF1A141E).copy(alpha = 0.80f)
+            )
         )
-    )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFF422A3D).copy(alpha = 0.65f),
+                Color(0xFF281B27).copy(alpha = 0.72f)
+            )
+        )
+    }
 
     val fxOn = LocalWidgetEffects.current
     val pulse = LocalWidgetPulse.current
@@ -844,6 +859,7 @@ private fun SmallMediaBtn(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MetricWidgetTile(
     widget: WidgetItem,
@@ -864,7 +880,17 @@ fun MetricWidgetTile(
         "net_down" -> AccentTeal
         else -> AccentCyan
     }
-    val accent = parseHexColor(widget.optString("color", ""), defaultColor)
+    val baseAccent = parseHexColor(widget.optString("color", ""), defaultColor)
+    val alertOn = LocalAlertGlow.current
+    val isOverheating = alertOn && isConnected && (
+        (kind == "cpu" && metrics.cpuTempC >= 85.0) ||
+        (kind == "gpu" && metrics.gpuTempC >= 85.0)
+    )
+    val accent = if (isOverheating) AccentRed else baseAccent
+
+    // Double-tap cycles view mode: 0 = Sparkline (default), 1 = Circular Gauge, 2 = Big Minimal Number
+    var viewMode by remember(widget.id) { mutableIntStateOf(0) }
+
     val label = widget.optString("label", when (kind) {
         "net" -> "Mạng"
         "net_down" -> "TẢI XUỐNG"
@@ -876,23 +902,33 @@ fun MetricWidgetTile(
 
     val fxOn = LocalWidgetEffects.current
     val pulse = LocalWidgetPulse.current
-    val cardBorderCol = if (fxOn) accent.copy(alpha = (0.32f + pulse * 0.46f).coerceIn(0.28f, 0.78f)) else CardBorder
+    val cardBorderCol = when {
+        isOverheating -> AccentRed.copy(alpha = (0.45f + pulse * 0.55f).coerceIn(0.45f, 1.0f))
+        fxOn -> accent.copy(alpha = (0.32f + pulse * 0.46f).coerceIn(0.28f, 0.78f))
+        else -> CardBorder
+    }
 
     Card(
-        modifier = modifier.fillMaxSize().clip(RoundedCornerShape(cornerRadius)),
+        modifier = modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(cornerRadius))
+            .combinedClickable(
+                onClick = {},
+                onDoubleClick = { viewMode = (viewMode + 1) % 3 }
+            ),
         shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(if (fxOn) 1.5.dp else 1.dp, cardBorderCol)
+        border = BorderStroke(if (fxOn || isOverheating) 1.6.dp else 1.dp, cardBorderCol)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (fxOn) {
+            if (fxOn || isOverheating) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    accent.copy(alpha = (0.10f + pulse * 0.14f).coerceIn(0.08f, 0.24f)),
+                                    accent.copy(alpha = (0.10f + pulse * 0.14f).coerceIn(0.08f, 0.28f)),
                                     Color.Transparent
                                 )
                             )
@@ -909,8 +945,28 @@ fun MetricWidgetTile(
                         )
                 )
             }
-            // Live filled sparkline area chart anchored flush at bottom (matches reference photo)
-            if (isConnected) {
+            // Mode 1: Circular Gauge overlay at bottom-right
+            if (isConnected && viewMode == 1) {
+                val pct = when (kind) {
+                    "cpu" -> (metrics.cpuPercent / 100.0).toFloat().coerceIn(0f, 1f)
+                    "gpu" -> (metrics.gpuPercent / 100.0).toFloat().coerceIn(0f, 1f)
+                    "ram" -> (metrics.ramPercent / 100.0).toFloat().coerceIn(0f, 1f)
+                    "disk" -> (metrics.diskUsedPercent / 100.0).toFloat().coerceIn(0f, 1f)
+                    else -> 0.5f
+                }
+                Canvas(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 8.dp, bottom = 8.dp)
+                ) {
+                    val sw = 5.5.dp.toPx()
+                    drawArc(Color(0x28FFFFFF), 135f, 270f, false, style = Stroke(sw, cap = StrokeCap.Round))
+                    drawArc(accent, 135f, 270f * pct, false, style = Stroke(sw, cap = StrokeCap.Round))
+                }
+            }
+            // Mode 0: Live filled sparkline area chart anchored flush at bottom (matches reference photo)
+            if (isConnected && viewMode == 0) {
                 val series = remember(history, kind, metrics) {
                     val src = if (history.size >= 2) history.takeLast(32) else listOf(metrics, metrics)
                     src.map { m ->
@@ -1450,4 +1506,41 @@ private fun formatVietnameseDate(nowMs: Long): String {
     val day = cal.get(Calendar.DAY_OF_MONTH)
     val month = cal.get(Calendar.MONTH) + 1
     return "$dow, $day tháng $month"
+}
+
+private fun extractDominantColor(bitmap: Bitmap?): Color? {
+    if (bitmap == null || bitmap.width <= 0 || bitmap.height <= 0) return null
+    return runCatching {
+        var rSum = 0L
+        var gSum = 0L
+        var bSum = 0L
+        var count = 0L
+        val stepX = (bitmap.width / 10).coerceAtLeast(1)
+        val stepY = (bitmap.height / 10).coerceAtLeast(1)
+        val hsv = FloatArray(3)
+        var y = 0
+        while (y < bitmap.height) {
+            var x = 0
+            while (x < bitmap.width) {
+                val px = bitmap.getPixel(x, y)
+                val r = (px shr 16) and 0xFF
+                val g = (px shr 8) and 0xFF
+                val b = px and 0xFF
+                android.graphics.Color.RGBToHSV(r, g, b, hsv)
+                if (hsv[1] > 0.22f && hsv[2] > 0.18f && hsv[2] < 0.94f) {
+                    rSum += r
+                    gSum += g
+                    bSum += b
+                    count++
+                }
+                x += stepX
+            }
+            y += stepY
+        }
+        if (count == 0L) return null
+        val avgR = (rSum / count).toInt().coerceIn(40, 240)
+        val avgG = (gSum / count).toInt().coerceIn(40, 240)
+        val avgB = (bSum / count).toInt().coerceIn(40, 240)
+        Color(avgR, avgG, avgB)
+    }.getOrNull()
 }

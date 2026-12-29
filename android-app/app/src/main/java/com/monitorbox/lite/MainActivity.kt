@@ -62,7 +62,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.absoluteValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -100,26 +102,35 @@ import com.monitorbox.lite.ui.theme.CardBorder
 import com.monitorbox.lite.ui.theme.CardDark
 import com.monitorbox.lite.ui.theme.MonitorBoxTheme
 import com.monitorbox.lite.ui.theme.TextMuted
+import com.monitorbox.lite.ui.widgets.AppMixerWidgetTile
 import com.monitorbox.lite.ui.widgets.AnalogClockWidgetTile
 import com.monitorbox.lite.ui.widgets.BassVisualizerBackground
 import com.monitorbox.lite.ui.widgets.BatteriesWidgetTile
 import com.monitorbox.lite.ui.widgets.BigButtonWidgetTile
 import com.monitorbox.lite.ui.widgets.CalendarWidgetTile
 import com.monitorbox.lite.ui.widgets.ChartWidgetTile
+import com.monitorbox.lite.ui.widgets.ClipboardWidgetTile
 import com.monitorbox.lite.ui.widgets.ClockWidgetTile
 import com.monitorbox.lite.ui.widgets.CountdownWidgetTile
 import com.monitorbox.lite.ui.widgets.DisksWidgetTile
 import com.monitorbox.lite.ui.widgets.ExtendedWidgetRouter
+import com.monitorbox.lite.ui.widgets.Forecast5DayWidgetTile
 import com.monitorbox.lite.ui.widgets.ForecastWidgetTile
+import com.monitorbox.lite.ui.widgets.GamingHudWidgetTile
 import com.monitorbox.lite.ui.widgets.GaugeWidgetTile
 import com.monitorbox.lite.ui.widgets.LaptopBatteryWidgetTile
+import com.monitorbox.lite.ui.widgets.LocalAlertGlow
 import com.monitorbox.lite.ui.widgets.LocalWidgetEffects
 import com.monitorbox.lite.ui.widgets.LocalWidgetPulse
+import com.monitorbox.lite.ui.widgets.MacroPadWidgetTile
+import com.monitorbox.lite.ui.widgets.MarketTickerWidgetTile
 import com.monitorbox.lite.ui.widgets.MediaWidgetTile
 import com.monitorbox.lite.ui.widgets.MemoryWidgetTile
 import com.monitorbox.lite.ui.widgets.MetersWidgetTile
+import com.monitorbox.lite.ui.widgets.NetInfoWidgetTile
 import com.monitorbox.lite.ui.widgets.PhotoWidgetTile
 import com.monitorbox.lite.ui.widgets.QuickTimerWidgetTile
+import com.monitorbox.lite.ui.widgets.SlideshowWidgetTile
 import com.monitorbox.lite.ui.widgets.SpectrumWidgetTile
 import com.monitorbox.lite.ui.widgets.SunMoonWidgetTile
 import com.monitorbox.lite.ui.widgets.TimeProgressWidgetTile
@@ -306,6 +317,9 @@ class MainActivity : ComponentActivity() {
         val pushes by agentClient.pushes.collectAsState()
         val notifications by agentClient.notifications.collectAsState()
         val activeBanner by agentClient.activeBanner.collectAsState()
+        val clipboardText by agentClient.clipboardText.collectAsState()
+        val appAudioSessions by agentClient.appAudioSessions.collectAsState()
+        val market by agentClient.market.collectAsState()
 
         val phoneMedia by PhoneMediaMonitor.phoneMedia.collectAsState()
         val hasPhonePerm by PhoneMediaMonitor.hasPermission.collectAsState()
@@ -381,16 +395,32 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val effectiveBgAlpha = if (appearance.visualizerEnabled && appearance.bgOpacity > 88) 0.085f
-            else ((appearance.bgOpacity.coerceIn(40, 100) / 100f) * 0.11f)
-        val cardColor = Color.White.copy(alpha = effectiveBgAlpha)
+        val effectiveBgAlpha = when (appearance.theme) {
+            "acrylic" -> ((appearance.bgOpacity.coerceIn(40, 100) / 100f) * 0.19f)
+            "cyber" -> ((appearance.bgOpacity.coerceIn(40, 100) / 100f) * 0.13f)
+            "retro" -> ((appearance.bgOpacity.coerceIn(40, 100) / 100f) * 0.10f)
+            else -> if (appearance.visualizerEnabled && appearance.bgOpacity > 88) 0.085f
+                else ((appearance.bgOpacity.coerceIn(40, 100) / 100f) * 0.11f)
+        }
+        val cardColor = when (appearance.theme) {
+            "retro" -> Color(0xFF061B0D).copy(alpha = (effectiveBgAlpha * 3.5f).coerceIn(0.32f, 0.72f))
+            "cyber" -> Color(0xFF100B22).copy(alpha = (effectiveBgAlpha * 3.8f).coerceIn(0.34f, 0.74f))
+            else -> Color.White.copy(alpha = effectiveBgAlpha)
+        }
+        val rootBgColor = when (appearance.theme) {
+            "slate" -> BgSlate
+            "cyber" -> Color(0xFF070512)
+            "acrylic" -> Color(0xFF171C28)
+            "retro" -> Color(0xFF020B05)
+            else -> BgDark
+        }
         val cornerRadius = appearance.cornerRadius.coerceIn(10, 30).dp
         val gap = appearance.widgetSpacing.coerceIn(4, 18).dp
         val accent = parseHexColor(appearance.accentColor, AccentTeal)
         val anyMusicPlaying = pcMedia.isPlaying || phoneMedia.isPlaying
 
         var flashlightOn by remember { mutableStateOf(false) }
-        val sharedPulse = if (appearance.widgetEffects) {
+        val sharedPulse = if (appearance.widgetEffects || appearance.alertGlow) {
             val inf = rememberInfiniteTransition(label = "globalPulse")
             val p by inf.animateFloat(
                 initialValue = 0.0f,
@@ -403,29 +433,63 @@ class MainActivity : ComponentActivity() {
 
         CompositionLocalProvider(
             LocalWidgetEffects provides appearance.widgetEffects,
-            LocalWidgetPulse provides sharedPulse
+            LocalWidgetPulse provides sharedPulse,
+            LocalAlertGlow provides appearance.alertGlow
         ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(if (appearance.theme == "slate") BgSlate else BgDark)
+                .background(rootBgColor)
         ) {
-            // Rich warm-violet & cool-dark ambient radial glow matching reference photo
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFF7B3B6B).copy(alpha = 0.28f), Color.Transparent),
-                        center = Offset(size.width * 0.82f, size.height * 0.28f),
-                        radius = size.maxDimension * 0.65f
-                    )
+            // Optional custom fullscreen Wallpaper (Photo or Animated GIF) with dim overlay
+            if (appearance.wallpaperUrl.isNotBlank()) {
+                PhotoWidgetTile(
+                    widget = com.monitorbox.lite.data.model.WidgetItem(
+                        id = "bg-wallpaper",
+                        type = "photo",
+                        x = 0, y = 0, w = 12, h = 6,
+                        options = mapOf("url" to appearance.wallpaperUrl, "fit" to "cover")
+                    ),
+                    baseUrl = agentClient.currentBaseUrl(),
+                    token = agentClient.currentToken(),
+                    cardColor = Color.Transparent,
+                    cornerRadius = 0.dp,
+                    modifier = Modifier.fillMaxSize()
                 )
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.10f), Color.Transparent),
-                        center = Offset(size.width * 0.15f, size.height * 0.90f),
-                        radius = size.maxDimension * 0.55f
-                    )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = (appearance.wallpaperDim.coerceIn(0, 90) / 100f)))
                 )
+            } else {
+                // Rich theme-aware ambient radial glow
+                val glow1 = when (appearance.theme) {
+                    "cyber" -> Color(0xFFD946EF).copy(alpha = 0.34f)
+                    "retro" -> Color(0xFF22C55E).copy(alpha = 0.24f)
+                    "acrylic" -> Color(0xFF38BDF8).copy(alpha = 0.22f)
+                    else -> Color(0xFF7B3B6B).copy(alpha = 0.28f)
+                }
+                val glow2 = when (appearance.theme) {
+                    "cyber" -> Color(0xFF00F0FF).copy(alpha = 0.22f)
+                    "retro" -> Color(0xFF10B981).copy(alpha = 0.16f)
+                    else -> accent.copy(alpha = 0.10f)
+                }
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(glow1, Color.Transparent),
+                            center = Offset(size.width * 0.82f, size.height * 0.28f),
+                            radius = size.maxDimension * 0.65f
+                        )
+                    )
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(glow2, Color.Transparent),
+                            center = Offset(size.width * 0.15f, size.height * 0.90f),
+                            radius = size.maxDimension * 0.55f
+                        )
+                    )
+                }
             }
 
             // Bass audio visualizer sits BEHIND all widgets (only animates when music is playing)
@@ -446,7 +510,18 @@ class MainActivity : ComponentActivity() {
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             ) { pageIndex ->
                 val page = activePages[pageIndex]
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val pageOff = ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
+                val transitionMod = when (appearance.pageTransition) {
+                    "fade" -> Modifier.graphicsLayer { alpha = 1f - pageOff * 0.85f }
+                    "zoom" -> Modifier.graphicsLayer {
+                        val s = 1f - pageOff * 0.10f
+                        scaleX = s
+                        scaleY = s
+                        alpha = 1f - pageOff * 0.45f
+                    }
+                    else -> Modifier
+                }
+                BoxWithConstraints(modifier = Modifier.fillMaxSize().then(transitionMod)) {
                     val cellW = maxWidth / 12f
                     val cellH = maxHeight / 6f
 
@@ -775,6 +850,71 @@ class MainActivity : ComponentActivity() {
                                 cornerRadius = cornerRadius,
                                 modifier = tileMod
                             )
+                            "gaming_hud" -> GamingHudWidgetTile(
+                                widget = w,
+                                isConnected = isConnected,
+                                metrics = metrics,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                onTriggerMacro = { agentClient.triggerMacro(it) },
+                                modifier = tileMod
+                            )
+                            "app_mixer" -> AppMixerWidgetTile(
+                                widget = w,
+                                isConnected = isConnected,
+                                sessions = appAudioSessions,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                onSetAppVolume = { pid, vol, muted -> agentClient.setAppAudioVolume(pid, vol, muted) },
+                                modifier = tileMod
+                            )
+                            "clipboard" -> ClipboardWidgetTile(
+                                widget = w,
+                                isConnected = isConnected,
+                                pcClipboard = clipboardText,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                onPushToPc = { agentClient.pushClipboardToPc(it) },
+                                modifier = tileMod
+                            )
+                            "macro_pad" -> MacroPadWidgetTile(
+                                widget = w,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                onTriggerMacro = { agentClient.triggerMacro(it) },
+                                modifier = tileMod
+                            )
+                            "forecast_5d" -> Forecast5DayWidgetTile(
+                                widget = w,
+                                weather = weather,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                onChangeCityClick = { showWeatherDialog = true },
+                                modifier = tileMod
+                            )
+                            "market_ticker" -> MarketTickerWidgetTile(
+                                widget = w,
+                                market = market,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "net_info" -> NetInfoWidgetTile(
+                                widget = w,
+                                isConnected = isConnected,
+                                metrics = metrics,
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
+                            "slideshow" -> SlideshowWidgetTile(
+                                widget = w,
+                                baseUrl = agentClient.currentBaseUrl(),
+                                token = agentClient.currentToken(),
+                                cardColor = cardColor,
+                                cornerRadius = cornerRadius,
+                                modifier = tileMod
+                            )
                             else -> ExtendedWidgetRouter(
                                 widget = w,
                                 isConnected = isConnected,
@@ -858,7 +998,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            if (deviceCfg.nightMode) {
+            val isAutoNightNow = remember(deviceCfg.autoNightSchedule, deviceCfg.nightStart, deviceCfg.nightEnd, metrics.uptimeSec) {
+                if (!deviceCfg.autoNightSchedule) false
+                else isInNightSchedule(deviceCfg.nightStart, deviceCfg.nightEnd)
+            }
+            if (deviceCfg.nightMode || isAutoNightNow) {
                 val dimAlpha = (deviceCfg.nightDimPercent.coerceIn(10, 85) / 100f)
                 Box(
                     modifier = Modifier
@@ -1052,5 +1196,24 @@ private fun ConnectionCornerPill(
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold
         )
+    }
+}
+
+private fun isInNightSchedule(startStr: String, endStr: String): Boolean {
+    fun toMinutes(s: String, fallback: Int): Int {
+        val p = s.trim().split(":")
+        if (p.size != 2) return fallback
+        val h = p[0].toIntOrNull() ?: return fallback
+        val m = p[1].toIntOrNull() ?: return fallback
+        return (h.coerceIn(0, 23) * 60) + m.coerceIn(0, 59)
+    }
+    val startMin = toMinutes(startStr, 23 * 60)
+    val endMin = toMinutes(endStr, 6 * 60 + 30)
+    val cal = java.util.Calendar.getInstance()
+    val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+    return if (startMin <= endMin) {
+        nowMin in startMin until endMin
+    } else {
+        nowMin >= startMin || nowMin < endMin
     }
 }

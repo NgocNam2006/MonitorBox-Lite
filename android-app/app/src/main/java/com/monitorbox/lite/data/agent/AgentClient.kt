@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
 import com.monitorbox.lite.BuildConfig
+import com.monitorbox.lite.data.model.AppAudioSession
 import com.monitorbox.lite.data.model.AppearanceConfig
 import com.monitorbox.lite.data.model.AudioSpectrum
 import com.monitorbox.lite.data.model.BatterySnapshot
@@ -12,6 +13,7 @@ import com.monitorbox.lite.data.model.DeckAction
 import com.monitorbox.lite.data.model.DeviceBattery
 import com.monitorbox.lite.data.model.DeviceConfig
 import com.monitorbox.lite.data.model.DiskInfo
+import com.monitorbox.lite.data.model.MarketSnapshot
 import com.monitorbox.lite.data.model.MediaInfo
 import com.monitorbox.lite.data.model.NoteItem
 import com.monitorbox.lite.data.model.PageLayout
@@ -138,6 +140,15 @@ class AgentClient(private val scope: CoroutineScope) {
     private val _activeBanner = MutableStateFlow<WebhookNotification?>(null)
     val activeBanner: StateFlow<WebhookNotification?> = _activeBanner.asStateFlow()
 
+    private val _clipboardText = MutableStateFlow("")
+    val clipboardText: StateFlow<String> = _clipboardText.asStateFlow()
+
+    private val _appAudioSessions = MutableStateFlow<List<AppAudioSession>>(emptyList())
+    val appAudioSessions: StateFlow<List<AppAudioSession>> = _appAudioSessions.asStateFlow()
+
+    private val _market = MutableStateFlow(MarketSnapshot())
+    val market: StateFlow<MarketSnapshot> = _market.asStateFlow()
+
     fun connect(url: String, apiToken: String) {
         connect(listOf(url), apiToken)
     }
@@ -232,6 +243,59 @@ class AgentClient(private val scope: CoroutineScope) {
                     .url("$base/api/deck/trigger/$id")
                     .header("Authorization", "Bearer $token")
                     .post("{}".toRequestBody(jsonType))
+                    .build()
+                http.newCall(req).execute().close()
+            }
+        }
+    }
+
+    fun triggerMacro(combo: String) {
+        val base = activeBaseUrl
+        if (base.isBlank() || token.isBlank() || combo.isBlank()) return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val body = JSONObject().put("combo", combo).toString().toRequestBody(jsonType)
+                val req = Request.Builder()
+                    .url("$base/api/macro")
+                    .header("Authorization", "Bearer $token")
+                    .post(body)
+                    .build()
+                http.newCall(req).execute().close()
+            }
+        }
+    }
+
+    fun pushClipboardToPc(text: String) {
+        val base = activeBaseUrl
+        if (base.isBlank() || token.isBlank()) return
+        _clipboardText.value = text
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val body = JSONObject().put("text", text).toString().toRequestBody(jsonType)
+                val req = Request.Builder()
+                    .url("$base/api/clipboard")
+                    .header("Authorization", "Bearer $token")
+                    .post(body)
+                    .build()
+                http.newCall(req).execute().close()
+            }
+        }
+    }
+
+    fun setAppAudioVolume(pid: Int, volume: Int, muted: Boolean? = null) {
+        val base = activeBaseUrl
+        if (base.isBlank() || token.isBlank() || pid <= 0) return
+        _appAudioSessions.value = _appAudioSessions.value.map {
+            if (it.pid == pid) it.copy(volume = volume.coerceIn(0, 100), muted = muted ?: it.muted) else it
+        }
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val obj = JSONObject().put("pid", pid).put("volume", volume.coerceIn(0, 100))
+                if (muted != null) obj.put("muted", muted)
+                val req = Request.Builder()
+                    .url("$base/api/audio/app-volume")
+                    .header("Authorization", "Bearer $token")
+                    .post(obj.toString().toRequestBody(jsonType))
                     .build()
                 http.newCall(req).execute().close()
             }
@@ -370,12 +434,19 @@ class AgentClient(private val scope: CoroutineScope) {
                         visualizerEnabled = ap.optBoolean("visualizerEnabled", true),
                         visualizerColorMode = ap.optString("visualizerColorMode", "rgb"),
                         visualizerColor = ap.optString("visualizerColor", "#2dd4bf"),
-                        widgetEffects = ap.optBoolean("widgetEffects", true)
+                        widgetEffects = ap.optBoolean("widgetEffects", true),
+                        wallpaperUrl = ap.optString("wallpaperUrl", ""),
+                        wallpaperDim = ap.optInt("wallpaperDim", 45),
+                        pageTransition = ap.optString("pageTransition", "slide"),
+                        alertGlow = ap.optBoolean("alertGlow", true)
                     )
                 }
                 data.optJSONObject("device")?.let { dv ->
                     _deviceConfig.value = DeviceConfig(
                         nightMode = dv.optBoolean("nightMode", false),
+                        autoNightSchedule = dv.optBoolean("autoNightSchedule", false),
+                        nightStart = dv.optString("nightStart", "23:00"),
+                        nightEnd = dv.optString("nightEnd", "06:30"),
                         nightDimPercent = dv.optInt("nightDimPercent", 55),
                         oledProtection = dv.optBoolean("oledProtection", false),
                         autoRotatePages = dv.optBoolean("autoRotatePages", false),
@@ -431,6 +502,9 @@ class AgentClient(private val scope: CoroutineScope) {
                     netDownMbps = data.optDouble("netDownMbps", 0.0),
                     netUpMbps = data.optDouble("netUpMbps", 0.0),
                     pingMs = data.optDouble("pingMs", -1.0),
+                    pingGoogleMs = data.optDouble("pingGoogleMs", -1.0),
+                    lanIp = data.optString("lanIp", ""),
+                    tailscaleIp = data.optString("tailscaleIp", ""),
                     uptimeSec = data.optLong("uptimeSec", 0L),
                     disks = parseDisks(data.optJSONArray("disks")),
                     batteries = parseBatteries(data.optJSONObject("batteries")),
@@ -495,6 +569,36 @@ class AgentClient(private val scope: CoroutineScope) {
                 val p = parsePush(data)
                 val updated = _pushes.value.filterNot { it.key == p.key } + p
                 _pushes.value = updated.sortedByDescending { it.updatedAt }
+            }
+            "clipboard" -> {
+                _clipboardText.value = data.optString("text", "")
+            }
+            "app_volumes" -> {
+                val arr = data.optJSONArray("apps")
+                val list = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val pid = o.optInt("pid", 0)
+                    if (pid <= 0) return@mapNotNull null
+                    AppAudioSession(
+                        pid = pid,
+                        name = o.optString("name", "App"),
+                        volume = o.optInt("volume", 100),
+                        muted = o.optBoolean("muted", false)
+                    )
+                }
+                _appAudioSessions.value = list
+            }
+            "market" -> {
+                _market.value = MarketSnapshot(
+                    btcUsd = data.optDouble("btcUsd", 0.0),
+                    btcChange = data.optDouble("btcChange", 0.0),
+                    ethUsd = data.optDouble("ethUsd", 0.0),
+                    ethChange = data.optDouble("ethChange", 0.0),
+                    usdVnd = data.optDouble("usdVnd", 0.0),
+                    goldUsdOz = data.optDouble("goldUsdOz", 0.0),
+                    goldVndLuong = data.optDouble("goldVndLuong", 0.0),
+                    updatedAt = data.optString("updatedAt", "")
+                )
             }
             "goto" -> {
                 val page = data.optString("page")

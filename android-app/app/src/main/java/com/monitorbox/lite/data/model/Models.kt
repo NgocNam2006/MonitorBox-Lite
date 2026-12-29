@@ -73,6 +73,9 @@ data class PcMetrics(
     val netDownMbps: Double = 0.0,
     val netUpMbps: Double = 0.0,
     val pingMs: Double = -1.0,
+    val pingGoogleMs: Double = -1.0,
+    val lanIp: String = "",
+    val tailscaleIp: String = "",
     val uptimeSec: Long = 0,
     val disks: List<DiskInfo> = emptyList(),
     val batteries: BatterySnapshot = BatterySnapshot(),
@@ -143,16 +146,41 @@ data class AppearanceConfig(
     val visualizerEnabled: Boolean = true,
     val visualizerColorMode: String = "rgb", // rgb | custom
     val visualizerColor: String = "#2dd4bf",
-    val widgetEffects: Boolean = true
+    val widgetEffects: Boolean = true,
+    val wallpaperUrl: String = "",
+    val wallpaperDim: Int = 45,
+    val pageTransition: String = "slide", // slide | fade | zoom
+    val alertGlow: Boolean = true
 )
 
 data class DeviceConfig(
     val nightMode: Boolean = false,
+    val autoNightSchedule: Boolean = false,
+    val nightStart: String = "23:00",
+    val nightEnd: String = "06:30",
     val nightDimPercent: Int = 55,
     val oledProtection: Boolean = false,
     val autoRotatePages: Boolean = false,
     val rotateEverySec: Int = 15,
     val backHomeSec: Int = 0
+)
+
+data class AppAudioSession(
+    val pid: Int,
+    val name: String,
+    val volume: Int,
+    val muted: Boolean = false
+)
+
+data class MarketSnapshot(
+    val btcUsd: Double = 0.0,
+    val btcChange: Double = 0.0,
+    val ethUsd: Double = 0.0,
+    val ethChange: Double = 0.0,
+    val usdVnd: Double = 0.0,
+    val goldUsdOz: Double = 0.0,
+    val goldVndLuong: Double = 0.0,
+    val updatedAt: String = ""
 )
 
 data class WebhookNotification(
