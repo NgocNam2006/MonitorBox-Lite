@@ -1,91 +1,382 @@
-# MonitorBox Lite (`v2.5.0`)
+<p align="center"><img src="agent/PhoneBox.Agent/phonebox.ico" width="72" alt="PhoneBox icon"></p>
 
-**MonitorBox Lite** biến điện thoại Android thành **màn hình phụ mở rộng (HDMI không dây 60–144 FPS)** kiêm **bảng điều khiển & giám sát hệ thống kính mờ (Frosted Glass Dashboard)** gọn nhẹ cho máy tính Windows, kết nối trực tiếp qua **Wi-Fi LAN (tự quét + 1 chạm ghép nối)** hoặc **Tailscale** với mã **QR**.
+<h1 align="center">PhoneBox</h1>
 
----
+<p align="center">
+  <b>English</b> ·
+  <a href="docs/README.tr.md">Türkçe</a> ·
+  <a href="docs/README.de.md">Deutsch</a> ·
+  <a href="docs/README.fr.md">Français</a> ·
+  <a href="docs/README.es.md">Español</a> ·
+  <a href="docs/README.it.md">Italiano</a> ·
+  <a href="docs/README.pt.md">Português</a> ·
+  <a href="docs/README.pt-BR.md">Português (Brasil)</a> ·
+  <a href="docs/README.ro.md">Română</a> ·
+  <a href="docs/README.nl.md">Nederlands</a> ·
+  <a href="docs/README.pl.md">Polski</a> ·
+  <a href="docs/README.ru.md">Русский</a> ·
+  <a href="docs/README.el.md">Ελληνικά</a> ·
+  <a href="docs/README.vi.md">Tiếng Việt</a> ·
+  <a href="docs/README.zh.md">中文 (简体)</a> ·
+  <a href="docs/README.ja.md">日本語</a> ·
+  <a href="docs/README.ko.md">한국어</a> ·
+  <a href="docs/README.id.md">Bahasa Indonesia</a> ·
+  <a href="docs/README.th.md">ไทย</a> ·
+  <a href="docs/README.uk.md">Українська</a> ·
+  <a href="docs/README.hi.md">हिन्दी</a> ·
+  <a href="docs/README.cs.md">Čeština</a> ·
+  <a href="docs/README.ar.md">العربية</a> ·
+  <a href="docs/README.fa.md">فارسی</a> ·
+  <a href="docs/README.zh-Hant.md">中文（繁體）</a>
+</p>
 
-## Tính năng nổi bật
+<p align="center"><b>Turn an old Android phone into a desk panel for your computer.</b><br>
+PC stats, AI coding sessions, music and touch controls over USB or Wi-Fi.<br>
+Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</p>
 
-### 1. 🖥️ Chế độ Màn hình phụ mở rộng (HDMI không dây `60 – 144 FPS`)
-- Biến điện thoại Android thành màn hình rời thực thụ trên **cùng kết nối Wi-Fi / Tailscale (cổng `5353` + Token)** — kéo thả cửa sổ & tab trình duyệt qua lại mượt mà như cắm dây HDMI (khi Windows bật *Extend these displays* với màn phụ hoặc Virtual Display Driver IDD).
-- Chuyển đổi tức thì giữa **Dashboard Widget ↔ Màn hình phụ mở rộng** ngay trong mục **`🖥️ Màn phụ HDMI (Kéo tab)`** trên Laptop.
-- Tùy chỉnh mượt tốc độ khung hình **`60 – 144 FPS`** (có 4 nút chọn nhanh `60 / 90 / 120 / 144`), độ phân giải (`960p / 1280p / 1600p / 1920p`), chất lượng nén JPEG và nút mở nhanh **Windows Display Settings**.
-- **Điều khiển cảm ứng ngược từ điện thoại lên Windows:** Chạm = Click trái, chạm đúp = Double Click, nhấn giữ = Click phải, kéo ngón tay = Kéo thả cửa sổ/tab.
+<p align="center">
+  <a href="https://ersinkoc.github.io/phonebox/"><b>Try the live demo</b></a> ·
+  <a href="https://github.com/ersinkoc/phonebox/releases/latest"><b>All downloads</b></a> ·
+  <a href="#quick-start"><b>Quick start</b></a>
+</p>
 
-### 2. 🚀 Cập nhật OTA GitHub trực tiếp (Không qua trình duyệt) & Đồng bộ phiên bản
-- **Windows & Android OTA trực tiếp:** Kiểm tra bản mới từ GitHub Releases kèm **bộ đọc ghi chú phát hành Markdown (`.md`)**, tải trực tiếp `.exe` (Windows tự thay thế & khởi động lại) và `.apk` (Android tải có thanh tiến trình & mở trình cài đặt qua `FileProvider` ngay trong tab Kết nối).
-- **Bắt buộc cùng phiên bản:** Tự động đối chiếu phiên bản PC và Điện thoại để tránh lệch giao thức; nếu lệch phiên bản sẽ hiện nút **Cập nhật OTA ngay**.
-- **Bản phát hành đã ký:** Android APK được ký Keystore Release cố định (cập nhật đè không mất dữ liệu); Windows Agent đóng gói sẵn `.zip` + chữ ký Authenticode.
+<p align="center">
+  <a href="#windows-installer"><img src="https://img.shields.io/badge/Install%20on-Windows-0078d4?style=for-the-badge" alt="Install on Windows"></a>
+  <a href="#linux"><img src="https://img.shields.io/badge/Install%20on-Linux-b45309?style=for-the-badge" alt="Install on Linux"></a>
+  <a href="#macos"><img src="https://img.shields.io/badge/Install%20on-macOS-374151?style=for-the-badge" alt="Install on macOS"></a>
+</p>
 
-### 3. 🎨 Giao diện Kính mờ (Frosted Glass), 5 Theme Presets & Tùy biến sâu
-- **5 Bộ giao diện 1 chạm:** *Pure OLED Black*, *Deep Slate*, *Cyber Neon*, *Minimal Acrylic*, *Retro Matrix*.
-- **Hình nền toàn màn hình (Ảnh / GIF):** Upload ảnh hoặc GIF động làm nền sau các thẻ kính mờ kèm thanh chỉnh độ tối nền (`0%–90%`).
-- **Hiệu ứng & Trải nghiệm:**
-  - **Hiệu ứng phát sáng Widget (`widgetEffects`):** Viền phát quang nhịp thở, dải sáng đỉnh thẻ & chuyển sắc nhẹ (bật/tắt tùy ý).
-  - **Cảnh báo thông minh (`Alert Glow`):** Tự nhấp nháy viền đỏ khi CPU/GPU > `85°C` hoặc pin ngoại vi ≤ `15%`.
-  - **3 Hiệu ứng chuyển trang vuốt ngang:** *Slide*, *Fade*, *Zoom Depth* (vuốt thuần, không chiếm chỗ thanh điều hướng).
-  - **Xuất / Nhập Preset (`.json`)** ngay trên thanh công cụ Windows & **Auto Night Stand** tự giảm sáng theo khung giờ ban đêm.
-  - **28 màu chọn nhanh + Bộ chọn màu tự do (`color picker`)** cho mọi widget.
+<p align="center">
+  <a href="https://github.com/ersinkoc/phonebox/actions/workflows/build.yml"><img src="https://github.com/ersinkoc/phonebox/actions/workflows/build.yml/badge.svg" alt="Build status"></a>
+  <a href="https://github.com/ersinkoc/phonebox/releases/latest"><img src="https://img.shields.io/github/v/release/ersinkoc/phonebox?label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-.NET%2010-512bd4" alt="Windows, Linux, macOS; .NET 10">
+  <img src="https://img.shields.io/badge/Android-5%2B-3ddc84" alt="Android 5+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
 
-### 4. 📊 Hơn 65 Widget Việt hóa hoàn chỉnh (Lưới 12×6 nằm ngang)
-- **Phần cứng & Hiệu năng:**
-  - **CPU & GPU:** `%` sử dụng, **nhiệt độ (°C)** trên mọi widget liên quan, **tên CPU & tên GPU** (có fallback WMI cho NVIDIA/AMD/Intel), xung nhịp (`Xung tối đa × % sử dụng`), VRAM, biểu đồ Sparkline, **chạm đúp để đổi 3 chế độ hiển thị** (*Sparkline → Gauge → Số lớn*).
-  - **Bộ nhớ (`RAM` & `VRAM`), Ổ đĩa, Mạng & Ping, Tiến trình PC, Sức khỏe PC, Gaming HUD (`gaming_hud`), Thông tin Mạng LAN & Tailscale (`net_info`).**
-  - **Pin thiết bị (`batteries`):** Đọc % pin **Laptop**, **Tai nghe / Chuột / Bàn phím Bluetooth**, **2.4GHz USB HID** (Logitech/Razer/SONiX/AULA...) và **Tay cầm không dây XInput/Xbox**; cho phép ẩn/hiện từng loại thiết bị.
-- **Truyền thông & Âm thanh:**
-  - **Trình phát nhạc hợp nhất (`media`):** Đồng bộ cả Windows (WinRT SMTC chuẩn PowerShell 5.1) và Android (`MediaSessionManager`), hiển thị **ảnh bìa nhạc**, **tự đổi màu nền & viền theo màu ảnh bìa (Dynamic Ambient Color)**, tên bài hát 1 dòng gọn (`...`), tự co giãn chống mất nút, tua `-30s / -10s / +10s / +30s`, chuyển nguồn `Auto / PC / ĐT`.
-  - **Mức âm thanh (`volume`):** Thanh trượt **`Slider` kéo trực tiếp `0%–100%`** qua Windows COM `IAudioEndpointVolume` + nút `- / Mute / +`.
-  - **Bộ trộn Âm lượng từng App (`app_mixer`):** Kéo âm lượng & tắt tiếng riêng từng ứng dụng Windows (Discord, Spotify, YouTube, Game...).
-  - **Thanh nhảy phổ âm thanh 60 cột** ở nền phía sau các widget (WASAPI Loopback, hỗ trợ RGB / màu tùy chọn).
-- **Tiện ích, Năng suất & Dữ liệu:**
-  - **Đồng hồ & Thời tiết (`clock`):** Căn giữa cân đối, đổi màu riêng Giờ/Phút, chọn nguồn pin Laptop/ĐT, nút chạm nhanh bật/tắt dòng thời tiết chống cắt chữ; dữ liệu thời tiết **Trung tâm Dự báo KTTV Quốc gia** đầy đủ tỉnh thành và **Quần đảo Hoàng Sa (Đà Nẵng), Trường Sa (Khánh Hòa)**.
-  - **Ảnh / GIF động (`photo`) & Slideshow Ảnh / GIF (`slideshow`):** Phát GIF/WebP động mượt lặp vô hạn bằng Android `ImageDecoder` / `AnimatedImageDrawable`.
-  - **Clipboard PC ↔ ĐT (`clipboard`), Bàn phím Macro Windows (`macro_pad`), Dự báo 5 ngày & Âm lịch (`forecast_5d`), Giá Vàng · USD · Crypto (`market_ticker`), Phím tắt Control Deck, Nút nguồn, Ghi chú & Checklist, Pomodoro, Hẹn giờ, Uống nước, Đếm ngược, Webhook (`/api/notify`, `/api/push/{key}`).**
+<p align="center"><img src="docs/hero-0.6.png" width="900" alt="PhoneBox on three phones showing automation, home and planner pages"><br>
+<sub>Example layouts with demo data.</sub></p>
 
----
+PhoneBox pairs a full-screen **Android app** with a small **desktop agent**. Build your panel in a browser-based
+visual editor: **172 widgets**, **36 templates**, multiple pages and a live preview. Connect several phones with
+their own layouts, or switch one phone between paired computers.
 
-## Cấu trúc dự án
+## What you can do
 
-```text
-MonitorBox-Lite/
-├── agent-windows/       # Windows Agent viết bằng Go (Win32 GDI/COM WASAPI, SMTC, HID/XInput, Web UI)
-│   └── internal/
-│       ├── audio/       # WASAPI Loopback & đọc mức âm lượng
-│       ├── battery/     # Đọc pin Laptop, Bluetooth SetupAPI, USB HID & XInput Controller
-│       ├── config/      # Quản lý cấu hình JSON, Theme, Preset & Extended Display
-│       ├── deck/        # Control Deck & gửi tổ hợp phím Macro Windows
-│       ├── extdisplay/  # Chụp màn hình mở rộng (60–144 FPS) & cảm ứng ngược
-│       ├── media/       # WinRT SMTC (tên bài, thumbnail, tua) & chỉnh âm lượng Windows
-│       ├── monitor/     # Đọc CPU, GPU, RAM, Disk, Mạng LAN/Tailscale & Ping
-│       └── server/      # HTTP/WebSocket Server, Desktop Web UI (app.html), OTA GitHub & API v2.4+
-├── android-app/         # Ứng dụng Android (Kotlin + Jetpack Compose + Material 3)
-│   └── app/src/main/java/com/monitorbox/lite/
-│       ├── data/        # AgentClient WebSocket, LanDiscovery, OtaUpdater, PhoneMediaMonitor, Weather
-│       └── ui/          # Widgets (Grid/Extra/Extended/V24), ExtendedDisplayScreen (HDMI), Dialogs
-├── docs/                # Tài liệu giao thức API & WebSocket (PROTOCOL.md)
-├── HUONG-DAN-SU-DUNG.txt
-├── RELEASE_NOTES.md
-└── .github/workflows/   # CI/CD tự động test, build, ký & phát hành Release
+| Use it for | What appears on the phone |
+|---|---|
+| **PC monitoring** | CPU, GPU, RAM, disks, network and ping; charts, CPU and GPU details and process controls |
+| **AI coding** | Claude, Codex, GitHub Copilot, Grok, Antigravity, Mistral Vibe and other quotas, reset times and burn-rate forecasts; local Claude Code, Codex, OpenCode and Cursor sessions (native and inside WSL), plus Grok, Antigravity, Pi, Gentle Shell, WorkBuddy, Vibe, Cline and Hermes sessions; GitHub reviews and CI status; a local LLM router (llama-swap) |
+| **Touch controls** | App and URL shortcuts, key combinations and macros; application audio, microphone, media, OBS and system controls through [Control Deck](docs/CONTROL-DECK.md) |
+| **Everyday use** | Now Playing, internet radio, clocks, weather, calendars, Slack mentions, prayer times, notes, checklists, pomodoro and timers |
+| **Home and servers** | Lights (Elgato, Philips Hue, OpenRGB), 3D printers, NAS servers, Jellyfin and the status of your websites |
+| **Automation** | Webhook values and notifications, MQTT, Home Assistant controls and dashboards, and rules that react to activity on the computer |
+
+The phone can also be a microphone for a Windows or Linux computer, over USB or Wi-Fi ADB, with Android 11 or later
+([Phone mic](docs/GUIDE.md#phone-mic)).
+
+No Android phone at hand? Turn on the **browser panel** and open the panel in Safari on an iPhone or iPad, an old
+tablet or any computer's browser over Wi-Fi or Tailscale, then add it to the home screen
+([Browser panel](docs/GUIDE.md#browser-panel-any-phone-tablet-or-computer)).
+
+Tap an AI session for its model, timing and token details. Opt in to Codex, Claude Code, OpenCode, Cursor, Pi, Gentle
+Shell or WorkBuddy permission prompts to answer **Allow**, **Deny** (and **Always allow** for OpenCode) from the phone,
+answer Claude Code's and OpenCode's questions, or reply to Claude Code when a turn ends. Optional
+[CodexBar integration](docs/GUIDE.md#widgets) adds quota providers and a cost overview.
+
+<p align="center"><a href="docs/tour-0.6.mp4"><img src="docs/tour-0.6.gif" width="780" alt="PhoneBox tour showing notifications, a Claude Code permission prompt and automatic page switching"></a><br>
+<sub>A tour with demo data: notifications, permission prompts and automatic page switching. <a href="docs/tour-0.6.mp4">Watch the MP4</a></sub></p>
+
+## Quick start
+
+You need an **Android 5+ phone** (Android 6 or later recommended) and a supported computer. USB uses a data cable and USB debugging; Wi-Fi pairing
+works without either. Release agents include .NET, so you do not need to install the runtime.
+
+### 1. Install the desktop agent
+
+#### Windows installer
+
+For **Windows 10/11 x64**, without a terminal:
+
+1. Open the [latest release](https://github.com/ersinkoc/phonebox/releases/latest) and, under **Assets**, download
+   `PhoneBox-<version>-win-x64-setup.exe`.
+2. Run it. It needs no administrator rights. Leave **Start PhoneBox now** ticked at the end.
+3. Double-click the PhoneBox icon next to the clock to open the settings (by default <http://127.0.0.1:8765>).
+
+> **Windows may show a warning:** the installer is not code-signed yet, so SmartScreen may say "Windows protected your PC".
+> If you downloaded it from this repository's releases page, choose **More info → Run anyway**. If Smart App Control
+> blocks it, there is no such choice; keep that protection on and see the
+> [installation warnings](docs/SETUP.md#quick-start).
+
+The installer does not include adb, which a **USB** connection needs: run `winget install Google.PlatformTools` in a
+terminal, or use the setup script below, which offers to install it. **Wi-Fi** works without adb.
+
+The installer does not install the phone app either: with the phone connected over USB, choose
+**General → Install the phone app** in the settings.
+
+#### Windows setup script
+
+**Windows 10/11 x64 or Windows 11 ARM64** — paste into a normal PowerShell window:
+
+```powershell
+irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
 ```
 
----
+#### Linux
 
-## Cài đặt & Sử dụng nhanh
+For **x64 and ARM64** with glibc. Paste into a terminal, as your own user and without `sudo`:
 
-1. Tải bản mới nhất tại **[Releases](https://github.com/NgocNam2006/MonitorBox-Lite/releases)**:
-   - **Windows:** Tải `MonitorBox-Lite-Windows-v2.5.0.zip` *(khuyên dùng trên trình duyệt)*, giải nén và chạy `monitorbox-agent-windows-amd64.exe`.
-   - **Android:** Tải và cài đặt `MonitorBox-Lite-v2.5.0.apk`.
-2. Trên Windows, mở bảng điều khiển tại `http://127.0.0.1:5353` (bấm nút **Mở Firewall tự động** ở thanh thông báo vàng nếu là lần đầu).
-3. Trên Android, mở **MonitorBox Lite** → chạm chọn PC tự quét thấy trong cùng Wi-Fi hoặc bấm **Quét QR** để ghép nối qua Wi-Fi / Tailscale.
-4. Tùy chỉnh lưới `12×6`, Theme, hình nền hoặc bật **`🖥️ Màn phụ HDMI (Kéo tab)`** rồi bấm **Lưu (Save)** để áp dụng tức thì.
-5. Ở các bản sau, chỉ cần bấm **🔄 Cập nhật OTA** ngay trên app Windows & trong tab Kết nối trên Android để cập nhật trực tiếp không cần mở trình duyệt.
+```sh
+curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash
+```
 
----
+Or install the `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, openSUSE) from the
+[latest release](https://github.com/ersinkoc/phonebox/releases/latest) with your package manager, then turn PhoneBox on for
+yourself with `systemctl --user enable --now phonebox`. See [Linux packages](docs/GUIDE.md#linux-packages-deb-and-rpm).
 
-## Tài liệu chi tiết
+#### macOS
 
-- [Hướng dẫn sử dụng (Tiếng Việt)](HUONG-DAN-SU-DUNG.txt)
-- [Ghi chú phát hành mới nhất](RELEASE_NOTES.md)
-- [Giao thức API & WebSocket](docs/PROTOCOL.md)
-- [Hướng dẫn Windows Agent](agent-windows/README.md)
-- [Hướng dẫn Android App](android-app/README.md)
+For **Apple silicon and Intel**. Paste into Terminal, as your own user and without `sudo`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash
+```
+
+Or use the app: download `PhoneBox-<version>-osx-arm64.dmg` (Apple silicon) or `PhoneBox-<version>-osx-x64.dmg` (Intel)
+from the [latest release](https://github.com/ersinkoc/phonebox/releases/latest) and drag `PhoneBox.app` to Applications. It
+is not notarized, so macOS blocks its first start: open it once, then allow it under *System Settings › Privacy &
+Security › Open Anyway*. The app does not include adb, which a **USB** connection needs; [Homebrew](#other-ways) installs both.
+If the setup script has already installed PhoneBox, [stop that agent first](docs/SETUP.md#other-ways-to-install).
+
+#### What the setup script does
+
+The script downloads the latest release, checks its SHA-256 checksum, offers missing dependencies and start-at-login,
+and opens the settings at <http://127.0.0.1:8765>. It can also install the Android app over USB.
+Run it again to update or repair the installation while keeping settings and pairings.
+
+> **Official downloads only:** PhoneBox is free and is published only on this repository's
+> [releases page](https://github.com/ersinkoc/phonebox/releases) (and by the setup scripts above, which download from it).
+> It has no other website. A copy-cat site has served a modified "PhoneBox" download that, according to a report we
+> received, installs a cryptocurrency miner; if you ran an agent from anywhere else, see [SECURITY.md](SECURITY.md#official-downloads).
+
+> **Windows signing:** release agents are still unsigned: SignPath Foundation accepted PhoneBox and test signing works, and releases are signed once its release certificate is issued.
+> SmartScreen or antivirus software may warn or block them. See the [code signing policy](#code-signing-policy)
+> and [installation warnings](docs/SETUP.md#quick-start). USB debugging should be authorized only on computers you trust.
+
+Read the scripts before running them: [Windows](setup.ps1) · [Linux/macOS](setup.sh).
+The [installation guide](docs/SETUP.md) covers options, dependencies, install paths, troubleshooting and uninstalling.
+
+### 2. Connect the phone
+
+| USB | Wi-Fi only |
+|---|---|
+| Enable **Developer options → USB debugging**, connect a data cable and accept the phone's authorization prompt. Let setup install the app, or use **Install the phone app** under **Settings → General → Phone connection** (shown when the phone doesn't have it). | Install the APK from the [latest release](https://github.com/ersinkoc/phonebox/releases/latest). Wi-Fi is off by default: open the settings page (tray icon, or `http://127.0.0.1:8765`), turn on **General → Wi-Fi & Tailscale → Let the phone connect without the USB cable**, click **Save**, then **Restart to apply** at the top. Choose **Pair a phone over Wi-Fi**, scan the pairing QR code and confirm the matching check code. |
+| Wakes and opens the panel on connection; supports app updates over adb. | No adb or developer options needed; tap the update notice on the panel to update the app over Wi-Fi. |
+
+The phone app is not in any app store; it comes only from this repository's releases. It runs on Android 5.0 and
+newer. An experimental iOS companion (SwiftUI, built from source with Xcode) is documented in
+[ios/PhoneBox](ios/PhoneBox/README.md); it has no releases and does not implement the Android-only panel features.
+
+For automatic USB/Wi-Fi fallback, enable Wi-Fi and connect the phone over USB once.
+[Connection details and Tailscale setup →](docs/SETUP.md#wi-fi--tailscale)
+
+### 3. Make it yours
+
+Open <http://127.0.0.1:8765> (or double-click the Windows tray icon). Under **Pages**, choose a template, drag and
+resize widgets, then **Save**. Use **Live preview** to see unsaved edits with live data.
+Swipe, tap the page dots or use the phone's volume keys to move between pages.
+
+<a id="other-ways"></a>
+
+<details>
+<summary><b>Other installation methods</b></summary>
+
+- **Manual download:** unzip the agent for your system from the [release page](https://github.com/ersinkoc/phonebox/releases/latest)
+  and run it. Install the APK on the phone. Checksums and build provenance accompany the release assets.
+- **Scoop (Windows):**
+
+  ```powershell
+  scoop bucket add phonebox https://github.com/ersinkoc/phonebox
+  scoop install main/adb phonebox/phonebox
+  ```
+
+- **Homebrew (macOS):** the same `PhoneBox.app` as the `.dmg`; see the
+  [installation guide](docs/SETUP.md#other-ways-to-install) for its first start.
+
+  ```bash
+  brew tap ersinkoc/phonebox https://github.com/ersinkoc/phonebox
+  brew install --cask ersinkoc/phonebox/phonebox android-platform-tools
+  ```
+
+- **Linux packages:** a `.deb` (Debian, Ubuntu) and an `.rpm` (Fedora, openSUSE) for x64 and ARM64, and a `.tar.gz`
+  that keeps the run bit, on every [release](https://github.com/ersinkoc/phonebox/releases/latest); see
+  [Linux packages](docs/GUIDE.md#linux-packages-deb-and-rpm).
+- **From source:** see the [installation guide](docs/SETUP.md#other-ways-to-install) and [development guide](docs/DEVELOPMENT.md).
+- **winget:** manifests are prepared in [packaging/winget](packaging/winget); see the installation guide for details.
+
+</details>
+
+## Pages & templates
+
+Start with Home, System, AI quotas, Sessions, Music, Planner, Automation or a Control Deck template, then adapt the
+12 × 6 grid to your phone. Portrait and landscape layouts are supported. Smart Stack puts up to 12 widgets in one slot.
+
+| Home | AI sessions |
+|---|---|
+| ![Clock, weather, media and PC metrics](docs/screenshots/home.png) | ![Coding sessions and GitHub activity](docs/screenshots/work.png) |
+| **System** | **Layout editor** |
+| ![CPU, GPU, memory and network charts](docs/screenshots/system.png) | ![Pages and widget settings in the visual editor](docs/screenshots/settings-editor.png) |
+
+Screenshots use demo data. [Browse the template gallery and widgets](docs/GUIDE.md#pages--templates).
+Change fonts, size, spacing, corners and surfaces globally or for one page or widget with the [appearance guide](docs/APPEARANCE.md).
+
+## Platform support
+
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| Release builds | x64 / ARM64 (Windows 11) | x64 / ARM64, glibc | Apple silicon / Intel |
+| CPU, RAM, disks, network, processes | ✓ | ✓ | ✓ |
+| GPU data | Windows counters; NVIDIA via `nvidia-smi`; extra sensors via [LibreHardwareMonitor](docs/SETUP.md#librehardwaremonitor-on-windows) | NVIDIA / AMD; Intel clock | Apple silicon, when exposed by macOS; discrete AMD GPUs and eGPUs in Intel Macs |
+| Media | System media sessions | `playerctl` | `nowplaying-cli`; Spotify / Music fallback |
+| Volume | Native | `wpctl` / `pactl` | System output; availability varies by device |
+| Agent interface | Tray icon + browser settings | Browser settings | Menu bar icon (PhoneBox.app) + browser settings |
+
+Widgets depend on the host's hardware, installed tools and permissions. Advanced Control Deck features have
+[their own platform requirements](docs/CONTROL-DECK.md). Windows on ARM requires Windows 11.
+Musl Linux (such as Alpine) has no release build. See the [full compatibility table](docs/SETUP.md#what-works-where).
+
+## Documentation
+
+| Guide | Contents |
+|---|---|
+| [Installation and connections](docs/SETUP.md) | Setup options, warnings, manual and source installs, USB, Wi-Fi, Tailscale, updates, uninstall and troubleshooting |
+| [User guide](docs/GUIDE.md) | Template gallery, widgets, AI integrations, editor, Claude Code prompts, webhooks and automation rules |
+| [DeepSeek Harness prompts](docs/DSH.md) | The DSH plugin that shows approval prompts on the phone, its configuration and troubleshooting |
+| [Appearance](docs/APPEARANCE.md) | Fonts, surfaces, presets, inheritance and live preview |
+| [Control Deck](docs/CONTROL-DECK.md) | Audio, media, OBS, shortcuts, tasks, protocols, dependencies and platform limits |
+| [Discord widget](docs/DISCORD.md) | Creating the Discord application, connecting it, controls and troubleshooting |
+| [Slack widget](docs/SLACK.md) | Connecting Slack, what the widget shows and what stays private |
+| [Home Assistant dashboard](docs/HOME-ASSISTANT.md) | Showing a Home Assistant dashboard on the panel, sign-in and addresses |
+| [MQTT](docs/MQTT.md) | The broker connection, subscriptions, actions and the MQTT widget |
+| [Klipper printers](docs/KLIPPER.md) | Snapmaker U1 and other Klipper printers with Moonraker, and the Klipper printer widget |
+| [Bambu Lab printers](docs/BAMBU.md) | Connecting Bambu Lab printers on your network and the Bambu Lab printer widget |
+| [OctoPrint printers](docs/OCTOPRINT.md) | OctoPi and other OctoPrint servers, and the OctoPrint printer widget |
+| [TrueNAS, Unraid and Proxmox VE](docs/TRUENAS.md) | Reading a TrueNAS, Unraid or Proxmox VE server with a read-only API key or token, and the NAS widget |
+| [Website status](docs/WEBSITES.md) | Checking your websites from the computer, the Website status widget and the "a website is down" rule |
+| [Jellyfin](docs/JELLYFIN.md) | Connecting a Jellyfin server and the Jellyfin widget: now playing, continue watching and latest additions |
+| [Internet box](docs/FREEBOX.md) | Connecting a Freebox (Free, France) and the Internet box widget: connection, devices, ports, Wi-Fi, system and history |
+| [Steam widgets](docs/STEAM.md) | Steam friends and friend activity, and the Steam Web API key |
+| [RTSS FPS source](docs/RTSS.md) | Reading live FPS from RivaTuner Statistics Server on Windows in the Games widget |
+| [Gitea](docs/GITEA.md) | Pull requests on your own Gitea server: waiting for your review, your own with their CI state, and unread notifications; read-only |
+| [Mail](docs/MAIL.md) | Unread counts of your IMAP accounts and, as an option, the latest senders and subjects |
+| [Task board (Trello)](docs/TRELLO.md) | Your open Trello cards by due date, read-only |
+| [Task board (GitHub)](docs/GITHUB-TASKS.md) | The task lists of your labelled GitHub issues, to read and, if you allow it, to tick |
+| [Task board (Microsoft To Do)](docs/MICROSOFT-TODO.md) | Microsoft To Do tasks by due date, with optional task completion |
+| [Task board (Jira)](docs/JIRA.md) | The Jira Cloud issues assigned to you that are not done, by due date, read-only |
+| [Task board (Linear)](docs/LINEAR.md) | The Linear issues assigned to you that are not done, by due date, read-only |
+| [Task board (Todoist)](docs/TODOIST.md) | Your open Todoist tasks by due date, with optional completion and open on the PC |
+| [WorkBuddy](docs/WORKBUDDY.md) | How far each WorkBuddy chat's task list has got and what its last turn changed, read from its own files |
+| [Watch-style notifications](docs/WATCH-NOTIFICATIONS.md) | A full-screen page that shows a notification the way a smartwatch does |
+| [Pet characters](docs/PET-CHARACTERS.md) | Drawing your own character for the Pet widget from PNG frames |
+| [Community add-ons](docs/COMMUNITY-ADDONS.md) | Programs, extensions and characters other people made, with what each one sends outside your computer |
+| [GitHub Copilot CLI](docs/COPILOT-CLI.md) | A Copilot CLI session's state on the panel, through its hooks and the webhook API |
+| [QNAP NAS](docs/QNAP.md) | Running the agent in Container Station |
+| [Synology NAS](docs/SYNOLOGY.md) | Running the agent in Container Manager |
+| [Development](docs/DEVELOPMENT.md) | Architecture, local demo, builds, tests, widget sources and isolated agent runs |
+| [Contributing](CONTRIBUTING.md) | Contribution scope, review expectations, privacy and required checks |
+| [Where a feature goes](docs/INTEGRATION-GUIDE.md) | For contributors: which widget, setting or file a new feature belongs in |
+| [Roadmap](docs/ROADMAP.md) | What is planned, being built, open for a contributor or waiting |
+| [Changelog](CHANGELOG.md) | Release history and unreleased changes |
+| [Release checklist](docs/RELEASING.md) | Maintainer build, signing and publication workflow |
+
+The [UMIDIGI BISON extras](extras/umidigi-bison) contain the reversible, no-root tune-up used on the original development phone.
+
+## Community add-ons
+
+Add-ons by other people extend PhoneBox: a GNOME top-bar applet, an ESP32 touchscreen, an iPhone app, a homelab
+page, keyboard shortcuts, a plane radar, game pages and more. [See them all, with what each one sends outside your
+computer →](docs/COMMUNITY-ADDONS.md)
+
+## Security & privacy
+
+The desktop settings server listens on `127.0.0.1:8765`, or on the port saved under **System → Local port**. USB
+reaches the agent through `adb reverse` on a loopback port of its own, over TLS pinned like Wi-Fi, with a key the
+phone app makes and the agent reads over adb.
+Optional Wi-Fi uses HTTPS on port 8766 with a pinned certificate and a paired key. Settings and pairing endpoints
+stay local. The optional browser panel serves the panel there to browsers you pair with a one-time code, each with a
+revocable key of its own in a secure cookie. The phone requests configured actions by ID; commands and integration credentials stay on the computer.
+
+PhoneBox has no telemetry, analytics or accounts of its own. Optional widgets and integrations contact external
+services for weather, quotas, GitHub and other data, and the agent checks GitHub for updates.
+Supported public feeds can fall back through the agent over USB when the phone has no internet.
+The [privacy policy](PRIVACY.md) lists outbound connections and how to disable them.
+Read the [security details](docs/GUIDE.md#security--privacy). To report a vulnerability, follow [SECURITY.md](SECURITY.md).
+
+## Development
+
+The agent uses **.NET 10**; the Android app uses **Kotlin and a WebView** with plain JavaScript widgets. The
+optional iOS app is SwiftUI + `WKWebView` and reuses the Android panel assets; see
+[ios/PhoneBox/README.md](ios/PhoneBox/README.md).
+For Android builds, install **JDK 17** and **Android SDK Platform 36** (the SDK the app is built with; the app itself
+runs on Android 5.0, API 21, and later).
+Preview the panel and editor from source with Python 3, using simulated data (where there is no `python` command, as on
+macOS and Debian, it is `python3`):
+
+```sh
+python tools/demo-server.py
+```
+
+Open <http://127.0.0.1:8790/panel/> or <http://127.0.0.1:8790/settings/>.
+See [development commands](docs/DEVELOPMENT.md#development) for running the agent, building the APK and testing changes.
+Contributions are welcome; start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
+[SignPath Foundation](https://signpath.org/).
+
+- **Windows agent:** SignPath Foundation accepted the project and a test-signed build passed; releases stay unsigned
+  until the Foundation's release certificate is issued.
+  The intended signing target is `PhoneBoxAgent.exe` in the `win-x64` and `win-arm64` release zips, built by the
+  [release workflow](.github/workflows/release.yml). Every signing request requires manual approval.
+  Bundled runtime and library notices are in [THIRD-PARTY-NOTICES.txt](agent/PhoneBox.Agent/THIRD-PARTY-NOTICES.txt).
+- **Android app:** release APKs use the project's own signing key, independently of SignPath.
+- **Team roles:** committer, reviewer and signing approver: [ersinkoc](https://github.com/ersinkoc).
+  Pull requests from other contributors are reviewed before merging.
+- **Privacy:** see the [privacy policy](PRIVACY.md).
+
+## Thanks
+
+People who tested PhoneBox on their own hardware:
+
+- [anandyakshit](https://github.com/anandyakshit): Android 7 support, on an Android 7.1.1 phone ([#73](https://github.com/ersinkoc/phonebox/issues/73)).
+
+## Sponsor
+
+<!-- sponsor: WrongStack -->
+<p align="center">
+  <a href="https://wrongstack.com">
+    <img src="docs/sponsors/wrongstack.svg" width="900" alt="Sponsored by WrongStack — open-source AI coding with durable memory and multi-agent workflows. Explore wrongstack.com.">
+  </a>
+</p>
+<p align="center">
+  <strong>Supported by <a href="https://wrongstack.com">WrongStack</a></strong> ·
+  An open-source AI coding agent that remembers your codebase.<br>
+  <a href="https://wrongstack.com"><strong>Explore WrongStack →</strong></a> ·
+  <a href="https://github.com/wrongstack/wrongstack"><strong>View on GitHub &amp; give it a star ★</strong></a>
+</p>
+<!-- /sponsor: WrongStack -->
+
+## Star History
+
+<a href="https://www.star-history.com/#ersinkoc/phonebox&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=ersinkoc/phonebox&type=Date&theme=dark">
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=ersinkoc/phonebox&type=Date">
+    <img alt="Star history of ersinkoc/phonebox" src="https://api.star-history.com/svg?repos=ersinkoc/phonebox&type=Date">
+  </picture>
+</a>
+
+## License
+
+[MIT](LICENSE)

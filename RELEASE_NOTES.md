@@ -1,18 +1,14 @@
-## MonitorBox Lite v2.5.1 — Cô lập dữ liệu tuyệt đối theo từng máy tính (`MachineID` + `%APPDATA%`)
+## MonitorBox Lite v3.0.0 — Nền tảng mới (Cổng 8585 · Package `com.monitorbox.lite`)
 
-### Điểm sửa lỗi & nâng cấp bảo mật trong `v2.5.1`
-- **Cô lập dữ liệu 100% giữa các máy tính Windows (không bao giờ bị máy này chỉnh ảnh hưởng máy khác):**
-  - Mỗi máy tính tự sinh định danh phần cứng duy nhất **`machine_id`** từ Windows Registry (`MachineGuid`, dạng `mbx-xxxxxxxxxxxxxxxx`).
-  - File cấu hình `config.json` được lưu riêng theo từng máy tại **`%APPDATA%\MonitorBoxLite\<machine_id>\config.json`** thay vì nằm chung cạnh `.exe`.
-  - Nếu sao chép thư mục ứng dụng hoặc `config.json` sang máy tính khác, hệ thống tự động phát hiện lệch `machine_id` và **cấp lại `api_token` mới hoàn toàn** để hai máy tuyệt đối độc lập.
-- **Khóa xác thực `machineId` xuyên suốt Wi-Fi Discovery, QR & WebSocket (Android + Windows):**
-  - `/api/health`, `/api/discover`, UDP broadcast, `/api/pair/claim`, mã QR và WebSocket `/api/ws` đều đính kèm và đối chiếu `machineId` (trả `409 Conflict` nếu địa chỉ IP trỏ sang máy tính khác).
-  - Sửa lỗi trên Android trước đây gộp chung URL của máy cũ vào danh sách URL của máy mới khi bấm **Lưu & Kết nối**, giúp mỗi lần ghép nối chỉ trỏ duy nhất tới đúng máy tính đã chọn.
-  - Danh sách quét Wi-Fi phân biệt từng máy theo `machineId` thay vì tên máy, không bị ghi đè khi 2 máy có tên giống nhau.
+### Thay đổi chính trong `v3.0.0`
+- **Chuyển sang nền tảng nguồn mở mới (MIT License — giữ nguyên `LICENSE` gốc)** với đầy đủ bộ widget, giao diện, đa ngôn ngữ (bao gồm Tiếng Việt), ghép nối USB/Wi-Fi/Tailscale, mã hóa TLS và kiến trúc tách biệt hoàn toàn dữ liệu theo từng máy tính.
+- **Đổi tên hiển thị ứng dụng:** `MonitorBox Lite` (Windows Agent & Android App).
+- **Đổi Package Name / Application ID Android:** `com.monitorbox.lite` (ký bằng Release Keystore riêng của MonitorBox Lite).
+- **Đổi cổng mặc định:** `8585` (`http://127.0.0.1:8585`).
+- **Backup mã nguồn cũ:** Toàn bộ phiên bản `v2.5.1` trước đây đã được lưu an toàn tại nhánh `backup-v2.5.1`.
 
 ### Các tệp đính kèm
-- `MonitorBox-Lite-Windows-v2.5.1.zip` *(khuyên tải trên trình duyệt)*
-- `monitorbox-agent-windows-amd64.exe`
-- `MonitorBox-Lite-v2.5.1.apk` *(bản Release đã ký Keystore)*
-- `HUONG-DAN-SU-DUNG.txt`
-- `config.example.json` & `SHA256SUMS.txt`
+- `MonitorBox-Lite-Windows-v3.0.0.zip` *(khuyên tải trên trình duyệt — giải nén chạy `PhoneBoxAgent.exe`)*
+- `MonitorBox-Lite-Agent-win-x64.exe`
+- `MonitorBox-Lite-v3.0.0.apk` *(bản Release đã ký Keystore, package `com.monitorbox.lite`)*
+- `SHA256SUMS.txt` & `LICENSE`

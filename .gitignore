@@ -1,24 +1,63 @@
-# Go
-agent-windows/dist/
-agent-windows/config.json
-*.exe
-*.test
-*.out
+# .NET
+bin/
+obj/
+.vs/
+*.user
 
 # Android / Gradle
-android-app/.gradle/
-android-app/build/
-android-app/app/build/
-android-app/local.properties
-android-app/.idea/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/.kotlin/
 *.iml
-*.apk
-*.aab
-*.keystore
-*.jks
 
-# OS / Editors
-.DS_Store
+# Signing keys never belong in the repo
+*.jks
+*.keystore
+*.p12
+
+# Build output
+dist/
+
+# iOS / Xcode: the project is generated from ios/PhoneBox/project.yml by XcodeGen
+ios/PhoneBox/PhoneBox.xcodeproj/
+ios/PhoneBox/Support/Info.plist
+ios/PhoneBox/build/
+DerivedData/
+
+# Local tooling / personal data
+.temp_files/
+.playwright-mcp/
+.claude/
+extras/**/backup/
+
+# OS
 Thumbs.db
-.vscode/
-*.syso
+.DS_Store
+
+# runtime data written by test runs of the agent (never commit settings or tokens)
+.config/
+.local/
+config.json.bak
+
+# UI tests (tools/ui-tests)
+.ui-site/
+ui-test-report/
+tools/ui-tests/node_modules/
+tools/ui-tests/test-results/
+
+.wrongstack/
+/.wrongstack/*
+
+
+*.log
+*.txt
+# Python bytecode
+__pycache__/
+*.pyc
+acp-sessions/
+!/.wrongstack/
+!/.wrongstack/project.json
+_site/
