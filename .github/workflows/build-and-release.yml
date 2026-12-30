@@ -26,14 +26,14 @@ jobs:
           $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "v3.0.0" }
           dotnet publish agent/PhoneBox.Agent -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true -p:PublishSingleFile=true -o out --nologo
 
-          if (-not [string]::IsNullOrEmpty($env:WIN_CODESIGN_PFX_BASE64)) {
+          if (-not [string]::IsNullOrEmpty($env:WIN_CODESIGN_PFX_BASE64) -and -not [string]::IsNullOrEmpty($env:WIN_CODESIGN_PASSWORD)) {
             $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
             [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WIN_CODESIGN_PFX_BASE64))
             $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
             if ($signtool) {
-              & $signtool sign /fd SHA256 /f $pfxPath /p $env:WIN_CODESIGN_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 "out\PhoneBoxAgent.exe"
+              & $signtool sign /fd SHA256 /f $pfxPath /p $env:WIN_CODESIGN_PASSWORD /tr http://timestamp.digicert.com /td SHA256 "out\PhoneBoxAgent.exe"
               if ($LASTEXITCODE -ne 0) {
-                & $signtool sign /fd SHA256 /f $pfxPath /p $env:WIN_CODESIGN_PFX_PASSWORD "out\PhoneBoxAgent.exe"
+                & $signtool sign /fd SHA256 /f $pfxPath /p $env:WIN_CODESIGN_PASSWORD "out\PhoneBoxAgent.exe"
               }
             }
             Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
@@ -44,7 +44,7 @@ jobs:
           Compress-Archive -Path "out\*" -DestinationPath "dist\MonitorBox-Lite-Windows-$tag.zip" -Force
         env:
           WIN_CODESIGN_PFX_BASE64: ${{ secrets.WIN_CODESIGN_PFX_BASE64 }}
-          WIN_CODESIGN_PFX_PASSWORD: ${{ secrets.WIN_CODESIGN_PFX_PASSWORD }}
+          WIN_CODESIGN_PASSWORD: ${{ secrets.WIN_CODESIGN_PASSWORD }}
 
       - uses: actions/upload-artifact@v4
         with:
