@@ -80,7 +80,8 @@ import org.json.JSONObject
 
 data class ParsedQrPayload(
     val urls: List<String>,
-    val token: String
+    val token: String,
+    val machineId: String = ""
 )
 
 @Composable
@@ -601,7 +602,11 @@ fun parsePairingQrMulti(raw: String): ParsedQrPayload? {
         }
     }
     if (urls.isEmpty()) return null
-    return ParsedQrPayload(urls = urls, token = token)
+    return ParsedQrPayload(
+        urls = urls,
+        token = token,
+        machineId = obj.optString("machineId", "").trim()
+    )
 }
 
 @Composable

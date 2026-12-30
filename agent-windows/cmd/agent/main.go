@@ -24,12 +24,19 @@ import (
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/webhook"
 )
 
-var version = "v2.5.0"
+var version = "v2.5.1"
 
 func main() {
-	defaultCfg := "config.json"
-	if exe, err := os.Executable(); err == nil {
-		defaultCfg = filepath.Join(filepath.Dir(exe), "config.json")
+	defaultCfg := config.DefaultIsolatedConfigPath()
+	// One-time seamless migration if a legacy config.json sits next to the .exe and this machine has no isolated config yet
+	if _, err := os.Stat(defaultCfg); os.IsNotExist(err) {
+		if exe, eErr := os.Executable(); eErr == nil {
+			legacyCfg := filepath.Join(filepath.Dir(exe), "config.json")
+			if raw, rErr := os.ReadFile(legacyCfg); rErr == nil && len(raw) > 0 {
+				_ = os.MkdirAll(filepath.Dir(defaultCfg), 0o700)
+				_ = os.WriteFile(defaultCfg, raw, 0o600)
+			}
+		}
 	}
 
 	cfgPath := flag.String("config", defaultCfg, "Path to MonitorBox Lite config.json")

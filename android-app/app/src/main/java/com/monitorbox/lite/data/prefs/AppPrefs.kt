@@ -34,6 +34,10 @@ class AppPrefs(context: Context) {
         get() = prefs.getString("api_token", "") ?: ""
         set(value) = prefs.edit().putString("api_token", value.trim()).apply()
 
+    var machineId: String
+        get() = prefs.getString("machine_id", "") ?: ""
+        set(value) = prefs.edit().putString("machine_id", value.trim()).apply()
+
     var mediaSourceMode: MediaSourceMode
         get() {
             val raw = prefs.getString("media_source_mode", MediaSourceMode.AUTO.name)

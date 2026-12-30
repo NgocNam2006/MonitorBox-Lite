@@ -15,6 +15,7 @@ const udpDiscoverMagic = "MONITORBOX_DISCOVER"
 type DiscoveryInfo struct {
 	OK        bool     `json:"ok"`
 	App       string   `json:"app"`
+	MachineID string   `json:"machineId"`
 	Hostname  string   `json:"hostname"`
 	Version   string   `json:"version"`
 	Port      string   `json:"port"`
@@ -25,12 +26,14 @@ type DiscoveryInfo struct {
 func (s *Server) buildDiscoveryInfo() DiscoveryInfo {
 	s.cfgMu.RLock()
 	port := extractPort(s.cfg.Listen)
+	machID := s.cfg.MachineID
 	s.cfgMu.RUnlock()
 
 	urls := s.collectCandidateURLs(port)
 	return DiscoveryInfo{
 		OK:        true,
 		App:       "MonitorBox Lite",
+		MachineID: machID,
 		Hostname:  s.hostname,
 		Version:   s.version,
 		Port:      port,
@@ -127,14 +130,16 @@ func (s *Server) handlePairClaim(w http.ResponseWriter, r *http.Request) {
 	s.cfgMu.RLock()
 	token := s.cfg.APIToken
 	port := extractPort(s.cfg.Listen)
+	machID := s.cfg.MachineID
 	s.cfgMu.RUnlock()
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":       true,
-		"hostname": s.hostname,
-		"version":  s.version,
-		"token":    token,
-		"urls":     s.collectCandidateURLs(port),
+		"ok":        true,
+		"machineId": machID,
+		"hostname":  s.hostname,
+		"version":   s.version,
+		"token":     token,
+		"urls":      s.collectCandidateURLs(port),
 	})
 }
 

@@ -1,20 +1,18 @@
-## MonitorBox Lite v2.5.0 — Chế độ Màn hình phụ mở rộng (HDMI không dây 60–144 FPS qua Wi-Fi / Tailscale)
+## MonitorBox Lite v2.5.1 — Cô lập dữ liệu tuyệt đối theo từng máy tính (`MachineID` + `%APPDATA%`)
 
-### Tính năng nổi bật trong `v2.5.0`
-- **🖥️ Màn hình phụ mở rộng (HDMI không dây — Kéo tab & cửa sổ như màn hình rời):**
-  - Biến điện thoại Android thành màn hình phụ mở rộng thực thụ, hoạt động trực tiếp trên **cùng kết nối Wi-Fi / Tailscale (cổng `5353` + Token)** mà không cần cắm dây hay mở thêm cổng.
-  - Tự động phát hiện danh sách màn hình Windows (`EnumDisplayMonitors`) và kiểm tra Virtual Display Driver (IDD), có nút mở nhanh **Windows Display Settings (`ms-settings:display`)** để bật *Extend these displays* và kéo thả cửa sổ/tab qua lại giữa laptop và điện thoại.
-- **⚡ Hỗ trợ tần số quét cao `60 – 144 FPS`:**
-  - Thanh trượt tùy chỉnh từ `60` đến `144 FPS` kèm 4 nút chọn nhanh **`60` · `90` · `120` · `144` FPS**, tùy chọn độ phân giải tối đa (`960p / 1280p / 1600p / 1920p`) và chất lượng nén JPEG (`45%–90%`).
-- **👆 Điều khiển cảm ứng ngược từ điện thoại lên Windows:**
-  - Chạm = Click trái · Chạm đúp = Double Click · Nhấn giữ = Click phải · Kéo ngón tay = Kéo thả cửa sổ/tab mượt mà (tần số lấy mẫu chạm 12ms).
-- **🔀 Chuyển chế độ linh hoạt ngay trong Cài đặt trên Laptop:**
-  - Mục **`🖥️ Màn phụ HDMI (Kéo tab)`** trong cài đặt Windows cho phép bật/tắt tức thì giữa chế độ **Dashboard Widget** và **Màn hình phụ mở rộng**.
-  - Trên điện thoại có thanh HUD gọn góc trên phải (tự mờ sau 4.5s) hiển thị FPS thực tế kèm nút **Widget** để chuyển tạm về Dashboard bất cứ lúc nào.
+### Điểm sửa lỗi & nâng cấp bảo mật trong `v2.5.1`
+- **Cô lập dữ liệu 100% giữa các máy tính Windows (không bao giờ bị máy này chỉnh ảnh hưởng máy khác):**
+  - Mỗi máy tính tự sinh định danh phần cứng duy nhất **`machine_id`** từ Windows Registry (`MachineGuid`, dạng `mbx-xxxxxxxxxxxxxxxx`).
+  - File cấu hình `config.json` được lưu riêng theo từng máy tại **`%APPDATA%\MonitorBoxLite\<machine_id>\config.json`** thay vì nằm chung cạnh `.exe`.
+  - Nếu sao chép thư mục ứng dụng hoặc `config.json` sang máy tính khác, hệ thống tự động phát hiện lệch `machine_id` và **cấp lại `api_token` mới hoàn toàn** để hai máy tuyệt đối độc lập.
+- **Khóa xác thực `machineId` xuyên suốt Wi-Fi Discovery, QR & WebSocket (Android + Windows):**
+  - `/api/health`, `/api/discover`, UDP broadcast, `/api/pair/claim`, mã QR và WebSocket `/api/ws` đều đính kèm và đối chiếu `machineId` (trả `409 Conflict` nếu địa chỉ IP trỏ sang máy tính khác).
+  - Sửa lỗi trên Android trước đây gộp chung URL của máy cũ vào danh sách URL của máy mới khi bấm **Lưu & Kết nối**, giúp mỗi lần ghép nối chỉ trỏ duy nhất tới đúng máy tính đã chọn.
+  - Danh sách quét Wi-Fi phân biệt từng máy theo `machineId` thay vì tên máy, không bị ghi đè khi 2 máy có tên giống nhau.
 
 ### Các tệp đính kèm
-- `MonitorBox-Lite-Windows-v2.5.0.zip` *(khuyên tải trên trình duyệt)*
+- `MonitorBox-Lite-Windows-v2.5.1.zip` *(khuyên tải trên trình duyệt)*
 - `monitorbox-agent-windows-amd64.exe`
-- `MonitorBox-Lite-v2.5.0.apk` *(bản Release đã ký Keystore)*
+- `MonitorBox-Lite-v2.5.1.apk` *(bản Release đã ký Keystore)*
 - `HUONG-DAN-SU-DUNG.txt`
 - `config.example.json` & `SHA256SUMS.txt`

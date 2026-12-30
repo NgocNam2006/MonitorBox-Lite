@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -109,6 +110,7 @@ type NoteItem struct {
 }
 
 type Config struct {
+	MachineID      string             `json:"machine_id"`
 	Listen         string             `json:"listen"`
 	APIToken       string             `json:"api_token"`
 	PollIntervalMs int                `json:"poll_interval_ms"`
@@ -331,6 +333,16 @@ func (c *Config) Normalize() bool {
 	changed := false
 	def := Default()
 
+	curMach := CurrentMachineID()
+	if strings.TrimSpace(c.MachineID) == "" {
+		c.MachineID = curMach
+		changed = true
+	} else if c.MachineID != curMach {
+		// Config was copied from a different computer -> rotate token so machines stay 100% isolated!
+		c.MachineID = curMach
+		c.APIToken = generateToken()
+		changed = true
+	}
 	if strings.TrimSpace(c.Listen) == "" {
 		c.Listen = ":5353"
 		changed = true
@@ -486,7 +498,20 @@ func (c *Config) FindAction(id string) (DeckAction, bool) {
 	return DeckAction{}, false
 }
 
+// DefaultIsolatedConfigPath stores each computer's config in its own OS user config directory
+// (%APPDATA%\MonitorBoxLite\<machineId>\config.json on Windows) so copying the exe folder never shares data.
+func DefaultIsolatedConfigPath() string {
+	baseDir, err := os.UserConfigDir()
+	if err != nil || strings.TrimSpace(baseDir) == "" {
+		baseDir = "."
+	}
+	return filepath.Join(baseDir, "MonitorBoxLite", CurrentMachineID(), "config.json")
+}
+
 func Save(path string, cfg *Config) error {
+	if dir := filepath.Dir(path); dir != "" && dir != "." {
+		_ = os.MkdirAll(dir, 0o700)
+	}
 	raw, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err

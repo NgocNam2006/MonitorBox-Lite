@@ -69,6 +69,7 @@ class AgentClient(private val scope: CoroutineScope) {
     private var candidateUrls: List<String> = emptyList()
     private var activeBaseUrl: String = ""
     private var token: String = ""
+    private var expectedMachineId: String = ""
     private var socket: WebSocket? = null
     private var connectJob: Job? = null
     private var reconnectJob: Job? = null
@@ -153,15 +154,16 @@ class AgentClient(private val scope: CoroutineScope) {
     private val _extDisplay = MutableStateFlow(ExtDisplayConfig())
     val extDisplay: StateFlow<ExtDisplayConfig> = _extDisplay.asStateFlow()
 
-    fun connect(url: String, apiToken: String) {
-        connect(listOf(url), apiToken)
+    fun connect(url: String, apiToken: String, machineId: String = "") {
+        connect(listOf(url), apiToken, machineId)
     }
 
-    fun connect(urls: List<String>, apiToken: String) {
+    fun connect(urls: List<String>, apiToken: String, machineId: String = "") {
         val cleaned = urls.map { normalizeHttpUrl(it) }.filter { it.isNotBlank() }.distinct()
         candidateUrls = cleaned
         activeBaseUrl = cleaned.firstOrNull().orEmpty()
         token = apiToken.trim()
+        expectedMachineId = machineId.trim()
         shouldRun = true
 
         connectJob?.cancel()
@@ -343,7 +345,7 @@ class AgentClient(private val scope: CoroutineScope) {
         val shortHost = chosen.removePrefix("http://").removePrefix("https://")
         _statusMessage.value = "Đang kết nối $shortHost..."
 
-        val wsUrl = toWsUrl(chosen, token)
+        val wsUrl = toWsUrl(chosen, token, expectedMachineId)
         val req = runCatching {
             Request.Builder()
                 .url(wsUrl)
@@ -370,6 +372,7 @@ class AgentClient(private val scope: CoroutineScope) {
                 _status.value = ConnectionStatus.ERROR
                 _statusMessage.value = when {
                     code == 401 -> "Sai Token (401) — Hãy ghép nối lại"
+                    code == 409 -> "IP này thuộc máy tính khác — Hãy ghép nối lại"
                     t is SocketTimeoutException -> "Bị chặn tới $shortHost (Bấm 'Mở Firewall' trên PC)"
                     t is ConnectException -> "Từ chối kết nối $shortHost"
                     t is UnknownHostException -> "Không thấy $shortHost"
@@ -389,13 +392,20 @@ class AgentClient(private val scope: CoroutineScope) {
     }
 
     private suspend fun findFastestReachableUrl(urls: List<String>): String? = withContext(Dispatchers.IO) {
+        val wantMach = expectedMachineId
         coroutineScope {
             val checks = urls.map { u ->
                 async {
                     val start = System.currentTimeMillis()
                     val ok = runCatching {
                         val req = Request.Builder().url("$u/api/health").get().build()
-                        fastProbeHttp.newCall(req).execute().use { it.isSuccessful }
+                        fastProbeHttp.newCall(req).execute().use { resp ->
+                            if (!resp.isSuccessful) return@use false
+                            if (wantMach.isBlank()) return@use true
+                            val body = resp.body?.string().orEmpty()
+                            val remoteMach = runCatching { JSONObject(body).optString("machineId", "").trim() }.getOrDefault("")
+                            remoteMach.isBlank() || remoteMach == wantMach
+                        }
                     }.getOrDefault(false)
                     if (ok) u to (System.currentTimeMillis() - start) else null
                 }
@@ -655,7 +665,7 @@ class AgentClient(private val scope: CoroutineScope) {
             }
         }
 
-        fun toWsUrl(httpUrl: String, token: String): String {
+        fun toWsUrl(httpUrl: String, token: String, machineId: String = ""): String {
             val clean = httpUrl.trim().trimEnd('/')
             val wsBase = when {
                 clean.startsWith("https://") -> "wss://" + clean.removePrefix("https://")
@@ -664,7 +674,8 @@ class AgentClient(private val scope: CoroutineScope) {
                 else -> "ws://$clean"
             }
             val enc = URLEncoder.encode(token, "UTF-8")
-            return "$wsBase/api/ws?token=$enc"
+            val machPart = if (machineId.isNotBlank()) "&machineId=${URLEncoder.encode(machineId, "UTF-8")}" else ""
+            return "$wsBase/api/ws?token=$enc$machPart"
         }
 
         internal fun parsePages(arr: JSONArray?): List<PageLayout> {

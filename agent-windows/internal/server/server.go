@@ -351,12 +351,16 @@ func (s *Server) handleFavicon(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
+	s.cfgMu.RLock()
+	machID := s.cfg.MachineID
+	s.cfgMu.RUnlock()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":       true,
-		"app":      "MonitorBox Lite",
-		"hostname": s.hostname,
-		"version":  s.version,
-		"clients":  s.ClientCount(),
+		"ok":        true,
+		"app":       "MonitorBox Lite",
+		"machineId": machID,
+		"hostname":  s.hostname,
+		"version":   s.version,
+		"clients":   s.ClientCount(),
 	})
 }
 
@@ -373,6 +377,7 @@ func (s *Server) handleLocalStatus(w http.ResponseWriter, r *http.Request) {
 	s.cfgMu.RLock()
 	listen := s.cfg.Listen
 	token := s.cfg.APIToken
+	machID := s.cfg.MachineID
 	s.cfgMu.RUnlock()
 
 	port := extractPort(listen)
@@ -458,6 +463,7 @@ func (s *Server) handleLocalQR(w http.ResponseWriter, r *http.Request) {
 	s.cfgMu.RLock()
 	listen := s.cfg.Listen
 	token := s.cfg.APIToken
+	machID := s.cfg.MachineID
 	s.cfgMu.RUnlock()
 
 	port := extractPort(listen)
@@ -478,9 +484,10 @@ func (s *Server) handleLocalQR(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	payload, _ := json.Marshal(map[string]any{
-		"url":   url,
-		"urls":  ordered,
-		"token": token,
+		"machineId": machID,
+		"url":       url,
+		"urls":      ordered,
+		"token":     token,
 	})
 	png, err := qrcode.Encode(string(payload), qrcode.Medium, 240)
 	if err != nil {
@@ -703,6 +710,7 @@ func (s *Server) handleLocalQuit(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) snapshotData() map[string]any {
 	s.cfgMu.RLock()
+	machID := s.cfg.MachineID
 	pubDeck := s.cfg.PublicDeck()
 	enabledPages := s.cfg.EnabledPages()
 	customized := s.cfg.Customized
@@ -718,6 +726,7 @@ func (s *Server) snapshotData() map[string]any {
 	pushes, notifs := s.webhooks.Snapshot()
 	return map[string]any{
 		"version":       s.version,
+		"machineId":     machID,
 		"hostname":      s.hostname,
 		"customized":    customized,
 		"pages":         enabledPages,
@@ -803,6 +812,17 @@ func (s *Server) handleLocalSaveDeck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
+	wantMach := strings.TrimSpace(r.URL.Query().Get("machineId"))
+	s.cfgMu.RLock()
+	curMach := s.cfg.MachineID
+	s.cfgMu.RUnlock()
+	if wantMach != "" && curMach != "" && wantMach != curMach {
+		writeJSON(w, http.StatusConflict, map[string]string{
+			"error":     "machine_mismatch",
+			"machineId": curMach,
+		})
+		return
+	}
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return

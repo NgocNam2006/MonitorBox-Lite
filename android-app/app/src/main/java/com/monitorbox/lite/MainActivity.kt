@@ -177,6 +177,7 @@ class MainActivity : ComponentActivity() {
         if (parsed != null) {
             prefs.agentUrls = parsed.urls
             prefs.apiToken = parsed.token
+            prefs.machineId = parsed.machineId
             savedUrlState.value = parsed.urls.first()
             savedTokenState.value = parsed.token
             showConnDialogState.value = false
@@ -185,7 +186,7 @@ class MainActivity : ComponentActivity() {
                 "Đã nhận QR (${parsed.urls.first()}) — Đang kết nối...",
                 Toast.LENGTH_LONG
             ).show()
-            agentClient.connect(parsed.urls, parsed.token)
+            agentClient.connect(parsed.urls, parsed.token, parsed.machineId)
         } else {
             Toast.makeText(
                 this,
@@ -222,6 +223,7 @@ class MainActivity : ComponentActivity() {
             res.onSuccess { claimed ->
                 prefs.agentUrls = claimed.urls
                 prefs.apiToken = claimed.token
+                prefs.machineId = claimed.machineId
                 savedUrlState.value = claimed.urls.firstOrNull().orEmpty()
                 savedTokenState.value = claimed.token
                 showConnDialogState.value = false
@@ -230,7 +232,7 @@ class MainActivity : ComponentActivity() {
                     "Đã ghép nối ${claimed.hostname} thành công!",
                     Toast.LENGTH_SHORT
                 ).show()
-                agentClient.connect(claimed.urls, claimed.token)
+                agentClient.connect(claimed.urls, claimed.token, claimed.machineId)
             }.onFailure { err ->
                 Toast.makeText(
                     this@MainActivity,
@@ -255,7 +257,7 @@ class MainActivity : ComponentActivity() {
         otaUpdater = OtaUpdater(this)
         lifecycleScope.launch { otaUpdater.checkForUpdate() }
         if (prefs.apiToken.isNotBlank() && initialUrls.isNotEmpty()) {
-            agentClient.connect(initialUrls, prefs.apiToken)
+            agentClient.connect(initialUrls, prefs.apiToken, prefs.machineId)
         }
         // Automatically scan Wi-Fi LAN for running Windows Agents
         triggerWifiScan()
@@ -1071,12 +1073,14 @@ class MainActivity : ComponentActivity() {
                 onScanQrClick = { launchQrScanner() },
                 onDismiss = { showConnDialog = false },
                 onSave = { url, token ->
-                    val merged = (listOf(url) + prefs.agentUrls).distinct()
-                    prefs.agentUrls = merged
+                    // Replace old URL list completely so URLs from another PC never get mixed!
+                    val cleanList = listOf(url).filter { it.isNotBlank() }
+                    prefs.agentUrls = cleanList
                     prefs.apiToken = token
+                    prefs.machineId = ""
                     savedUrlState.value = url
                     savedTokenState.value = token
-                    agentClient.connect(merged, token)
+                    agentClient.connect(cleanList, token, "")
                     showConnDialog = false
                 }
             )

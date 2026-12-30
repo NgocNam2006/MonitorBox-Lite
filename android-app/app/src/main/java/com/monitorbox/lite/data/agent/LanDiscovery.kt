@@ -26,13 +26,15 @@ data class DiscoveredPc(
     val primaryUrl: String,
     val allUrls: List<String>,
     val pairReady: Boolean,
-    val version: String
+    val version: String,
+    val machineId: String = ""
 )
 
 data class ClaimedPair(
     val hostname: String,
     val token: String,
-    val urls: List<String>
+    val urls: List<String>,
+    val machineId: String = ""
 )
 
 object LanDiscovery {
@@ -102,7 +104,8 @@ object LanDiscovery {
                     ClaimedPair(
                         hostname = obj.optString("hostname", pc.hostname),
                         token = token,
-                        urls = urls
+                        urls = urls,
+                        machineId = obj.optString("machineId", pc.machineId).trim()
                     )
                 }
             }.getOrNull()
@@ -143,7 +146,8 @@ object LanDiscovery {
                     val text = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
                     val senderIp = pkt.address?.hostAddress.orEmpty()
                     parseDiscoveryJson(text, senderIp, 5353)?.let { pc ->
-                        out[pc.hostname.lowercase()] = pc
+                        val key = pc.machineId.ifBlank { pc.primaryUrl }
+                        out[key] = pc
                     }
                 }
             }
@@ -167,7 +171,8 @@ object LanDiscovery {
                     if (targetIp == myIp) return@async
                     sem.withPermit {
                         probeHttpEndpoint(targetIp, port)?.let { pc ->
-                            out[pc.hostname.lowercase()] = pc
+                            val key = pc.machineId.ifBlank { pc.primaryUrl }
+                            out[key] = pc
                         }
                     }
                 }
@@ -210,7 +215,8 @@ object LanDiscovery {
             primaryUrl = primary,
             allUrls = urls,
             pairReady = obj.optBoolean("pairReady", true),
-            version = obj.optString("version", "")
+            version = obj.optString("version", ""),
+            machineId = obj.optString("machineId", "").trim()
         )
     }
 
