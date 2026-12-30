@@ -803,6 +803,26 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 .settings-file code { overflow-wrap: anywhere; }
 .usb-untrusted-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
 .usb-untrusted-row b { flex: 1 1 220px; overflow-wrap: anywhere; font-weight: 600; }
+.mbx-ota-btn { position: relative; background: linear-gradient(135deg, rgba(45,212,191,0.16), rgba(56,189,248,0.18)); border-color: rgba(56,189,248,0.45); color: #e0f2fe; }
+.mbx-ota-btn.has-update { border-color: #2dd4bf; box-shadow: 0 0 12px rgba(45,212,191,0.35); color: #ccfbf1; }
+.mbx-ota-dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: #2dd4bf; box-shadow: 0 0 8px #2dd4bf; position: absolute; top: -3px; right: -3px; }
+.mbx-ota-btn.has-update .mbx-ota-dot { display: block; }
+.mbx-ota-backdrop { position: fixed; inset: 0; z-index: 9999; background: rgba(4,7,14,0.74); backdrop-filter: blur(10px); display: none; align-items: center; justify-content: center; padding: 20px; }
+.mbx-ota-backdrop.open { display: flex; }
+.mbx-ota-modal { width: 100%; max-width: 620px; max-height: 84vh; display: flex; flex-direction: column; background: linear-gradient(155deg, #141c2b, #0a0e17); border: 1px solid rgba(56,189,248,0.38); border-radius: 20px; color: #f1f5f9; box-shadow: 0 24px 64px rgba(0,0,0,0.65); overflow: hidden; }
+.mbx-ota-head { padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: space-between; gap: 12px; background: linear-gradient(90deg, rgba(45,212,191,0.10), rgba(139,92,246,0.10)); }
+.mbx-ota-body { padding: 16px 20px; overflow-y: auto; flex: 1; }
+.mbx-ota-md { background: rgba(6,10,16,0.72); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 14px 16px; font-size: 13px; line-height: 1.6; color: #dbe5f0; }
+.mbx-ota-md h1 { font-size: 16.5px; color: #fff; margin: 4px 0 8px; }
+.mbx-ota-md h2 { font-size: 14px; color: #5eead4; margin: 10px 0 5px; }
+.mbx-ota-md h3 { font-size: 13px; color: #7dd3fc; margin: 8px 0 4px; }
+.mbx-ota-md ul { margin: 4px 0 8px; padding-left: 20px; }
+.mbx-ota-md li { margin: 3px 0; }
+.mbx-ota-md code { background: rgba(56,189,248,0.16); color: #bae6fd; padding: 1px 5px; border-radius: 5px; font-size: 12px; }
+.mbx-ota-foot { padding: 12px 20px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.mbx-ota-bar { width: 100%; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.10); overflow: hidden; margin-top: 10px; display: none; }
+.mbx-ota-bar > div { height: 100%; width: 35%; background: linear-gradient(90deg, #2dd4bf, #38bdf8, #a78bfa); border-radius: 99px; animation: mbxOtaSlide 1.2s infinite ease-in-out; }
+@keyframes mbxOtaSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 </style>
 </head>
 <body>
@@ -811,6 +831,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
   <h1>MonitorBox Lite</h1><span class="ver" id="ver"></span>
   <span class="pill" id="phone"><i></i><span data-i18n="s.phoneStatus">Phone…</span></span>
   <button class="btn sm upd-top" id="updTop" hidden></button>
+  <button class="btn sm mbx-ota-btn" id="mbxOtaTopBtn" type="button" onclick="openMbxOtaModal()">🔄 Cập nhật OTA<span class="mbx-ota-dot"></span></button>
   <div class="spacer"></div>
   <label class="hdr-field"><span data-i18n="s.display.theme">Theme</span>
     <select id="themeSel" class="hdr-sel" data-i18n-title="s.display.theme" data-i18n-aria="s.display.theme" title="Theme" aria-label="Theme">
@@ -11421,7 +11442,7 @@ function fillDefaults() {
   // the corrections of the interface text (Translations): there, even empty, so the last one taken back is no change
   if (!cfg.translations || typeof cfg.translations !== 'object' || Array.isArray(cfg.translations)) cfg.translations = {};
   cfg.batteries ??= { corsair: false };
-  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.lyrics ??= { folder: '', server: '' }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'NgocNam2006/MonitorBox-Lite' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false, chat: false };
+  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.lyrics ??= { folder: '', server: '' }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: true, port: 8586 }; cfg.updates ??= { auto: true, repo: 'NgocNam2006/MonitorBox-Lite' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false, chat: false };
   cfg.copilot = (cfg.copilot && typeof cfg.copilot === 'object' && !Array.isArray(cfg.copilot)) ? cfg.copilot : {};
   if (typeof cfg.copilot.sessions !== 'boolean') cfg.copilot.sessions = false;
   if (typeof cfg.copilot.watchWsl !== 'boolean') cfg.copilot.watchWsl = false;
@@ -13911,7 +13932,7 @@ if (location.hash === '#resume=pair-general') {
   guideResumeGeneral = guideResumePending = true; guideResumeSince = Date.now();
 }
 bindIndex();
-applyLanguageUi(window.PhoneBoxI18n?.getPref() || 'auto');
+applyLanguageUi(window.PhoneBoxI18n?.getPref() || 'vi');
 buildIndex();
 route();
 measureHeader();
@@ -13919,6 +13940,118 @@ fitLeads();
 load();
 setInterval(loadInfo, 5000);
 $('ignoredDeviceSerials').addEventListener('input', renderIgnoredNames);
+
+/* ================= PC IN-APP GITHUB OTA + MARKDOWN READER ================= */
+let mbxOtaData = null;
+function mbxEsc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function renderMbxMd(md) {
+  if (!md) return '<p style="color:#94a3b8;">Chưa có ghi chú phát hành.</p>';
+  const lines = String(md).replace(/\r\n/g, '\n').split('\n');
+  let html = '', inList = false;
+  const fmt = (t) => mbxEsc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  for (const raw of lines) {
+    const l = raw.trim();
+    if (!l) { if (inList) { html += '</ul>'; inList = false; } continue; }
+    if (l.startsWith('### ')) { if (inList) { html += '</ul>'; inList = false; } html += '<h3>' + fmt(l.slice(4)) + '</h3>'; }
+    else if (l.startsWith('## ')) { if (inList) { html += '</ul>'; inList = false; } html += '<h2>' + fmt(l.slice(3)) + '</h2>'; }
+    else if (l.startsWith('# ')) { if (inList) { html += '</ul>'; inList = false; } html += '<h1>' + fmt(l.slice(2)) + '</h1>'; }
+    else if (l.startsWith('- ') || l.startsWith('* ')) { if (!inList) { html += '<ul>'; inList = true; } html += '<li>' + fmt(l.slice(2)) + '</li>'; }
+    else { if (inList) { html += '</ul>'; inList = false; } html += '<p style="margin:4px 0;">' + fmt(l) + '</p>'; }
+  }
+  if (inList) html += '</ul>';
+  return html;
+}
+function ensureMbxOtaModal() {
+  if (document.getElementById('mbxOtaModal')) return;
+  const div = document.createElement('div');
+  div.id = 'mbxOtaModal';
+  div.className = 'mbx-ota-backdrop';
+  div.onclick = (e) => { if (e.target === div) closeMbxOtaModal(); };
+  div.innerHTML = `
+    <div class="mbx-ota-modal">
+      <div class="mbx-ota-head">
+        <div>
+          <div style="font-size:16px;font-weight:800;color:#fff;">🚀 Cập nhật OTA GitHub (Tải trực tiếp trên PC)</div>
+          <div style="font-size:12px;color:#38bdf8;margin-top:3px;">Hiện tại: <b id="mbxOtaCur">—</b> → Mới nhất: <b id="mbxOtaNew">Đang kiểm tra...</b></div>
+        </div>
+        <button class="btn sm" type="button" onclick="closeMbxOtaModal()">✕ Đóng</button>
+      </div>
+      <div class="mbx-ota-body">
+        <div id="mbxOtaStatus" style="font-size:12.5px;color:#94a3b8;margin-bottom:10px;">Đang kết nối GitHub Releases...</div>
+        <div id="mbxOtaMd" class="mbx-ota-md">Đang tải ghi chú phát hành (Markdown)...</div>
+        <div id="mbxOtaBar" class="mbx-ota-bar"><div></div></div>
+      </div>
+      <div class="mbx-ota-foot">
+        <button class="btn sm" type="button" onclick="checkMbxOta(false)">↻ Kiểm tra lại</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn sm" type="button" onclick="closeMbxOtaModal()">Để sau</button>
+          <button class="btn primary" id="mbxOtaApplyBtn" type="button" style="display:none;" onclick="applyMbxOta()">⬇ Tải &amp; Cập nhật trực tiếp</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(div);
+}
+function openMbxOtaModal() {
+  ensureMbxOtaModal();
+  document.getElementById('mbxOtaModal').classList.add('open');
+  checkMbxOta(false);
+}
+function closeMbxOtaModal() {
+  const el = document.getElementById('mbxOtaModal');
+  if (el) el.classList.remove('open');
+}
+async function checkMbxOta(silent) {
+  const st = document.getElementById('mbxOtaStatus');
+  const md = document.getElementById('mbxOtaMd');
+  const btn = document.getElementById('mbxOtaApplyBtn');
+  const topBtn = document.getElementById('mbxOtaTopBtn');
+  if (!silent && st) { st.textContent = 'Đang kiểm tra bản mới nhất từ GitHub Releases...'; if (btn) btn.style.display = 'none'; }
+  try {
+    const r = await fetch('/api/ota/check');
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    mbxOtaData = d;
+    if (document.getElementById('mbxOtaCur')) document.getElementById('mbxOtaCur').textContent = d.currentVersion || '—';
+    if (document.getElementById('mbxOtaNew')) document.getElementById('mbxOtaNew').textContent = d.latestVersion || '—';
+    if (d.hasUpdate) {
+      if (topBtn) topBtn.classList.add('has-update');
+      if (st) st.innerHTML = '<b style="color:#5eead4;">✨ Đã có phiên bản mới ' + mbxEsc(d.latestVersion) + '!</b> Bấm nút bên dưới để tải trực tiếp (không mở trình duyệt).';
+      if (btn) { btn.style.display = d.exeUrl ? 'inline-block' : 'none'; btn.disabled = false; btn.textContent = '⬇ Tải & Cập nhật ' + d.latestVersion; }
+    } else {
+      if (topBtn) topBtn.classList.remove('has-update');
+      if (st) st.innerHTML = '<b style="color:#4ade80;">✅ Bạn đang dùng phiên bản mới nhất (' + mbxEsc(d.currentVersion) + ').</b>';
+      if (btn) btn.style.display = 'none';
+    }
+    if (md) md.innerHTML = renderMbxMd(d.notesMarkdown || '');
+  } catch (e) {
+    if (!silent && st) st.innerHTML = '<span style="color:#f87171;">Lỗi kiểm tra cập nhật: ' + mbxEsc(e.message) + '</span>';
+  }
+}
+async function applyMbxOta() {
+  if (!mbxOtaData || !mbxOtaData.exeUrl) return;
+  const btn = document.getElementById('mbxOtaApplyBtn');
+  const bar = document.getElementById('mbxOtaBar');
+  const st = document.getElementById('mbxOtaStatus');
+  btn.disabled = true; btn.textContent = 'Đang tải trực tiếp...';
+  if (bar) bar.style.display = 'block';
+  if (st) st.textContent = 'Đang tải MonitorBox-Lite-Agent-win-x64.exe trực tiếp từ GitHub Releases...';
+  try {
+    const r = await fetch('/api/ota/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ exeUrl: mbxOtaData.exeUrl })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    if (st) st.innerHTML = '<b style="color:#5eead4;">✅ ' + mbxEsc(d.message || 'Đang tự cập nhật và khởi động lại...') + '</b>';
+    setTimeout(() => location.reload(), 5000);
+  } catch (e) {
+    if (bar) bar.style.display = 'none';
+    btn.disabled = false; btn.textContent = '⬇ Thử tải lại';
+    if (st) st.innerHTML = '<span style="color:#f87171;">Lỗi tải cập nhật: ' + mbxEsc(e.message) + '</span>';
+  }
+}
+setTimeout(() => checkMbxOta(true), 3000);
 </script>
 </body>
 </html>

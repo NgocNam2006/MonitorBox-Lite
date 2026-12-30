@@ -1,15 +1,19 @@
-## MonitorBox Lite v3.0.3 — Tự động quét kết nối cùng Wi-Fi (1 chạm) & Mặc định Tiếng Việt hoàn toàn trên cả PC lẫn Mobile
+## MonitorBox Lite v3.0.4 — Cập nhật OTA GitHub trực tiếp trên PC (kèm bộ đọc Markdown), Quét kết nối cùng Wi-Fi & Mặc định Tiếng Việt
 
-### Các nâng cấp trong `v3.0.3`
+### Các nâng cấp & sửa lỗi trong `v3.0.4`
+- **🛠️ Sửa lỗi mở nhầm PhoneBox cổng `8765` trên Windows PC:**
+  - Tách biệt hoàn toàn thư mục cấu hình (`%APPDATA%\MonitorBoxLite`), thư mục dữ liệu (`%LOCALAPPDATA%\MonitorBoxLite`), shortcut khởi động cùng Windows (`MonitorBoxLite.lnk`) và tiến trình đơn (`Local\MonitorBoxLite.Agent`) khỏi PhoneBox cũ.
+  - Đảm bảo khi mở app trên PC sẽ **luôn chạy MonitorBox Lite trên cổng `8585`** (`http://127.0.0.1:8585`, cổng Wi-Fi/Tailscale `8586`) và không bao giờ bị xung đột hay đọc nhầm cấu hình cổng `8765` cũ.
+- **🚀 Cập nhật OTA GitHub trực tiếp ngay trên Windows PC (không chuyển qua trình duyệt):**
+  - Thêm nút **🔄 Cập nhật OTA** ngay trên thanh trên cùng của giao diện Cài đặt PC (`http://127.0.0.1:8585`) có chấm sáng báo hiệu khi phát hiện phiên bản mới.
+  - Hộp thoại cập nhật kính mờ hiện đại kèm **bộ đọc ghi chú phát hành Markdown (`.md`)** và thanh tiến trình **tải trực tiếp file `.exe`**, tự động thay thế và khởi động lại ứng dụng.
 - **📶 Tự động quét & kết nối PC cùng mạng Wi-Fi (1 chạm ghép nối):**
-  - **Windows Agent:** Thêm dịch vụ phản hồi UDP Discovery (cổng `53535`, đã mở sẵn trong nút 1-click Firewall) cho phép phát hiện PC tức thì trên cùng mạng Wi-Fi và tạo liên kết ghép nối TLS an toàn tự động.
-  - **Android App:** Ngay trong hộp thoại **Kết nối máy tính** (kể cả khi chưa ghép nối lần nào), tự động quét và liệt kê các máy tính đang chạy MonitorBox Lite trên cùng Wi-Fi — chỉ cần chạm **Kết nối →** để ghép nối và kết nối ngay lập tức.
-- **🇻🇳 Mặc định Tiếng Việt 100% cho cả PC lẫn Mobile:**
-  - **Windows PC:** Thiết lập mặc định `CultureInfo("vi")` cho toàn bộ khay hệ thống (System Tray), trang Cài đặt (`http://127.0.0.1:8585`) và cấu hình gốc.
-  - **Android Mobile:** Thiết lập mặc định `Locale("vi")` cho cả các hộp thoại Android native lẫn toàn bộ giao diện & widget trên màn hình phụ (bất kể ngôn ngữ hệ thống của điện thoại).
+  - Tự động phát hiện máy tính đang chạy MonitorBox Lite trên cùng Wi-Fi (UDP Discovery cổng `53535`) ngay trong hộp thoại Kết nối Android — chỉ cần chạm **Kết nối →** để ghép nối tức thì.
+- **🇻🇳 Mặc định Tiếng Việt 100% trên cả Windows PC lẫn Android Mobile:**
+  - Khóa mặc định ngôn ngữ Tiếng Việt (`vi`) cho cả khay hệ thống Windows, trang Cài đặt PC, hộp thoại Android và toàn bộ widget.
 
 ### Các tệp đính kèm
-- `MonitorBox-Lite-Windows-v3.0.3.zip` *(khuyên tải trên trình duyệt)*
+- `MonitorBox-Lite-Windows-v3.0.4.zip` *(khuyên tải trên trình duyệt)*
 - `MonitorBox-Lite-Agent-win-x64.exe`
-- `MonitorBox-Lite-v3.0.3.apk` *(bản Release đã ký Keystore, package `com.monitorbox.lite`)*
+- `MonitorBox-Lite-v3.0.4.apk` *(bản Release đã ký Keystore, package `com.monitorbox.lite`)*
 - `SHA256SUMS.txt` & `LICENSE`

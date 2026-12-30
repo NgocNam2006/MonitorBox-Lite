@@ -1712,7 +1712,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(serial)));
         try
         {
-            var claim = new Mutex(false, @"Global\PhoneBox.UsbTunnel." + id, out var created);
+            var claim = new Mutex(false, @"Global\MonitorBoxLite.UsbTunnel." + id, out var created);
             if (created) return claim;
             claim.Dispose();
         }

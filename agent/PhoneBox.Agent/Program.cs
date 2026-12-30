@@ -551,6 +551,18 @@ app.MapGet("/api/controls/listen", async (HttpRequest req, HttpResponse response
 
 // ---------------------------------------------------------------- Wi-Fi pairing (local / USB only)
 // The phone calls this through the USB tunnel and stores everything it needs to connect over Wi-Fi.
+app.MapGet("/api/ota/check", async (CancellationToken ct) =>
+{
+    try { return Results.Json(await OtaUpdater.CheckAsync(ct)); }
+    catch (Exception ex) { return Results.Json(new { error = ex.Message }, statusCode: 502); }
+});
+app.MapPost("/api/ota/apply", async (HttpRequest req, IHostApplicationLifetime life, CancellationToken ct) =>
+{
+    using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: ct);
+    var exeUrl = doc.RootElement.TryGetProperty("exeUrl", out var u) ? (u.GetString() ?? "") : "";
+    var (ok, msg) = await OtaUpdater.DownloadAndApplyAsync(exeUrl, life, ct);
+    return ok ? Results.Json(new { ok = true, message = msg }) : Results.Json(new { ok = false, error = msg }, statusCode: 400);
+});
 app.MapPost("/api/firewall/fix", (ConfigStore cfg) =>
 {
     var cur = cfg.Get();
@@ -2993,7 +3005,7 @@ public partial class Program
                 collides = false;
                 if (prop.Value.ValueKind != JsonValueKind.Object) continue;
                 var enabled = false;
-                var port = 8766;
+                var port = 8586;
                 foreach (var lp in prop.Value.EnumerateObject())
                 {
                     if (lp.Name.Equals("enabled", StringComparison.OrdinalIgnoreCase) && lp.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
