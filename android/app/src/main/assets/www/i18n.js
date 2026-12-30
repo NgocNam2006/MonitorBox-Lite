@@ -18241,8 +18241,8 @@
 
   delete window.PhoneBoxLocaleData;
 
-  let pref = 'auto';
-  let active = 'en';
+  let pref = 'vi';
+  let active = 'vi';
   // The user's corrections (Settings › System › Translations), by language and key: dictionary keys as they are, catalog
   // and panel entries as "tc:" and "tp:" followed by their English text. Only those that pass overrideProblem are kept.
   let OVERRIDES = {};
@@ -18273,7 +18273,7 @@
       const match = BY_CODE_LOWER.get(base);
       if (match) return match;
     }
-    return 'en';
+    return 'vi';
   }
 
   function applyLanguageAttributes() {

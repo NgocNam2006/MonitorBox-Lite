@@ -29,8 +29,8 @@ android {
         applicationId = "com.monitorbox.lite"
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 36
-        versionCode = 300
-        versionName = "3.0.0"
+        versionCode = 301
+        versionName = "3.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

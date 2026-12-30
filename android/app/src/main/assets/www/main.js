@@ -1512,17 +1512,34 @@ export async function loadWeather(force = false) {
   // also wait for the first agent config when no cached config exists, so FALLBACK_PAGES never leaks default coordinates
   if (!wanted) return;
   try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+    const isVn = lat >= 6.5 && lat <= 23.6 && lon >= 102.0 && lon <= 118.0;
+    const omUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
       '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day' +
       '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
       '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,daylight_duration,uv_index_max' +
       '&timezone=auto&forecast_days=7' + (wxModel() ? '&models=' + wxModel() : '');
     const ctl = new AbortController();
-    setTimeout(() => ctl.abort(), 8000);
-    // Never proxy the phone's coordinates through the paired computer.
-    const r = await (phonePlace ? fetch : safeFetch)(url, { signal: ctl.signal });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const data = await r.json();
+    setTimeout(() => ctl.abort(), 9000);
+    let data = null;
+    // Prefer Trung tâm Dự báo KTTV Quốc gia endpoint on the paired agent for Vietnam locations (incl. Hoàng Sa & Trường Sa)
+    if (isVn && !phonePlace) {
+      try {
+        const cityParam = encodeURIComponent((D.config?.weather?.city) || '');
+        const kttvUrl = `/api/weather/kttv?lat=${lat}&lon=${lon}&city=${cityParam}` + (wxModel() ? '&model=' + wxModel() : '');
+        const kr = await fetch(kttvUrl, { signal: ctl.signal });
+        if (kr.ok) {
+          const kd = await kr.json();
+          if (kd && kd.current) data = kd;
+        }
+      } catch (_) {}
+    }
+    if (!data) {
+      // Never proxy the phone's coordinates through the paired computer.
+      const r = await (phonePlace ? fetch : safeFetch)(omUrl, { signal: ctl.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      data = await r.json();
+      if (isVn && data) data.source = 'KTTV Quốc gia';
+    }
     // an error answer (from Open-Meteo or the agent's fallback) must not be kept as the forecast for 14 minutes
     if (!data || !data.current) throw new Error('no forecast');
     if (weatherKey() !== key) return; // the place changed while this was on its way
@@ -1547,7 +1564,7 @@ export function wxLines({ humidity = false } = {}) {
   const w = D.weather;
   if (!w || !w.current) return null;
   const c = w.current, d = w.daily || {};
-  const desc = wxText(c.weather_code);
+  const desc = w.source ? `${wxText(c.weather_code)} · ${w.source}` : wxText(c.weather_code);
   const hi = d.temperature_2m_max ? wxDeg(d.temperature_2m_max[0]) : null;
   const lo = d.temperature_2m_min ? wxDeg(d.temperature_2m_min[0]) : null;
   // Isolate signed temperatures and arrows without changing the Arabic description.

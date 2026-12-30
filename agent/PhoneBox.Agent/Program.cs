@@ -541,6 +541,17 @@ app.MapGet("/api/controls/listen", async (HttpRequest req, HttpResponse response
 
 // ---------------------------------------------------------------- Wi-Fi pairing (local / USB only)
 // The phone calls this through the USB tunnel and stores everything it needs to connect over Wi-Fi.
+app.MapPost("/api/firewall/fix", (ConfigStore cfg) =>
+{
+    var cur = cfg.Current;
+    var (ok, msg) = FirewallHelper.FixWindowsFirewall(cur.Port > 0 ? cur.Port : AgentEndpoint.DefaultPort, cur.Lan.Port > 0 ? cur.Lan.Port : 8586);
+    return ok ? Results.Json(new { ok = true, message = msg }) : Results.Json(new { ok = false, error = msg }, statusCode: 400);
+});
+app.MapGet("/api/weather/kttv", async (double lat, double lon, string? city, string? model, CancellationToken ct) =>
+{
+    var json = await KttvWeather.FetchForecastJsonAsync(lat, lon, city, model, ct);
+    return json is null ? Results.StatusCode(502) : Results.Content(json, "application/json; charset=utf-8");
+});
 app.MapGet("/api/pair", (HttpRequest req, ConfigStore cfg) => PairData(req, cfg, gate, usb.Port, lanCert, lanCfg.Port));
 
 // The MAC addresses of this computer's LAN adapters: the phone keeps them to wake this PC while the agent is not running.

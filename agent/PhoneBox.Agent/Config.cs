@@ -742,7 +742,7 @@ public sealed class DisplayConfig
     /// <summary>How the uploaded wallpaper (Settings › Display) is drawn behind the pages.</summary>
     public WallpaperConfig Wallpaper { get; set; } = new();
     /// <summary>UI language code ("auto", "en", "tr", "de", "fr", "es", "it", "pt", "pt-BR", "nl", "pl", "ru", "el", "vi", "zh").</summary>
-    public string Language { get; set; } = "auto";
+    public string Language { get; set; } = "vi";
     /// <summary>The codes the panel and the settings page are translated into (i18n.js). Casing matters for pt-BR:
     /// it is a distinct entry from pt, not a variant of it, so it must survive a save in this exact form.</summary>
     internal static readonly string[] Languages = ["auto", "en", "tr", "de", "fr", "es", "it", "pt", "pt-BR", "ro", "nl", "pl", "ru", "el", "vi", "zh", "ja", "ko", "id", "th", "uk", "hi", "cs", "ar", "fa", "zh-Hant"];
@@ -1047,9 +1047,9 @@ public sealed class WifiAdbConfig
 
 public sealed class LanConfig
 {
-    /// <summary>Also accept the phone over Wi-Fi (HTTPS + token, paired over USB). Requires an agent restart.</summary>
-    public bool Enabled { get; set; }
-    public int Port { get; set; } = 8766;
+    /// <summary>Also accept the phone over Wi-Fi / Tailscale (HTTPS + token). Enabled by default.</summary>
+    public bool Enabled { get; set; } = true;
+    public int Port { get; set; } = 8586;
     /// <summary>Extra private IPv4 addresses offered to paired phones before the detected ones (at most 6, see <see cref="Lan.MaxExtraHosts"/>).</summary>
     public List<string> ExtraHosts { get; set; } = [];
     /// <summary>Shared secret handed to the phone over USB. Empty = generate a new one (forces re-pairing).</summary>

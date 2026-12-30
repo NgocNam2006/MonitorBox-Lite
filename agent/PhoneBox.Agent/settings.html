@@ -2146,7 +2146,7 @@ codex</pre>
             <textarea id="lanExtraHosts" rows="3" data-bind="lan.extraHosts" data-type="extra-hosts" aria-describedby="lanExtraHostsHint" spellcheck="false" placeholder="192.168.1.100&#10;100.64.0.10"></textarea>
             <p id="lanExtraHostsHint" class="hint" style="margin:6px 0 0" data-i18n="s.wifi.extraHostsHint">IPv4 addresses for a second router or NAT route, offered before the detected ones (up to 6, one per line). Only private LAN and Tailscale ranges are accepted.</p>
         </div>
-        <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
+        <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanFirewallFix" type="button" onclick="fixWindowsFirewall()">🛡 Mở Windows Firewall (Wi-Fi &amp; Tailscale)</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
         <!-- the browser panel (#41): the panel in any browser on the Wi-Fi port, paired with a code (see BrowserPanel.cs) -->
         <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)">
           <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" id="lanBrowserPanel" data-bind="lan.browserPanel"><span></span></label> <span data-i18n="s.browser.enable">Browser panel: open this panel in a browser on another device</span></div>
@@ -10995,6 +10995,45 @@ function zoneKnown(tz) {
   try { new Intl.DateTimeFormat('en-GB', { timeZone: tz }); return !!tz; } catch (_) { return false; }
 }
 
+// Vietnam provinces & islands (Trung tâm Dự báo KTTV Quốc gia — including Hoàng Sa & Trường Sa)
+const VN_KTTV_PLACES = [
+  { name: 'Hà Nội', admin1: 'KTTV Quốc gia', country: 'Việt Nam', latitude: 21.0285, longitude: 105.8542, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'TP. Hồ Chí Minh', admin1: 'KTTV Quốc gia', country: 'Việt Nam', latitude: 10.8231, longitude: 106.6297, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Đà Nẵng', admin1: 'KTTV Quốc gia', country: 'Việt Nam', latitude: 16.0544, longitude: 108.2022, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Quần đảo Hoàng Sa', admin1: 'Đà Nẵng · KTTV Quốc gia', country: 'Việt Nam', latitude: 16.5333, longitude: 111.6167, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Quần đảo Trường Sa', admin1: 'Khánh Hòa · KTTV Quốc gia', country: 'Việt Nam', latitude: 8.6456, longitude: 111.9203, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Quy Nhơn', admin1: 'Bình Định · KTTV Quốc gia', country: 'Việt Nam', latitude: 13.7820, longitude: 109.2197, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Nha Trang', admin1: 'Khánh Hòa · KTTV Quốc gia', country: 'Việt Nam', latitude: 12.2388, longitude: 109.1967, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Hải Phòng', admin1: 'KTTV Quốc gia', country: 'Việt Nam', latitude: 20.8449, longitude: 106.6881, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Cần Thơ', admin1: 'KTTV Quốc gia', country: 'Việt Nam', latitude: 10.0452, longitude: 105.7469, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Huế', admin1: 'Thừa Thiên Huế · KTTV Quốc gia', country: 'Việt Nam', latitude: 16.4637, longitude: 107.5909, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Đà Lạt', admin1: 'Lâm Đồng · KTTV Quốc gia', country: 'Việt Nam', latitude: 11.9404, longitude: 108.4583, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Phú Quốc', admin1: 'Kiên Giang · KTTV Quốc gia', country: 'Việt Nam', latitude: 10.2899, longitude: 103.9840, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Côn Đảo', admin1: 'Bà Rịa - Vũng Tàu · KTTV Quốc gia', country: 'Việt Nam', latitude: 8.6830, longitude: 106.6080, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Vũng Tàu', admin1: 'KTTV Quốc gia', country: 'Việt Nam', latitude: 10.3460, longitude: 107.0843, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Vinh', admin1: 'Nghệ An · KTTV Quốc gia', country: 'Việt Nam', latitude: 18.6796, longitude: 105.6813, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Hạ Long', admin1: 'Quảng Ninh · KTTV Quốc gia', country: 'Việt Nam', latitude: 20.9599, longitude: 107.0425, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Buôn Ma Thuột', admin1: 'Đắk Lắk · KTTV Quốc gia', country: 'Việt Nam', latitude: 12.6667, longitude: 108.0500, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Pleiku', admin1: 'Gia Lai · KTTV Quốc gia', country: 'Việt Nam', latitude: 13.9833, longitude: 108.0000, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Thanh Hóa', admin1: 'KTTV Quốc gia', country: 'Việt Nam', latitude: 19.8067, longitude: 105.7852, timezone: 'Asia/Ho_Chi_Minh' },
+  { name: 'Biên Hòa', admin1: 'Đồng Nai · KTTV Quốc gia', country: 'Việt Nam', latitude: 10.9574, longitude: 106.8427, timezone: 'Asia/Ho_Chi_Minh' },
+];
+
+function stripVnAccent(str) {
+  return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+}
+
+async function fixWindowsFirewall() {
+  toast('Đang mở hộp thoại cấp quyền Windows (UAC) để mở Firewall...');
+  try {
+    const r = await fetch('/api/firewall/fix', { method: 'POST' });
+    const d = await r.json();
+    toast(d.message || d.error || (r.ok ? 'Đã mở Windows Firewall thành công!' : 'Không mở được Firewall.'));
+  } catch (e) {
+    toast('Lỗi gọi mở Firewall: ' + e.message);
+  }
+}
+
 // `choose`, when given, takes the picked place instead of the weather location (World clocks); a place without a zone the
 // panel knows is listed but cannot be picked.
 async function searchCity(field = $('citySearch'), box = $('cityResults'), picked = null, choose = null) {
@@ -11003,15 +11042,22 @@ async function searchCity(field = $('citySearch'), box = $('cityResults'), picke
   box.hidden = false;
   box.replaceChildren(h('button', { disabled: true }, t('s.searching')));
   try {
-    const lang = window.PhoneBoxI18n ? window.PhoneBoxI18n.getLang() : 'en';
-    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=${encodeURIComponent(lang)}&format=json`);
-    const j = await r.json();
-    const res = j.results || [];
+    const qNorm = stripVnAccent(q);
+    const localMatches = VN_KTTV_PLACES.filter((p) => stripVnAccent(p.name + ' ' + p.admin1).includes(qNorm));
+    let remote = [];
+    try {
+      const lang = window.PhoneBoxI18n ? window.PhoneBoxI18n.getLang() : 'vi';
+      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=${encodeURIComponent(lang)}&format=json`);
+      const j = await r.json();
+      remote = j.results || [];
+    } catch (_) {}
+    const seen = new Set(localMatches.map((x) => stripVnAccent(x.name)));
+    const res = [...localMatches, ...remote.filter((c) => !seen.has(stripVnAccent(c.name)))].slice(0, 8);
     box.replaceChildren(...(res.length ? res.map((c) => h('button', { disabled: !!choose && !zoneKnown(c.timezone), title: choose && !zoneKnown(c.timezone) ? t('s.wc.noZone') : null, onclick: () => {
       if (choose) { choose(c); box.hidden = true; field.value = ''; return; }
       // a new place keeps the temperature unit
       cfg.weather = { ...cfg.weather, city: c.name, lat: +c.latitude.toFixed(3), lon: +c.longitude.toFixed(3) };
-      bindForm(); changed(); box.hidden = true; toast(`Location: ${c.name}`);
+      bindForm(); changed(); box.hidden = true; toast(`Đã chọn thời tiết: ${c.name}`);
       picked?.();
     } }, c.name, ' ', h('small', {}, [c.admin1, c.country].filter(Boolean).join(', ')))) : [h('button', { disabled: true }, t('s.noResults'))]));
   } catch (_) { box.replaceChildren(h('button', { disabled: true }, t('s.searchFailed'))); }
