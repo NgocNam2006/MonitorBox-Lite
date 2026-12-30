@@ -13,7 +13,7 @@
     <Product>MonitorBox Lite</Product>
     <Company>MonitorBox Lite</Company>
     <Description>MonitorBox Lite desktop agent: feeds the MonitorBox Lite Android desk panel over USB, Wi-Fi or Tailscale.</Description>
-    <Version>3.0.8</Version>
+    <Version>3.0.9</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- a background app on a desktop: the Web SDK's server GC keeps a heap per core, gigabytes on a 10-core Mac (#1048) -->
     <ServerGarbageCollection>false</ServerGarbageCollection>

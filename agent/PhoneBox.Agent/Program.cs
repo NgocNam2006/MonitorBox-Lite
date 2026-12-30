@@ -573,7 +573,13 @@ app.MapGet("/api/firewall/status", (ConfigStore cfg) =>
     var cur = cfg.Get();
     var localPort = cur.Port > 0 ? cur.Port : AgentEndpoint.DefaultPort;
     var lanPort = cur.Lan.Port > 0 ? cur.Lan.Port : 8586;
-    return Results.Json(new { firewallAllowed = FirewallHelper.IsFirewallAllowed(lanPort), localPort, lanPort });
+    return Results.Json(new
+    {
+        firewallAllowed = FirewallHelper.IsFirewallAllowed(lanPort),
+        localPort,
+        lanPort,
+        manualCmd = FirewallHelper.ManualCmdCommand(localPort, lanPort),
+    });
 });
 app.MapPost("/api/firewall/fix", (ConfigStore cfg) =>
 {

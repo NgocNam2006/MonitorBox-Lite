@@ -858,7 +858,10 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
     <b style="color:#fbbf24;font-size:13.5px;">🛡 BẮT BUỘC LẦN ĐẦU: Mở khóa Windows Firewall cho điện thoại (Wi-Fi &amp; Tailscale)</b>
     <span style="color:#fde68a;font-size:12px;">Nếu chưa mở Firewall, điện thoại cùng Wi-Fi hoặc Tailscale sẽ không thể đọc dữ liệu từ máy tính này.</span>
   </div>
-  <button class="btn primary" type="button" onclick="fixWindowsFirewall()" style="background:#f59e0b;border-color:#f59e0b;color:#111827;font-weight:700;">🛡 Mở Firewall tự động (CMD · 1 click)</button>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <button class="btn primary" type="button" onclick="fixWindowsFirewall()" style="background:#f59e0b;border-color:#f59e0b;color:#111827;font-weight:700;">🛡 Mở Firewall tự động (CMD · 1 click)</button>
+    <button class="btn" type="button" onclick="copyFirewallCmd()" style="border-color:rgba(245,158,11,.55);color:#fde68a;">📋 Copy lệnh CMD (Admin)</button>
+  </div>
 </div>
 
 <div class="layout">
@@ -11067,6 +11070,7 @@ async function quitMonitorBoxApp() {
   }
 }
 
+let mbxManualFwCmd = '';
 async function refreshFirewallBanner() {
   const banner = document.getElementById('mbxFwBanner');
   if (!banner) return;
@@ -11074,8 +11078,20 @@ async function refreshFirewallBanner() {
     const r = await fetch('/api/firewall/status');
     if (!r.ok) return;
     const d = await r.json();
+    if (d.manualCmd) mbxManualFwCmd = d.manualCmd;
     banner.style.display = d.firewallAllowed ? 'none' : 'flex';
   } catch (_) {}
+}
+
+async function copyFirewallCmd() {
+  if (!mbxManualFwCmd) await refreshFirewallBanner();
+  const cmd = mbxManualFwCmd || 'netsh advfirewall firewall add rule name="MonitorBox Lite Allow TCP 8585" dir=in action=allow protocol=TCP localport=8585 enable=yes profile=any && netsh advfirewall firewall add rule name="MonitorBox Lite Allow TCP 8586" dir=in action=allow protocol=TCP localport=8586 enable=yes profile=any && netsh advfirewall firewall add rule name="MonitorBox Lite Allow UDP 53535" dir=in action=allow protocol=UDP localport=53535 enable=yes profile=any';
+  try {
+    await navigator.clipboard.writeText(cmd);
+    toast('Đã sao chép lệnh CMD! Mở Command Prompt (Run as administrator) và dán Enter.');
+  } catch (_) {
+    prompt('Copy lệnh bên dưới và dán vào Command Prompt (Admin):', cmd);
+  }
 }
 
 async function fixWindowsFirewall() {
