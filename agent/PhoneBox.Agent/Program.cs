@@ -563,11 +563,22 @@ app.MapPost("/api/ota/apply", async (HttpRequest req, IHostApplicationLifetime l
     var (ok, msg) = await OtaUpdater.DownloadAndApplyAsync(exeUrl, life, ct);
     return ok ? Results.Json(new { ok = true, message = msg }) : Results.Json(new { ok = false, error = msg }, statusCode: 400);
 });
+app.MapGet("/api/firewall/status", (ConfigStore cfg) =>
+{
+    var cur = cfg.Get();
+    var localPort = cur.Port > 0 ? cur.Port : AgentEndpoint.DefaultPort;
+    var lanPort = cur.Lan.Port > 0 ? cur.Lan.Port : 8586;
+    return Results.Json(new { firewallAllowed = FirewallHelper.IsFirewallAllowed(lanPort), localPort, lanPort });
+});
 app.MapPost("/api/firewall/fix", (ConfigStore cfg) =>
 {
     var cur = cfg.Get();
-    var (ok, msg) = FirewallHelper.FixWindowsFirewall(cur.Port > 0 ? cur.Port : AgentEndpoint.DefaultPort, cur.Lan.Port > 0 ? cur.Lan.Port : 8586);
-    return ok ? Results.Json(new { ok = true, message = msg }) : Results.Json(new { ok = false, error = msg }, statusCode: 400);
+    var localPort = cur.Port > 0 ? cur.Port : AgentEndpoint.DefaultPort;
+    var lanPort = cur.Lan.Port > 0 ? cur.Lan.Port : 8586;
+    var (ok, allowed, msg) = FirewallHelper.FixWindowsFirewall(localPort, lanPort);
+    return ok
+        ? Results.Json(new { ok = true, firewallAllowed = allowed, message = msg })
+        : Results.Json(new { ok = false, firewallAllowed = allowed, error = msg }, statusCode: 400);
 });
 app.MapGet("/api/weather/kttv", async (double lat, double lon, string? city, string? model, CancellationToken ct) =>
 {
