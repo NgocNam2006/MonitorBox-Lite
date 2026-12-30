@@ -606,20 +606,32 @@ object ModernDialogs {
 
     private fun installWithPackageInstaller(context: Context, apkFile: File) {
         val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(context.packageName)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
+        }
         val sessionId = installer.createSession(params)
-        installer.openSession(sessionId).use { session ->
-            session.openWrite("monitorbox_ota", 0, apkFile.length()).use { out ->
-                apkFile.inputStream().use { input -> input.copyTo(out) }
-                session.fsync(out)
+        try {
+            installer.openSession(sessionId).use { session ->
+                session.openWrite("monitorbox_ota.apk", 0, apkFile.length()).use { out ->
+                    apkFile.inputStream().use { input -> input.copyTo(out) }
+                    session.fsync(out)
+                }
+                val intent = Intent(context, OtaInstallReceiver::class.java).apply {
+                    action = OtaInstallReceiver.ACTION_OTA_INSTALL
+                }
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                val pi = PendingIntent.getBroadcast(context, sessionId, intent, flags)
+                session.commit(pi.intentSender)
             }
-            val intent = Intent(context, MainActivity::class.java).apply {
-                action = "com.monitorbox.lite.OTA_INSTALL_RESULT"
-            }
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-            val pi = PendingIntent.getActivity(context, sessionId, intent, flags)
-            session.commit(pi.intentSender)
+        } catch (e: Exception) {
+            runCatching { installer.abandonSession(sessionId) }
+            throw e
+        } finally {
+            runCatching { apkFile.delete() }
         }
     }
 
