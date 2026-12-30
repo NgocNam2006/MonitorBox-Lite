@@ -1,15 +1,15 @@
-## MonitorBox Lite v3.0.2 — Giao diện Kết nối & OTA GitHub kính mờ (đọc Markdown, tải trực tiếp trên app), Đổi thời tiết ngay trên Mobile & Khôi phục Icon cũ
+## MonitorBox Lite v3.0.3 — Tự động quét kết nối cùng Wi-Fi (1 chạm) & Mặc định Tiếng Việt hoàn toàn trên cả PC lẫn Mobile
 
-### Các nâng cấp trong `v3.0.2`
-- **✨ Giao diện Hộp thoại Kết nối & Cập nhật OTA kính mờ như `v2.5.1`:**
-  - Thay thế hộp thoại Android thuần bằng giao diện kính mờ tối hiện đại 2 cột (nút dán liên kết ghép nối, tự quét tìm PC Wi-Fi, nhập IP LAN/Tailscale thủ công).
-  - Tích hợp thẻ **🚀 Cập nhật OTA GitHub** ngay bên trong hộp thoại Kết nối: kiểm tra bản mới nhất, **đọc ghi chú phát hành Markdown (`.md`)** sắc nét, thanh tiến trình **tải trực tiếp `.apk` và cài đặt ngay trong app** qua `PackageInstaller` (không chuyển qua trình duyệt).
-- **🌤️ Đổi khu vực thời tiết ngay trên điện thoại (KTTV Quốc gia):**
-  - Chạm trực tiếp vào vùng thời tiết trên Đồng hồ hoặc Widget Thời tiết để mở bảng chọn khu vực kính mờ ngay trên mobile — đầy đủ tỉnh thành Việt Nam + **Quần đảo Hoàng Sa (Đà Nẵng) & Quần đảo Trường Sa (Khánh Hòa)** (hỗ trợ gõ không dấu) và tìm kiếm toàn cầu.
-- **🎨 Khôi phục lại Icon ứng dụng MonitorBox Lite cũ** cho cả Windows Agent và Android App.
+### Các nâng cấp trong `v3.0.3`
+- **📶 Tự động quét & kết nối PC cùng mạng Wi-Fi (1 chạm ghép nối):**
+  - **Windows Agent:** Thêm dịch vụ phản hồi UDP Discovery (cổng `53535`, đã mở sẵn trong nút 1-click Firewall) cho phép phát hiện PC tức thì trên cùng mạng Wi-Fi và tạo liên kết ghép nối TLS an toàn tự động.
+  - **Android App:** Ngay trong hộp thoại **Kết nối máy tính** (kể cả khi chưa ghép nối lần nào), tự động quét và liệt kê các máy tính đang chạy MonitorBox Lite trên cùng Wi-Fi — chỉ cần chạm **Kết nối →** để ghép nối và kết nối ngay lập tức.
+- **🇻🇳 Mặc định Tiếng Việt 100% cho cả PC lẫn Mobile:**
+  - **Windows PC:** Thiết lập mặc định `CultureInfo("vi")` cho toàn bộ khay hệ thống (System Tray), trang Cài đặt (`http://127.0.0.1:8585`) và cấu hình gốc.
+  - **Android Mobile:** Thiết lập mặc định `Locale("vi")` cho cả các hộp thoại Android native lẫn toàn bộ giao diện & widget trên màn hình phụ (bất kể ngôn ngữ hệ thống của điện thoại).
 
 ### Các tệp đính kèm
-- `MonitorBox-Lite-Windows-v3.0.2.zip` *(khuyên tải trên trình duyệt)*
+- `MonitorBox-Lite-Windows-v3.0.3.zip` *(khuyên tải trên trình duyệt)*
 - `MonitorBox-Lite-Agent-win-x64.exe`
-- `MonitorBox-Lite-v3.0.2.apk` *(bản Release đã ký Keystore, package `com.monitorbox.lite`)*
+- `MonitorBox-Lite-v3.0.3.apk` *(bản Release đã ký Keystore, package `com.monitorbox.lite`)*
 - `SHA256SUMS.txt` & `LICENSE`

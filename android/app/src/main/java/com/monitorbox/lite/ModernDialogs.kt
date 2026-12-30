@@ -33,8 +33,14 @@ import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
 import java.io.File
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.URL
+import java.util.Collections
 
 object ModernDialogs {
 
@@ -73,6 +79,7 @@ object ModernDialogs {
         directWifiStandby: Boolean,
         localWeatherEnabled: Boolean,
         onPasteLink: () -> Unit,
+        onPairDiscovered: (String) -> Unit,
         onAutoSearchChanged: (Boolean) -> Unit,
         onDirectWifiStandbyChanged: (Boolean) -> Unit,
         onLocalWeatherChanged: (Boolean) -> Unit,
@@ -165,22 +172,94 @@ object ModernDialogs {
                 dialog.dismiss()
                 onPasteLink()
             })
-            if (info != null) {
-                val gap = View(activity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(activity, 7)) }
-                addView(gap)
-                addView(pillButton(
-                    activity,
-                    "🔍 Tự quét tìm PC trên mạng Wi-Fi",
-                    Color.parseColor("#2222C55E"),
-                    Color.parseColor("#86EFAC"),
-                    Color.parseColor("#6622C55E")
-                ) {
-                    dialog.dismiss()
-                    onDiscoverNetwork()
-                })
-            }
         }
         leftCol.addView(pairCard)
+
+        leftCol.addView(View(activity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(activity, 9)) })
+
+        // Same-Wi-Fi Auto Discovery Card (works even BEFORE first pairing!)
+        val wifiListBox = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val wifiScanStatus = TextView(activity).apply {
+            text = "Đang tự quét máy tính cùng mạng Wi-Fi..."
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 11f
+            setPadding(0, dp(activity, 4), 0, dp(activity, 4))
+        }
+        fun runWifiScan() {
+            wifiScanStatus.text = "Đang quét mạng Wi-Fi (cổng 53535)..."
+            wifiListBox.removeAllViews()
+            scanWifiPcs(activity) { found ->
+                if (activity.isFinishing || activity.isDestroyed) return@scanWifiPcs
+                wifiListBox.removeAllViews()
+                if (found.isEmpty()) {
+                    wifiScanStatus.text = "Chưa thấy PC cùng Wi-Fi. Hãy mở MonitorBox Lite trên PC và bấm Mở Firewall."
+                } else {
+                    wifiScanStatus.text = "Tìm thấy ${found.size} máy tính trên cùng mạng Wi-Fi:"
+                    found.forEach { pc ->
+                        val row = LinearLayout(activity).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            background = roundedBox(Color.parseColor("#2222C55E"), Color.parseColor("#6622C55E"), 10, activity)
+                            setPadding(dp(activity, 10), dp(activity, 7), dp(activity, 10), dp(activity, 7))
+                            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                                topMargin = dp(activity, 5)
+                            }
+                            setOnClickListener {
+                                dialog.dismiss()
+                                onPairDiscovered(pc.pairLink)
+                            }
+                            addView(LinearLayout(activity).apply {
+                                orientation = LinearLayout.VERTICAL
+                                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                                addView(TextView(activity).apply {
+                                    text = "💻 ${pc.name}"
+                                    setTextColor(Color.WHITE)
+                                    textSize = 12f
+                                    typeface = Typeface.DEFAULT_BOLD
+                                })
+                                addView(TextView(activity).apply {
+                                    text = "${pc.ip}:${pc.port}"
+                                    setTextColor(Color.parseColor("#94A3B8"))
+                                    textSize = 10.5f
+                                })
+                            })
+                            addView(TextView(activity).apply {
+                                text = "Kết nối →"
+                                setTextColor(Color.parseColor("#4ADE80"))
+                                textSize = 11.5f
+                                typeface = Typeface.DEFAULT_BOLD
+                            })
+                        }
+                        wifiListBox.addView(row)
+                    }
+                }
+            }
+        }
+        val wifiCard = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBox(Color.parseColor("#14FFFFFF"), Color.parseColor("#2E2DD4BF"), 14, activity)
+            setPadding(dp(activity, 12), dp(activity, 9), dp(activity, 12), dp(activity, 9))
+            addView(LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(TextView(activity).apply {
+                    text = "📶 Quét kết nối cùng Wi-Fi"
+                    setTextColor(Color.parseColor("#2DD4BF"))
+                    textSize = 12f
+                    typeface = Typeface.DEFAULT_BOLD
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                addView(pillButton(activity, "↻ Quét lại", Color.parseColor("#222DD4BF"), Color.parseColor("#5EEAD4")) {
+                    runWifiScan()
+                })
+            })
+            addView(wifiScanStatus)
+            addView(wifiListBox)
+        }
+        leftCol.addView(wifiCard)
+        runWifiScan()
 
         leftCol.addView(View(activity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(activity, 9)) })
 
@@ -613,6 +692,58 @@ object ModernDialogs {
             sb.append(text[i])
             i++
         }
+    }
+
+    private data class DiscoveredWifiPc(
+        val name: String,
+        val ip: String,
+        val port: Int,
+        val pairLink: String
+    )
+
+    private fun scanWifiPcs(activity: Activity, onResult: (List<DiscoveredWifiPc>) -> Unit) {
+        Thread {
+            val found = LinkedHashMap<String, DiscoveredWifiPc>()
+            runCatching {
+                DatagramSocket().use { sock ->
+                    sock.broadcast = true
+                    sock.soTimeout = 350
+                    val payload = "MONITORBOX_DISCOVER".toByteArray(Charsets.UTF_8)
+                    val targets = mutableSetOf("255.255.255.255")
+                    val ifaces = runCatching { Collections.list(NetworkInterface.getNetworkInterfaces()) }.getOrDefault(emptyList())
+                    for (nif in ifaces) {
+                        if (!runCatching { nif.isUp && !nif.isLoopback }.getOrDefault(false)) continue
+                        for (addr in runCatching { Collections.list(nif.inetAddresses) }.getOrDefault(emptyList())) {
+                            if (addr is Inet4Address && addr.isSiteLocalAddress) {
+                                val ip = addr.hostAddress ?: continue
+                                val prefix = ip.substringBeforeLast('.', "")
+                                if (prefix.isNotBlank()) targets.add("$prefix.255")
+                            }
+                        }
+                    }
+                    for (t in targets) {
+                        runCatching { sock.send(DatagramPacket(payload, payload.size, InetAddress.getByName(t), 53535)) }
+                    }
+                    val deadline = System.currentTimeMillis() + 900L
+                    val buf = ByteArray(2048)
+                    while (System.currentTimeMillis() < deadline) {
+                        val pkt = DatagramPacket(buf, buf.size)
+                        val ok = runCatching { sock.receive(pkt); true }.getOrDefault(false)
+                        if (!ok) break
+                        val txt = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
+                        val obj = runCatching { JSONObject(txt) }.getOrNull() ?: continue
+                        val linkStr = obj.optString("link", "").trim()
+                        if (linkStr.isBlank()) continue
+                        val name = obj.optString("pc", pkt.address?.hostAddress ?: "Windows PC")
+                        val ip = pkt.address?.hostAddress ?: ""
+                        val port = obj.optInt("port", 8586)
+                        found[ip.ifBlank { name }] = DiscoveredWifiPc(name, ip, port, linkStr)
+                    }
+                }
+            }
+            val list = found.values.toList()
+            activity.runOnUiThread { onResult(list) }
+        }.start()
     }
 
     private fun compareSemver(a: String, b: String): Int {

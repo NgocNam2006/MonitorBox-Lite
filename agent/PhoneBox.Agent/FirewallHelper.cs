@@ -21,6 +21,8 @@ public static class FirewallHelper
                 $"Remove-NetFirewallRule -DisplayName 'MonitorBox Lite WiFi/Tailscale ({lanPort})';" +
                 $"New-NetFirewallRule -DisplayName 'MonitorBox Lite Local ({localPort})' -Direction Inbound -Protocol TCP -LocalPort {localPort} -Profile Any -Action Allow | Out-Null;" +
                 $"New-NetFirewallRule -DisplayName 'MonitorBox Lite WiFi/Tailscale ({lanPort})' -Direction Inbound -Protocol TCP -LocalPort {lanPort} -Profile Any -Action Allow | Out-Null;" +
+                $"Remove-NetFirewallRule -DisplayName 'MonitorBox Lite WiFi Discovery (53535)';" +
+                $"New-NetFirewallRule -DisplayName 'MonitorBox Lite WiFi Discovery (53535)' -Direction Inbound -Protocol UDP -LocalPort 53535 -Profile Any -Action Allow | Out-Null;" +
                 $"if ('{safeExe}' -ne '') {{ New-NetFirewallRule -DisplayName 'MonitorBox Lite App' -Direction Inbound -Program '{safeExe}' -Profile Any -Action Allow | Out-Null }}";
 
             var psi = new ProcessStartInfo

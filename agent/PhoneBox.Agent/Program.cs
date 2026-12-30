@@ -6,6 +6,11 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using PhoneBox.Agent;
 
+// Default UI culture to Vietnamese across Windows Tray & Agent messages
+var defaultViCulture = new CultureInfo("vi");
+CultureInfo.DefaultThreadCurrentUICulture = defaultViCulture;
+CultureInfo.CurrentUICulture = defaultViCulture;
+
 // absolute from here on: a bare file name ("--config profile.json") has no folder, and the files kept next to the
 // config (the Spotify login, backups) need one
 var configPath = Path.GetFullPath(args.SkipWhile(a => a != "--config").Skip(1).FirstOrDefault() ?? AppPaths.ConfigPath);
@@ -132,6 +137,11 @@ builder.Services.AddSingleton(_ => new FontStore(configDir));
 builder.Services.AddSingleton(sp => new PluginStore(configDir, sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<PluginStore>>()));
 builder.Services.AddSingleton(_ => new PagePictures(Path.Combine(configDir, "page-pictures")));
 builder.Services.AddSingleton<PairingCodes>();
+builder.Services.AddHostedService(sp => new WifiDiscoveryService(
+    sp.GetRequiredService<ConfigStore>(),
+    sp.GetRequiredService<PairingCodes>(),
+    () => lanCert,
+    () => lanCfg.Port));
 // The iOS app's cable link: usbmuxd reaches the app's loopback relay, and each authenticated pipe carries the
 // panel's TLS to the Wi-Fi listener above (see IosUsbBridge). It starts on its own and is quiet without an iPhone.
 builder.Services.AddSingleton(sp => new IosUsbBridge(

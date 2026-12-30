@@ -102,7 +102,8 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun pairingContext(): Context {
-        val tag = panelPreferences.getString("language", null) ?: return this
+        val saved = panelPreferences.getString("language", null)
+        val tag = if (saved.isNullOrBlank() || saved.equals("auto", true)) "vi" else saved
         return createConfigurationContext(Configuration(resources.configuration).apply {
             setLocale(Locale.forLanguageTag(tag))
         })
@@ -985,6 +986,12 @@ class MainActivity : Activity(), SensorEventListener {
             directWifiStandby = panelPreferences.getBoolean(directWifiStandbyKey, false),
             localWeatherEnabled = localWeather.enabled,
             onPasteLink = { pastePairingLink() },
+            onPairDiscovered = { linkStr ->
+                when (val parsed = PairingClipboard.accept(linkStr)) {
+                    is PairingClipboard.Result.Link -> pair(parsed.link, context)
+                    else -> Toast.makeText(context, "Không đọc được thông tin ghép nối từ PC", Toast.LENGTH_LONG).show()
+                }
+            },
             onAutoSearchChanged = { on -> link.autoSearch = on },
             onDirectWifiStandbyChanged = { on ->
                 panelPreferences.edit().putBoolean(directWifiStandbyKey, on).apply()
