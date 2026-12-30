@@ -971,96 +971,49 @@ class MainActivity : Activity(), SensorEventListener {
         if (isFinishing || isDestroyed) return
         val context = pairingContext()
         val info = link.connectionInfo()
-        if (info == null) {
-            AlertDialog.Builder(this).setTitle(context.getString(R.string.conn_title)).setMessage(context.getString(R.string.conn_not_paired))
-                .setPositiveButton(context.getString(R.string.ok), null)
-                .setNeutralButton(context.getString(R.string.pair_paste)) { _, _ -> pastePairingLink() }
-                .setOnDismissListener { hideSystemUi() }.show().pairingButtons(context)
-                .also { it.getButton(AlertDialog.BUTTON_NEUTRAL)?.isAllCaps = false }
-            return
-        }
-        val none = context.getString(R.string.conn_none)
         val via = when (link.route) {
             AgentLink.Route.USB -> "USB"
-            AgentLink.Route.WIFI -> "Wi-Fi"
+            AgentLink.Route.WIFI -> "Wi-Fi / Tailscale"
             AgentLink.Route.NONE -> context.getString(R.string.conn_route_none)
         }
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val input = android.widget.EditText(this).apply {
-            setText(info.manual.joinToString(", "))
-            hint = context.getString(R.string.conn_hint)
-            isSingleLine = true
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
-        }
-        val body = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(pad, pad / 2, pad, 0)
-            addView(TextView(context).apply {
-                text = context.getString(R.string.conn_message, info.name.ifBlank { "PC" }, info.paired.joinToString().ifBlank { none },
-                    info.found ?: none, via)
-            })
-            addView(input)
-            // off by default: searching every address of a network can trip alarms on office and school networks
-            addView(android.widget.CheckBox(this@MainActivity).apply {
-                text = context.getString(R.string.conn_auto)
-                isChecked = link.autoSearch
-                setOnCheckedChangeListener { _, on -> link.autoSearch = on }
-            })
-            addView(TextView(context).apply {
-                text = context.getString(R.string.conn_auto_hint)
-                alpha = 0.7f
-            })
-            addView(android.widget.CheckBox(this@MainActivity).apply {
-                text = context.getString(R.string.conn_direct_wifi_standby)
-                isChecked = panelPreferences.getBoolean(directWifiStandbyKey, false)
-                setOnCheckedChangeListener { _, on ->
-                    panelPreferences.edit().putBoolean(directWifiStandbyKey, on).apply()
-                    updateStandbyMode()
-                }
-            })
-        }
-        body.addView(android.widget.CheckBox(this).apply {
-            text = context.getString(R.string.conn_local_weather)
-            isChecked = localWeather.enabled
-            setOnCheckedChangeListener { _, on -> localWeather.enable(on) }
-            localWeatherBox = this
-        })
-        body.addView(TextView(context).apply {
-            text = context.getString(R.string.conn_local_weather_hint)
-        })
         val reconnect = { stream.stop(); if (resumed) stream.start() }
-        var settings: AlertDialog? = null
-        // pairing another computer without a camera: the buttons of this dialog are all taken, so this one sits in the body
-        body.addView(android.widget.Button(this).apply {
-            text = context.getString(R.string.pair_paste)
-            isAllCaps = false
-            setOnClickListener { settings?.dismiss(); pastePairingLink() }
-        })
-        AlertDialog.Builder(this)
-            .setTitle(context.getString(R.string.conn_title))
-            .setView(android.widget.ScrollView(this).apply { addView(body) })
-            .setPositiveButton(context.getString(R.string.conn_save)) { _, _ ->
-                val saved = link.setManualHosts(info.id, input.text.toString())
-                Toast.makeText(context, context.getString(if (saved == null) R.string.conn_invalid else R.string.conn_saved), Toast.LENGTH_LONG).show()
-                if (saved != null) reconnect()
-            }
-            .setNeutralButton(context.getString(R.string.conn_search)) { _, _ ->
-                Toast.makeText(context, context.getString(R.string.conn_searching), Toast.LENGTH_LONG).show()
-                Thread {
-                    val found = link.discover(info.id)
-                    runOnUiThread {
-                        if (isFinishing || isDestroyed) return@runOnUiThread
-                        Toast.makeText(context, if (found != null) context.getString(R.string.conn_found, found)
-                            else context.getString(R.string.conn_not_found), Toast.LENGTH_LONG).show()
-                        if (found != null) reconnect()
-                    }
-                }.start()
-            }
-            .setNegativeButton(context.getString(R.string.pair_negative), null)
-            .setOnDismissListener { hideSystemUi() }
-            .show()
-            .pairingButtons(context)
-            .also { settings = it; it.getButton(AlertDialog.BUTTON_NEUTRAL)?.isAllCaps = false }
+        ModernDialogs.showConnectionDialog(
+            activity = this,
+            info = info,
+            routeLabel = via,
+            autoSearch = link.autoSearch,
+            directWifiStandby = panelPreferences.getBoolean(directWifiStandbyKey, false),
+            localWeatherEnabled = localWeather.enabled,
+            onPasteLink = { pastePairingLink() },
+            onAutoSearchChanged = { on -> link.autoSearch = on },
+            onDirectWifiStandbyChanged = { on ->
+                panelPreferences.edit().putBoolean(directWifiStandbyKey, on).apply()
+                updateStandbyMode()
+            },
+            onLocalWeatherChanged = { on -> localWeather.enable(on) },
+            onSaveManual = { text ->
+                if (info != null) {
+                    val saved = link.setManualHosts(info.id, text)
+                    Toast.makeText(context, context.getString(if (saved == null) R.string.conn_invalid else R.string.conn_saved), Toast.LENGTH_LONG).show()
+                    if (saved != null) reconnect()
+                }
+            },
+            onDiscoverNetwork = {
+                if (info != null) {
+                    Toast.makeText(context, context.getString(R.string.conn_searching), Toast.LENGTH_LONG).show()
+                    Thread {
+                        val found = link.discover(info.id)
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            Toast.makeText(context, if (found != null) context.getString(R.string.conn_found, found)
+                                else context.getString(R.string.conn_not_found), Toast.LENGTH_LONG).show()
+                            if (found != null) reconnect()
+                        }
+                    }.start()
+                }
+            },
+            onDismiss = { hideSystemUi() }
+        )
     }
 
     private fun pair(pairing: AgentLink.PairLink, context: Context) {

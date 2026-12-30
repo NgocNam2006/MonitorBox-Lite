@@ -1,17 +1,15 @@
-## MonitorBox Lite v3.0.1 — Fix kết nối Firewall/Wi-Fi/Tailscale, Thời tiết KTTV Quốc gia & Việt hóa mặc định toàn App
+## MonitorBox Lite v3.0.2 — Giao diện Kết nối & OTA GitHub kính mờ (đọc Markdown, tải trực tiếp trên app), Đổi thời tiết ngay trên Mobile & Khôi phục Icon cũ
 
-### Nâng cấp mới trong `v3.0.1`
-- **🛡 Fix kết nối Wi-Fi & Tailscale 1 chạm (như MonitorBox cũ):**
-  - Bật sẵn chế độ kết nối Wi-Fi / Tailscale ngay từ lần chạy đầu tiên (cổng chính **`8585`**, cổng Wi-Fi/Tailscale **`8586`**).
-  - Bổ sung nút **🛡 Mở Windows Firewall (Wi-Fi & Tailscale)** 1 chạm ngay trong trang Cài đặt trên PC: tự động xóa các rule `BLOCK` ngầm của Windows 11 và mở thông cả 2 cổng `8585` & `8586` trên mọi mạng (Private/Public/Tailscale).
-- **🌤️ Thời tiết nguồn Trung tâm Dự báo KTTV Quốc gia (`nchmf.gov.vn`):**
-  - Ưu tiên gợi ý đầy đủ các tỉnh thành Việt Nam cùng **Quần đảo Hoàng Sa (Đà Nẵng)** và **Quần đảo Trường Sa (Khánh Hòa)** ngay khi gõ tìm kiếm (hỗ trợ gõ không dấu).
-  - Tự động lấy dữ liệu thời tiết qua nguồn **KTTV Quốc gia** cho lãnh thổ & biển đảo Việt Nam và hiển thị nhãn nguồn rõ ràng trên widget.
-- **🇻🇳 Việt hóa toàn bộ App & Widget mặc định:**
-  - Đặt Tiếng Việt (`vi`) làm ngôn ngữ mặc định cho cả giao diện cài đặt Windows, khay hệ thống và toàn bộ các widget trên điện thoại Android (chỉ giữ lại các thuật ngữ kỹ thuật thuần như CPU, GPU, RAM, VRAM, Wi-Fi, Tailscale, USB, QR...).
+### Các nâng cấp trong `v3.0.2`
+- **✨ Giao diện Hộp thoại Kết nối & Cập nhật OTA kính mờ như `v2.5.1`:**
+  - Thay thế hộp thoại Android thuần bằng giao diện kính mờ tối hiện đại 2 cột (nút dán liên kết ghép nối, tự quét tìm PC Wi-Fi, nhập IP LAN/Tailscale thủ công).
+  - Tích hợp thẻ **🚀 Cập nhật OTA GitHub** ngay bên trong hộp thoại Kết nối: kiểm tra bản mới nhất, **đọc ghi chú phát hành Markdown (`.md`)** sắc nét, thanh tiến trình **tải trực tiếp `.apk` và cài đặt ngay trong app** qua `PackageInstaller` (không chuyển qua trình duyệt).
+- **🌤️ Đổi khu vực thời tiết ngay trên điện thoại (KTTV Quốc gia):**
+  - Chạm trực tiếp vào vùng thời tiết trên Đồng hồ hoặc Widget Thời tiết để mở bảng chọn khu vực kính mờ ngay trên mobile — đầy đủ tỉnh thành Việt Nam + **Quần đảo Hoàng Sa (Đà Nẵng) & Quần đảo Trường Sa (Khánh Hòa)** (hỗ trợ gõ không dấu) và tìm kiếm toàn cầu.
+- **🎨 Khôi phục lại Icon ứng dụng MonitorBox Lite cũ** cho cả Windows Agent và Android App.
 
 ### Các tệp đính kèm
-- `MonitorBox-Lite-Windows-v3.0.1.zip` *(khuyên tải trên trình duyệt)*
+- `MonitorBox-Lite-Windows-v3.0.2.zip` *(khuyên tải trên trình duyệt)*
 - `MonitorBox-Lite-Agent-win-x64.exe`
-- `MonitorBox-Lite-v3.0.1.apk` *(bản Release đã ký Keystore, package `com.monitorbox.lite`)*
+- `MonitorBox-Lite-v3.0.2.apk` *(bản Release đã ký Keystore, package `com.monitorbox.lite`)*
 - `SHA256SUMS.txt` & `LICENSE`

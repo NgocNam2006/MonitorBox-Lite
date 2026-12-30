@@ -1478,12 +1478,149 @@ export const radarLocation = () => {
   const place = phonePlace || readPhonePlace() || cfg.weather || DEFAULT_CFG.weather;
   return { lat: Number(place.lat), lon: Number(place.lon), city: place.city || cfg.weather?.city || '' };
 };
+function readMobileCustomPlace() {
+  try {
+    const raw = localStorage.getItem('mbx-mobile-weather');
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    if (Number.isFinite(p?.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lon) && Math.abs(p.lon) <= 180) return p;
+  } catch (_) {}
+  return null;
+}
+
 function readPhonePlace() {
+  const custom = readMobileCustomPlace();
+  if (custom) return custom;
   try {
     const p = JSON.parse(bridge?.weatherLocation?.() || 'null');
     if (Number.isFinite(p?.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lon) && Math.abs(p.lon) <= 180) return p;
   } catch (_) { /* older app or location unavailable */ }
   return null;
+}
+
+// Mobile in-app Weather Location Picker (Frosted Glass modal — KTTV Quốc gia VN incl. Hoàng Sa & Trường Sa)
+const MBX_VN_PLACES = [
+  { city: 'Hà Nội', sub: 'KTTV Quốc gia · Việt Nam', lat: 21.0285, lon: 105.8542 },
+  { city: 'TP. Hồ Chí Minh', sub: 'KTTV Quốc gia · Việt Nam', lat: 10.8231, lon: 106.6297 },
+  { city: 'Đà Nẵng', sub: 'KTTV Quốc gia · Việt Nam', lat: 16.0544, lon: 108.2022 },
+  { city: 'Quần đảo Hoàng Sa', sub: 'Đà Nẵng · KTTV Quốc gia', lat: 16.5333, lon: 111.6167 },
+  { city: 'Quần đảo Trường Sa', sub: 'Khánh Hòa · KTTV Quốc gia', lat: 8.6456, lon: 111.9203 },
+  { city: 'Quy Nhơn', sub: 'Bình Định · KTTV Quốc gia', lat: 13.7820, lon: 109.2197 },
+  { city: 'Nha Trang', sub: 'Khánh Hòa · KTTV Quốc gia', lat: 12.2388, lon: 109.1967 },
+  { city: 'Hải Phòng', sub: 'KTTV Quốc gia · Việt Nam', lat: 20.8449, lon: 106.6881 },
+  { city: 'Cần Thơ', sub: 'KTTV Quốc gia · Việt Nam', lat: 10.0452, lon: 105.7469 },
+  { city: 'Huế', sub: 'Thừa Thiên Huế · KTTV Quốc gia', lat: 16.4637, lon: 107.5909 },
+  { city: 'Đà Lạt', sub: 'Lâm Đồng · KTTV Quốc gia', lat: 11.9404, lon: 108.4583 },
+  { city: 'Phú Quốc', sub: 'Kiên Giang · KTTV Quốc gia', lat: 10.2899, lon: 103.9840 },
+  { city: 'Côn Đảo', sub: 'Bà Rịa - Vũng Tàu · KTTV Quốc gia', lat: 8.6830, lon: 106.6080 },
+  { city: 'Vũng Tàu', sub: 'KTTV Quốc gia · Việt Nam', lat: 10.3460, lon: 107.0843 },
+  { city: 'Hạ Long', sub: 'Quảng Ninh · KTTV Quốc gia', lat: 20.9599, lon: 107.0425 },
+  { city: 'Vinh', sub: 'Nghệ An · KTTV Quốc gia', lat: 18.6796, lon: 105.6813 },
+];
+
+function stripAccentsVn(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+}
+
+export function openMobileWeatherPicker() {
+  if (document.getElementById('mbxWxModal')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'mbxWxModal';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(4,7,14,0.78);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;';
+  const card = document.createElement('div');
+  card.style.cssText = 'width:100%;max-width:560px;max-height:86vh;display:flex;flex-direction:column;background:linear-gradient(155deg,#121926,#090d15);border:1px solid rgba(56,189,248,0.42);border-radius:20px;padding:16px;color:#f1f5f9;box-shadow:0 20px 50px rgba(0,0,0,0.65);gap:10px;';
+
+  const curName = weatherCity() || 'Chưa chọn';
+  card.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div>
+        <div style="font-size:15px;font-weight:800;color:#fff;">🌤️ Đổi khu vực thời tiết (KTTV Quốc gia)</div>
+        <div style="font-size:11px;color:#38bdf8;margin-top:2px;">Hiện tại: <b>${curName}</b></div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button id="mbxWxReset" style="border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#cbd5e1;border-radius:10px;padding:6px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">Theo PC</button>
+        <button id="mbxWxClose" style="border:0;background:rgba(255,255,255,0.14);color:#fff;border-radius:10px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">✕ Đóng</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <input id="mbxWxInput" type="text" placeholder="Nhập tỉnh/thành phố hoặc Hoàng Sa, Trường Sa..." style="flex:1;background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.22);border-radius:10px;padding:9px 12px;color:#fff;font-size:13px;outline:none;">
+      <button id="mbxWxSearchBtn" style="border:0;background:#2dd4bf;color:#042f2e;border-radius:10px;padding:0 14px;font-size:12.5px;font-weight:800;cursor:pointer;">Tìm</button>
+    </div>
+    <div id="mbxWxList" style="overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:7px;max-height:200px;"></div>
+  `;
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  const listEl = card.querySelector('#mbxWxList');
+  const inp = card.querySelector('#mbxWxInput');
+  const close = () => overlay.remove();
+  overlay.onclick = (e) => { if (e.target === overlay) close(); };
+  card.querySelector('#mbxWxClose').onclick = close;
+  card.querySelector('#mbxWxReset').onclick = () => {
+    try { localStorage.removeItem('mbx-mobile-weather'); } catch (_) {}
+    close();
+    loadWeather(true);
+  };
+
+  function pick(item) {
+    try { localStorage.setItem('mbx-mobile-weather', JSON.stringify({ city: item.city, lat: item.lat, lon: item.lon })); } catch (_) {}
+    close();
+    loadWeather(true);
+  }
+
+  function renderItems(items) {
+    listEl.innerHTML = '';
+    if (!items.length) {
+      listEl.innerHTML = '<div style="grid-column:1/-1;color:#94a3b8;font-size:12px;padding:8px;">Không tìm thấy địa điểm phù hợp.</div>';
+      return;
+    }
+    items.forEach((it) => {
+      const btn = document.createElement('button');
+      btn.style.cssText = 'text-align:left;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);border-radius:11px;padding:8px 10px;color:#fff;cursor:pointer;';
+      btn.innerHTML = `<div style="font-size:12.5px;font-weight:700;">${it.city}</div><div style="font-size:10px;color:#94a3b8;margin-top:2px;">${it.sub || ''}</div>`;
+      btn.onclick = () => pick(it);
+      listEl.appendChild(btn);
+    });
+  }
+
+  async function doSearch() {
+    const q = inp.value.trim();
+    if (!q) { renderItems(MBX_VN_PLACES); return; }
+    const qn = stripAccentsVn(q);
+    const local = MBX_VN_PLACES.filter((p) => stripAccentsVn(p.city + ' ' + p.sub).includes(qn));
+    renderItems(local);
+    try {
+      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=vi&format=json`);
+      const j = await r.json();
+      const seen = new Set(local.map((x) => stripAccentsVn(x.city)));
+      const remote = (j.results || []).filter((c) => !seen.has(stripAccentsVn(c.name))).map((c) => ({
+        city: c.name,
+        sub: [c.admin1, c.country].filter(Boolean).join(', '),
+        lat: +c.latitude.toFixed(3),
+        lon: +c.longitude.toFixed(3),
+      }));
+      renderItems([...local, ...remote].slice(0, 12));
+    } catch (_) {}
+  }
+
+  inp.oninput = () => {
+    const qn = stripAccentsVn(inp.value.trim());
+    renderItems(qn ? MBX_VN_PLACES.filter((p) => stripAccentsVn(p.city + ' ' + p.sub).includes(qn)) : MBX_VN_PLACES);
+  };
+  inp.onkeydown = (e) => { if (e.key === 'Enter') doSearch(); };
+  card.querySelector('#mbxWxSearchBtn').onclick = doSearch;
+  renderItems(MBX_VN_PLACES);
+}
+
+window.openMobileWeatherPicker = openMobileWeatherPicker;
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (ev) => {
+    if (ev.target && ev.target.closest && ev.target.closest('.clock-wx, .w-wx, [data-widget="weather"], [data-widget="forecast"], [data-kind="weather"], [data-kind="forecast"]')) {
+      if (!ev.target.closest('#mbxWxModal')) {
+        openMobileWeatherPicker();
+      }
+    }
+  });
 }
 const weatherKey = () => {
   const { lat, lon } = phonePlace || cfg.weather || DEFAULT_CFG.weather;
