@@ -563,6 +563,11 @@ app.MapPost("/api/ota/apply", async (HttpRequest req, IHostApplicationLifetime l
     var (ok, msg) = await OtaUpdater.DownloadAndApplyAsync(exeUrl, life, ct);
     return ok ? Results.Json(new { ok = true, message = msg }) : Results.Json(new { ok = false, error = msg }, statusCode: 400);
 });
+app.MapPost("/api/app/quit", (IHostApplicationLifetime life) =>
+{
+    _ = Task.Run(async () => { await Task.Delay(200); life.StopApplication(); });
+    return Results.Json(new { ok = true, message = "Đang tắt hẳn MonitorBox Lite..." });
+});
 app.MapGet("/api/firewall/status", (ConfigStore cfg) =>
 {
     var cur = cfg.Get();

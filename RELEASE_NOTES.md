@@ -1,18 +1,15 @@
-## MonitorBox Lite v3.0.6 — Cơ chế mở Windows Firewall chuẩn `v2.5.1` (`netsh advfirewall`) & Sửa OTA Android
+## MonitorBox Lite v3.0.7 — Thêm nút Thoát hẳn app ngay trên giao diện Web PC
 
-### Các sửa lỗi & nâng cấp trong `v3.0.6`
-- **🛡 Làm lại cơ chế mở Windows Firewall chuẩn như `v2.5.1`:**
-  - Dùng `netsh advfirewall firewall add rule` trực tiếp qua file script tạm (tránh lỗi thoát ký tự PowerShell và chậm/lỗi module NetSecurity), xóa triệt để mọi rule `Block` tự sinh của Windows và mở thông đầy đủ **App + TCP `8585` + TCP `8586` + UDP `8586` + UDP `53535`** trên mọi profile mạng (`Private`, `Public`, `Domain` / Tailscale).
-  - Bổ sung API `GET /api/firewall/status` kiểm tra trực tiếp trạng thái rule và hiển thị **thanh cảnh báo màu vàng nổi bật ở đầu trang Cài đặt PC** (`🛡 BẮT BUỘC LẦN ĐẦU: Mở khóa Windows Firewall cho điện thoại — 1 click`) giống hệt `v2.5.1`; thanh tự ẩn ngay sau khi mở thông thành công.
-- **📱 Bao gồm bản vá OTA Android từ `v3.0.5`:**
-  - Bổ sung `OtaInstallReceiver` bắt đúng `PackageInstaller.STATUS_PENDING_USER_ACTION` để tự bật trình cài đặt APK ngay sau khi tải xong.
-- **🖥 Bao gồm toàn bộ nâng cấp từ `v3.0.4`:**
-  - Tách biệt hoàn toàn thư mục cấu hình (`%APPDATA%\MonitorBoxLite`) và khóa tiến trình (`Local\MonitorBoxLite.Agent`) giúp PC luôn chạy đúng **MonitorBox Lite cổng `8585`**.
-  - Cập nhật OTA trực tiếp trên Windows PC (kèm bộ đọc Markdown).
-  - Tự quét kết nối cùng Wi-Fi (UDP `53535`) & mặc định Tiếng Việt 100%.
+### Các nâng cấp & sửa lỗi trong `v3.0.7`
+- **⏻ Thêm nút `Thoát hẳn` ngay trên thanh trên cùng giao diện Web Cài đặt PC (`http://127.0.0.1:8585`):**
+  - Bấm **⏻ Thoát hẳn** (góc trên bên phải, cạnh nút Lưu) để tắt hoàn toàn tiến trình chạy nền MonitorBox Lite trên laptop ngay từ trình duyệt mà không cần tìm icon ở khay hệ thống.
+- **Bao gồm toàn bộ nâng cấp & sửa lỗi từ `v3.0.4` – `v3.0.6`:**
+  - Cơ chế mở Windows Firewall chuẩn `v2.5.1` (`netsh advfirewall`) + thanh cảnh báo màu vàng 1 click.
+  - Sửa triệt để OTA Android tự bật trình cài đặt APK (`OtaInstallReceiver`).
+  - Tách biệt hoàn toàn khỏi PhoneBox cũ, luôn chạy đúng cổng `8585` + OTA trực tiếp trên PC + tự quét cùng Wi-Fi + mặc định Tiếng Việt.
 
 ### Các tệp đính kèm
-- `MonitorBox-Lite-Windows-v3.0.6.zip` *(khuyên tải trên trình duyệt)*
+- `MonitorBox-Lite-Windows-v3.0.7.zip` *(khuyên tải trên trình duyệt)*
 - `MonitorBox-Lite-Agent-win-x64.exe`
-- `MonitorBox-Lite-v3.0.6.apk` *(bản Release đã ký Keystore, package `com.monitorbox.lite`)*
+- `MonitorBox-Lite-v3.0.7.apk` *(bản Release đã ký Keystore, package `com.monitorbox.lite`)*
 - `SHA256SUMS.txt` & `LICENSE`
