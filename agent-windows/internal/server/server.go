@@ -395,6 +395,7 @@ func (s *Server) handleLocalStatus(w http.ResponseWriter, r *http.Request) {
 	pushes, notifs := s.webhooks.Snapshot()
 
 	writeJSON(w, http.StatusOK, map[string]any{
+		"machineId":         machID,
 		"hostname":          s.hostname,
 		"version":           s.version,
 		"clients":           s.ClientCount(),
