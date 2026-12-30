@@ -4,11 +4,8 @@ using System.Text;
 namespace PhoneBox.Agent;
 
 /// <summary>
-/// Windows Firewall helper modeled directly after v2.5.1:
-/// - Checks rule presence via fast native <c>netsh advfirewall firewall show rule</c> (cached 6s).
-/// - Removes any Windows auto-created Block rules for MonitorBox/PhoneBox executables and adds
-///   clean Inbound Allow rules via <c>netsh advfirewall</c> for App, TCP local/LAN ports, and UDP 53535
-///   across all network profiles (Private, Public, Domain).
+/// Windows Firewall helper modeled after v2.5.1 using pure CMD (<c>cmd.exe</c> + <c>netsh advfirewall</c>),
+/// so it works reliably on ALL Windows machines — even systems without PowerShell or with PowerShell restricted.
 /// </summary>
 public static class FirewallHelper
 {
@@ -65,70 +62,70 @@ public static class FirewallHelper
         if (!OperatingSystem.IsWindows())
             return (true, true, "Chỉ cần mở Windows Firewall trên Windows.");
 
-        var tempScript = Path.Combine(Path.GetTempPath(), $"monitorbox-fw-{Guid.NewGuid():N}.ps1");
+        var tempBat = Path.Combine(Path.GetTempPath(), $"monitorbox-fw-{Guid.NewGuid():N}.bat");
         try
         {
-            var exe = Environment.ProcessPath ?? "";
-            var exePs = exe.Replace("'", "''");
-            var exeNetsh = exe.Replace("\"", "");
+            var exe = (Environment.ProcessPath ?? "").Replace("\"", "");
+            // Escape '%' for batch files so paths containing '%' are preserved literally
+            var exeBat = exe.Replace("%", "%%");
 
             var sb = new StringBuilder();
-            sb.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
-            // Remove any Windows auto-created Block rules (which override port allow rules!)
-            sb.AppendLine("Get-NetFirewallApplicationFilter | Where-Object { $_.Program -like '*MonitorBox*' -or $_.Program -like '*PhoneBox*' } | Get-NetFirewallRule | Where-Object { $_.Action -eq 'Block' } | Remove-NetFirewallRule");
-            if (!string.IsNullOrWhiteSpace(exePs))
+            sb.AppendLine("@echo off");
+            sb.AppendLine("chcp 65001 >nul 2>&1");
+
+            // Remove any existing Windows auto-created Block/old rules for this exact executable (pure netsh, no PowerShell needed)
+            if (!string.IsNullOrWhiteSpace(exeBat))
             {
-                sb.AppendLine($"Get-NetFirewallApplicationFilter -Program '{exePs}' | Get-NetFirewallRule | Where-Object {{ $_.Action -eq 'Block' }} | Remove-NetFirewallRule");
+                sb.AppendLine($"netsh advfirewall firewall delete rule name=all program=\"{exeBat}\" >nul 2>&1");
             }
-            sb.AppendLine("Get-NetFirewallRule | Where-Object { ($_.DisplayName -like '*MonitorBox*' -or $_.DisplayName -like '*PhoneBox*') -and $_.Action -eq 'Block' } | Remove-NetFirewallRule");
 
-            // Delete old rules before re-creating cleanly (exact v2.5.1 netsh mechanism)
-            sb.AppendLine("netsh advfirewall firewall delete rule name=\"MonitorBox Lite Allow App\" | Out-Null");
-            sb.AppendLine($"netsh advfirewall firewall delete rule name=\"MonitorBox Lite Allow TCP {localPort}\" | Out-Null");
-            sb.AppendLine($"netsh advfirewall firewall delete rule name=\"MonitorBox Lite Allow TCP {lanPort}\" | Out-Null");
-            sb.AppendLine($"netsh advfirewall firewall delete rule name=\"MonitorBox Lite Allow UDP {lanPort}\" | Out-Null");
-            sb.AppendLine("netsh advfirewall firewall delete rule name=\"MonitorBox Lite Allow UDP 53535\" | Out-Null");
+            // Delete previous MonitorBox Lite rules cleanly before re-adding
+            sb.AppendLine("netsh advfirewall firewall delete rule name=\"MonitorBox Lite Allow App\" >nul 2>&1");
+            sb.AppendLine($"netsh advfirewall firewall delete rule name=\"MonitorBox Lite Allow TCP {localPort}\" >nul 2>&1");
+            sb.AppendLine($"netsh advfirewall firewall delete rule name=\"MonitorBox Lite Allow TCP {lanPort}\" >nul 2>&1");
+            sb.AppendLine($"netsh advfirewall firewall delete rule name=\"MonitorBox Lite Allow UDP {lanPort}\" >nul 2>&1");
+            sb.AppendLine("netsh advfirewall firewall delete rule name=\"MonitorBox Lite Allow UDP 53535\" >nul 2>&1");
 
-            // Add clean Inbound Allow rules across all profiles (Private, Public, Domain / Tailscale)
-            if (!string.IsNullOrWhiteSpace(exeNetsh))
+            // Add full Inbound Allow rules across all network profiles (Private, Public, Domain / Tailscale)
+            if (!string.IsNullOrWhiteSpace(exeBat))
             {
-                sb.AppendLine($"netsh advfirewall firewall add rule name=\"MonitorBox Lite Allow App\" dir=in action=allow program=\"{exeNetsh}\" enable=yes profile=any | Out-Null");
+                sb.AppendLine($"netsh advfirewall firewall add rule name=\"MonitorBox Lite Allow App\" dir=in action=allow program=\"{exeBat}\" enable=yes profile=any >nul 2>&1");
             }
-            sb.AppendLine($"netsh advfirewall firewall add rule name=\"MonitorBox Lite Allow TCP {localPort}\" dir=in action=allow protocol=TCP localport={localPort} enable=yes profile=any | Out-Null");
-            sb.AppendLine($"netsh advfirewall firewall add rule name=\"MonitorBox Lite Allow TCP {lanPort}\" dir=in action=allow protocol=TCP localport={lanPort} enable=yes profile=any | Out-Null");
-            sb.AppendLine($"netsh advfirewall firewall add rule name=\"MonitorBox Lite Allow UDP {lanPort}\" dir=in action=allow protocol=UDP localport={lanPort} enable=yes profile=any | Out-Null");
-            sb.AppendLine("netsh advfirewall firewall add rule name=\"MonitorBox Lite Allow UDP 53535\" dir=in action=allow protocol=UDP localport=53535 enable=yes profile=any | Out-Null");
-            sb.AppendLine("exit 0");
+            sb.AppendLine($"netsh advfirewall firewall add rule name=\"MonitorBox Lite Allow TCP {localPort}\" dir=in action=allow protocol=TCP localport={localPort} enable=yes profile=any >nul 2>&1");
+            sb.AppendLine($"netsh advfirewall firewall add rule name=\"MonitorBox Lite Allow TCP {lanPort}\" dir=in action=allow protocol=TCP localport={lanPort} enable=yes profile=any >nul 2>&1");
+            sb.AppendLine($"netsh advfirewall firewall add rule name=\"MonitorBox Lite Allow UDP {lanPort}\" dir=in action=allow protocol=UDP localport={lanPort} enable=yes profile=any >nul 2>&1");
+            sb.AppendLine("netsh advfirewall firewall add rule name=\"MonitorBox Lite Allow UDP 53535\" dir=in action=allow protocol=UDP localport=53535 enable=yes profile=any >nul 2>&1");
+            sb.AppendLine("exit /b 0");
 
-            File.WriteAllText(tempScript, sb.ToString(), new UTF8Encoding(false));
+            File.WriteAllText(tempBat, sb.ToString(), new UTF8Encoding(false));
 
             var psi = new ProcessStartInfo
             {
-                FileName = "powershell.exe",
-                Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{tempScript}\"",
+                FileName = "cmd.exe",
+                Arguments = $"/c \"\"{tempBat}\"\"",
                 UseShellExecute = true,
                 Verb = "runas",
                 WindowStyle = ProcessWindowStyle.Hidden,
             };
             using var proc = Process.Start(psi);
             if (proc is null)
-                return (false, IsFirewallAllowed(lanPort), "Không khởi chạy được tiến trình cấp quyền Windows (UAC).");
+                return (false, IsFirewallAllowed(lanPort), "Không khởi chạy được CMD cấp quyền Windows (UAC).");
 
-            proc.WaitForExit(25_000);
+            proc.WaitForExit(20_000);
             lock (CacheLock) { _cachedAt = DateTime.MinValue; }
             var allowed = IsFirewallAllowed(lanPort);
             var ok = proc.ExitCode == 0 && allowed;
             return ok
-                ? (true, true, $"Đã xóa rule chặn và mở thông Windows Firewall (TCP {localPort}/{lanPort}, UDP 53535) cho Wi-Fi & Tailscale!")
+                ? (true, true, $"Đã mở thông Windows Firewall qua CMD (TCP {localPort}/{lanPort}, UDP 53535) cho Wi-Fi & Tailscale!")
                 : (false, allowed, "Không mở được Firewall (bạn có thể đã bấm Cancel ở hộp thoại UAC).");
         }
         catch (Exception ex)
         {
-            return (false, IsFirewallAllowed(lanPort), "Lỗi mở Firewall: " + ex.Message);
+            return (false, IsFirewallAllowed(lanPort), "Lỗi mở Firewall qua CMD: " + ex.Message);
         }
         finally
         {
-            try { if (File.Exists(tempScript)) File.Delete(tempScript); } catch { }
+            try { if (File.Exists(tempBat)) File.Delete(tempBat); } catch { }
         }
     }
 }
