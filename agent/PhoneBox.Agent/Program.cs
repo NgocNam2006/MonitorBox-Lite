@@ -543,7 +543,7 @@ app.MapGet("/api/controls/listen", async (HttpRequest req, HttpResponse response
 // The phone calls this through the USB tunnel and stores everything it needs to connect over Wi-Fi.
 app.MapPost("/api/firewall/fix", (ConfigStore cfg) =>
 {
-    var cur = cfg.Current;
+    var cur = cfg.Get();
     var (ok, msg) = FirewallHelper.FixWindowsFirewall(cur.Port > 0 ? cur.Port : AgentEndpoint.DefaultPort, cur.Lan.Port > 0 ? cur.Lan.Port : 8586);
     return ok ? Results.Json(new { ok = true, message = msg }) : Results.Json(new { ok = false, error = msg }, statusCode: 400);
 });
@@ -567,7 +567,7 @@ app.MapPost("/api/pair/start", (ConfigStore cfg, PairingCodes codes) =>
     var hosts = Lan.Addresses(lan.ExtraHosts);
     var fingerprint = Lan.Fingerprint(lanCert);
     var link = PairingCodes.Link(Environment.MachineName, fingerprint, lanCfg.Port, hosts, code);
-    var apk = $"https://github.com/NgocNam2006/MonitorBox-Lite/releases/download/v{AppPaths.Version}/PhoneBox-{AppPaths.Version}.apk";
+    var apk = $"https://github.com/NgocNam2006/MonitorBox-Lite/releases/download/v{AppPaths.Version}/MonitorBox-Lite-v{AppPaths.Version}.apk";
     return Results.Json(new
     {
         enabled = true,
