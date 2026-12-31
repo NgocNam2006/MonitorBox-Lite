@@ -153,7 +153,7 @@ fun PhoneBoxWidgetRouter(
         }
         "rain_radar" -> {
             val accent = parseHexColor(customCol, AccentCyan)
-            val cond = weather?.condition ?: "Đang cập nhật..."
+            val cond = weather?.description ?: "Đang cập nhật..."
             val hum = weather?.humidity ?: 0
             val rainChance = if (hum >= 80) "Cao (${(hum - 15).coerceAtMost(95)}%)" else if (hum >= 65) "Trung bình (~40%)" else "Thấp (<15%)"
             PbInfoCard("🌧️ RADAR MƯA & MÂY", rainChance, "$cond · Độ ẩm $hum% · KTTV Quốc gia", accent, cardColor, cornerRadius, modifier)
@@ -162,26 +162,29 @@ fun PhoneBoxWidgetRouter(
         // ===== PHẦN CỨNG & HỆ THỐNG =====
         "chargecare" -> {
             val accent = parseHexColor(customCol, AccentTeal)
-            val pct = metrics.batteryPct
+            val pct = metrics.batteries.laptopLevel
+            val charging = metrics.batteries.laptopCharging
             val advice = when {
                 !isConnected -> "Chưa kết nối PC"
-                pct >= 85 && metrics.batteryCharging -> "⚠ Pin ≥ 85% đang sạc · Nên rút sạc"
-                pct <= 25 && !metrics.batteryCharging -> "⚡ Pin thấp ≤ 25% · Nên cắm sạc"
+                pct >= 85 && charging -> "⚠ Pin ≥ 85% đang sạc · Nên rút sạc"
+                pct <= 25 && !charging -> "⚡ Pin thấp ≤ 25% · Nên cắm sạc"
                 else -> "✅ Vùng pin tối ưu (20% – 80%)"
             }
             PbProgressCard("🔋 CHĂM SÓC PIN", if (isConnected && pct >= 0) "$pct%" else "—", advice,
-                (pct.coerceIn(0, 100)) / 100f, if (pct >= 85 && metrics.batteryCharging) AccentAmber else accent, cardColor, cornerRadius, modifier)
+                (pct.coerceIn(0, 100)) / 100f, if (pct >= 85 && charging) AccentAmber else accent, cardColor, cornerRadius, modifier)
         }
         "computer_time" -> {
             val accent = parseHexColor(customCol, AccentCyan)
-            val up = metrics.uptimeText.ifBlank { "—" }
-            PbInfoCard("💻 THỜI GIAN DÙNG MÁY", if (isConnected) up else "—",
-                if (isConnected) "Phiên hoạt động liên tục trên ${metrics.hostname}" else "Chưa kết nối PC", accent, cardColor, cornerRadius, modifier)
+            val hrs = metrics.uptimeSec / 3600
+            val mins = (metrics.uptimeSec % 3600) / 60
+            val up = if (hrs > 0) "${hrs}g ${mins}p" else "${mins} phút"
+            PbInfoCard("💻 THỜI GIAN DÙNG MÁY", if (isConnected && metrics.uptimeSec > 0) up else "—",
+                if (isConnected) "Phiên hoạt động liên tục trên Windows PC" else "Chưa kết nối PC", accent, cardColor, cornerRadius, modifier)
         }
         "isp" -> {
             val accent = parseHexColor(customCol, AccentCyan)
             val ip = metrics.lanIp.ifBlank { metrics.tailscaleIp.ifBlank { "—" } }
-            val pingTxt = if (metrics.pingMs > 0) "Ping ${metrics.pingMs} ms" else "Đang đo"
+            val pingTxt = if (metrics.pingMs > 0) "Ping ${metrics.pingMs.toInt()} ms" else "Đang đo"
             PbInfoCard("🌍 NHÀ MẠNG & IP", if (isConnected) ip else "—",
                 if (isConnected) "$pingTxt · ↓ ${String.format(Locale.US, "%.1f", metrics.netDownMbps)} Mbps" else "Chưa kết nối", accent, cardColor, cornerRadius, modifier)
         }
@@ -191,7 +194,7 @@ fun PhoneBoxWidgetRouter(
         "klipper" -> PbProgressCard("🖨️ KLIPPER 3D", "Sẵn sàng", "Đẩy trạng thái tới /api/push/klipper", 0f, parseHexColor(customCol, AccentAmber), cardColor, cornerRadius, modifier)
         "octoprint" -> PbProgressCard("🐙 OCTOPRINT 3D", "Sẵn sàng", "Đẩy tiến độ tới /api/push/octoprint", 0f, parseHexColor(customCol, AccentCyan), cardColor, cornerRadius, modifier)
         "camera" -> PbStatusCard("📷 CAMERA TRỰC TIẾP", "IP Cam / Snapshot", widget.optString("url", "Nhập URL snapshot trong Cài đặt PC").ifBlank { "Nhập URL snapshot trong Cài đặt PC" }, parseHexColor(customCol, AccentCyan), cardColor, cornerRadius, modifier)
-        "pcswitch" -> PbInfoCard("🖥️ CHUYỂN MÁY TÍNH", if (isConnected) metrics.hostname.ifBlank { "PC Đã kết nối" } else "Chưa kết nối",
+        "pcswitch" -> PbInfoCard("🖥️ CHUYỂN MÁY TÍNH", if (isConnected) metrics.cpuName.ifBlank { "PC Đã kết nối" } else "Chưa kết nối",
             "Chạm nút Trạng thái góc trên phải để đổi PC", parseHexColor(customCol, AccentTeal), cardColor, cornerRadius, modifier)
 
         // ===== AI & NĂNG SUẤT =====
@@ -243,7 +246,7 @@ fun PhoneBoxWidgetRouter(
         // ===== GIẢI TRÍ, GAME & TRUYỀN THÔNG =====
         "lyrics" -> {
             val accent = parseHexColor(customCol, AccentPurple)
-            val m = if (pcMedia.playing && pcMedia.title.isNotBlank()) pcMedia else if (phoneMedia.title.isNotBlank()) phoneMedia else pcMedia
+            val m = if (pcMedia.isPlaying && pcMedia.title.isNotBlank()) pcMedia else if (phoneMedia.title.isNotBlank()) phoneMedia else pcMedia
             GlassWidgetCard(accent, cardColor, cornerRadius, modifier) {
                 Text("🎤 LỜI BÀI HÁT (LYRICS)", color = accent, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                 Text(
@@ -290,7 +293,7 @@ fun PhoneBoxWidgetRouter(
             }
         }
         "slack" -> PbStatusCard("💼 SLACK THÔNG BÁO", "0 tin nhắn mới", "Nhận tin nhắn Slack qua /api/push/slack", parseHexColor(customCol, AccentTeal), cardColor, cornerRadius, modifier)
-        "steam" -> PbInfoCard("🎮 STEAM GAMING", if (isConnected && metrics.gpuPct >= 35) "Đang chơi game (GPU ${metrics.gpuPct.toInt()}%)" else "Trực tuyến",
+        "steam" -> PbInfoCard("🎮 STEAM GAMING", if (isConnected && metrics.gpuPercent >= 35) "Đang chơi game (GPU ${metrics.gpuPercent.toInt()}%)" else "Trực tuyến",
             if (isConnected) "${metrics.gpuName.ifBlank { "GPU" }} · ${metrics.gpuTempC.toInt()}°C" else "Chưa kết nối PC", parseHexColor(customCol, AccentCyan), cardColor, cornerRadius, modifier)
         "steam_library" -> PbStatusCard("🕹️ THƯ VIỆN STEAM", "Mở nhanh Game", "Khởi chạy Steam & game yêu thích", parseHexColor(customCol, AccentCyan), cardColor, cornerRadius, modifier)
         "pet" -> DeskPetWidgetTile(customCol, isConnected, metrics, cardColor, cornerRadius, modifier)
@@ -411,7 +414,7 @@ private fun DeskPetWidgetTile(customCol: String, isConnected: Boolean, metrics: 
     val (face, mood) = when {
         happyCount > 0 && happyCount % 3 == 1 -> "(=^･ω･^=) ♥" to "Mèo rất vui khi được vuốt ve!"
         !isConnected -> "(=-_-=) zZz" to "Đang ngủ chờ PC kết nối..."
-        metrics.cpuPct >= 75 || metrics.cpuTempC >= 80 -> "(；ﾟДﾟ)🔥" to "PC đang chạy nóng (${metrics.cpuPct.toInt()}%)"
+        metrics.cpuPercent >= 75 || metrics.cpuTempC >= 80 -> "(；ﾟДﾟ)🔥" to "PC đang chạy nóng (${metrics.cpuPercent.toInt()}%)"
         else -> "(=^･ｪ･^=)" to "PC mát mẻ · Chạm để vuốt ve"
     }
     GlassWidgetCard(accent, cardColor, cornerRadius, modifier, onClick = { happyCount++ }) {
