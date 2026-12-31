@@ -160,33 +160,53 @@ setInterval(() => {
   if (gpuEl) gpuEl.textContent = gpu + '%';
 }, 2200);
 
-// Fetch latest GitHub Release automatically so download links stay always up-to-date
-fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
-  .then(r => r.ok ? r.json() : null)
-  .then(rel => {
-    if (!rel || !rel.tag_name) return;
-    const tag = rel.tag_name;
-    const pill = document.getElementById('latestVersionPill');
-    if (pill) pill.textContent = `✨ Phiên bản mới nhất: ${tag}`;
-    const relLink = document.getElementById('releaseNotesLink');
-    if (relLink && rel.html_url) relLink.href = rel.html_url;
+// Fetch latest GitHub Release automatically (cached 5 min in sessionStorage) so website never needs manual version edits
+function applyReleaseData(rel) {
+  if (!rel || !rel.tag_name) return;
+  const tag = rel.tag_name;
+  const pill = document.getElementById('latestVersionPill');
+  if (pill) pill.textContent = `✨ Phiên bản mới nhất: ${tag}`;
+  const relLink = document.getElementById('releaseNotesLink');
+  if (relLink && rel.html_url) relLink.href = rel.html_url;
 
-    const assets = rel.assets || [];
-    const winInstaller = assets.find(a => /setup.*\.exe$/i.test(a.name))
-      || assets.find(a => /windows.*\.zip$/i.test(a.name))
-      || assets.find(a => /\.exe$/i.test(a.name));
-    const apk = assets.find(a => /\.apk$/i.test(a.name));
-    if (winInstaller) {
-      const btn = document.getElementById('dlWinBtn');
-      const meta = document.getElementById('dlWinMeta');
-      if (btn) btn.href = winInstaller.browser_download_url;
-      if (meta) meta.textContent = `${tag} · ${(winInstaller.size / 1024 / 1024).toFixed(1)} MB · Trình cài đặt Windows`;
+  const assets = rel.assets || [];
+  const winInstaller = assets.find(a => /setup.*\.exe$/i.test(a.name))
+    || assets.find(a => /windows.*\.zip$/i.test(a.name))
+    || assets.find(a => /\.exe$/i.test(a.name));
+  const apk = assets.find(a => /\.apk$/i.test(a.name));
+  if (winInstaller) {
+    const btn = document.getElementById('dlWinBtn');
+    const meta = document.getElementById('dlWinMeta');
+    if (btn) btn.href = winInstaller.browser_download_url;
+    if (meta) meta.textContent = `${tag} · ${(winInstaller.size / 1024 / 1024).toFixed(1)} MB · Trình cài đặt Windows`;
+  }
+  if (apk) {
+    const btn = document.getElementById('dlApkBtn');
+    const meta = document.getElementById('dlApkMeta');
+    if (btn) btn.href = apk.browser_download_url;
+    if (meta) meta.textContent = `${tag} · ${(apk.size / 1024 / 1024).toFixed(1)} MB · Android APK`;
+  }
+}
+
+(function loadLatestRelease() {
+  const cacheKey = 'mbx_latest_release_v1';
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
+    if (cached && Date.now() - cached.at < 300000 && cached.data) {
+      applyReleaseData(cached.data);
+      return;
     }
-    if (apk) {
-      const btn = document.getElementById('dlApkBtn');
-      const meta = document.getElementById('dlApkMeta');
-      if (btn) btn.href = apk.browser_download_url;
-      if (meta) meta.textContent = `${tag} · ${(apk.size / 1024 / 1024).toFixed(1)} MB · Android APK`;
-    }
-  })
-  .catch(() => {});
+  } catch (_) {}
+
+  fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
+    .then(r => r.ok ? r.json() : null)
+    .then(rel => {
+      if (!rel || !rel.tag_name) return;
+      try { sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), data: rel })); } catch (_) {}
+      applyReleaseData(rel);
+    })
+    .catch(() => {
+      const pill = document.getElementById('latestVersionPill');
+      if (pill) pill.textContent = '✨ Phiên bản mới nhất trên GitHub Releases';
+    });
+})();
