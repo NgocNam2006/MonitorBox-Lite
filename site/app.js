@@ -172,13 +172,15 @@ fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
     if (relLink && rel.html_url) relLink.href = rel.html_url;
 
     const assets = rel.assets || [];
-    const winZip = assets.find(a => /windows.*\.zip$/i.test(a.name)) || assets.find(a => /\.exe$/i.test(a.name));
+    const winInstaller = assets.find(a => /setup.*\.exe$/i.test(a.name))
+      || assets.find(a => /windows.*\.zip$/i.test(a.name))
+      || assets.find(a => /\.exe$/i.test(a.name));
     const apk = assets.find(a => /\.apk$/i.test(a.name));
-    if (winZip) {
+    if (winInstaller) {
       const btn = document.getElementById('dlWinBtn');
       const meta = document.getElementById('dlWinMeta');
-      if (btn) btn.href = winZip.browser_download_url;
-      if (meta) meta.textContent = `${tag} · ${(winZip.size / 1024 / 1024).toFixed(1)} MB · Windows`;
+      if (btn) btn.href = winInstaller.browser_download_url;
+      if (meta) meta.textContent = `${tag} · ${(winInstaller.size / 1024 / 1024).toFixed(1)} MB · Trình cài đặt Windows`;
     }
     if (apk) {
       const btn = document.getElementById('dlApkBtn');

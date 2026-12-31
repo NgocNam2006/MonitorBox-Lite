@@ -107,29 +107,54 @@ func HideCommandWindow(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 }
 
-// OpenAppWindow opens the MonitorBox Lite Desktop App UI in a standalone Edge/Chrome app window (no browser tabs/URL bar).
+// OpenAppWindow always opens MonitorBox Lite PC in its own dedicated standalone desktop app window
+// (isolated Chromium app profile, no browser tabs/address bar, own taskbar icon).
 func OpenAppWindow(url string) {
-	appArg := "--app=" + url
+	profileDir := filepath.Join(os.Getenv("LocalAppData"), "MonitorBoxLite", "AppShell")
+	_ = os.MkdirAll(profileDir, 0o755)
+
+	args := []string{
+		"--app=" + url,
+		"--user-data-dir=" + profileDir,
+		"--window-size=1320,840",
+		"--new-window",
+		"--no-first-run",
+		"--no-default-browser-check",
+		"--disable-features=msEdgeSidebarV2",
+	}
+
 	candidates := []string{
 		filepath.Join(os.Getenv("ProgramFiles(x86)"), "Microsoft", "Edge", "Application", "msedge.exe"),
 		filepath.Join(os.Getenv("ProgramFiles"), "Microsoft", "Edge", "Application", "msedge.exe"),
+		filepath.Join(os.Getenv("LocalAppData"), "Microsoft", "Edge", "Application", "msedge.exe"),
 		filepath.Join(os.Getenv("ProgramFiles"), "Google", "Chrome", "Application", "chrome.exe"),
 		filepath.Join(os.Getenv("ProgramFiles(x86)"), "Google", "Chrome", "Application", "chrome.exe"),
 		filepath.Join(os.Getenv("LocalAppData"), "Google", "Chrome", "Application", "chrome.exe"),
+		filepath.Join(os.Getenv("ProgramFiles"), "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+		filepath.Join(os.Getenv("LocalAppData"), "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+		filepath.Join(os.Getenv("ProgramFiles"), "CocCoc", "Browser", "Application", "browser.exe"),
+		filepath.Join(os.Getenv("LocalAppData"), "CocCoc", "Browser", "Application", "browser.exe"),
 	}
+	for _, name := range []string{"msedge.exe", "chrome.exe", "brave.exe"} {
+		if found, err := exec.LookPath(name); err == nil && found != "" {
+			candidates = append(candidates, found)
+		}
+	}
+
 	for _, bin := range candidates {
 		if bin == "" {
 			continue
 		}
 		if _, err := os.Stat(bin); err == nil {
-			cmd := exec.Command(bin, appArg, "--window-size=1280,820", "--new-window")
+			cmd := exec.Command(bin, args...)
 			HideCommandWindow(cmd)
 			if cmd.Start() == nil {
 				return
 			}
 		}
 	}
-	// Fallback to default browser.
+
+	// Last-resort fallback only if no Chromium runtime exists on the machine.
 	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
 	HideCommandWindow(cmd)
 	_ = cmd.Start()

@@ -76,6 +76,21 @@ jobs:
           Copy-Item config.example.json dist/config.example.json
           Copy-Item ..\HUONG-DAN-SU-DUNG.txt dist\HUONG-DAN-SU-DUNG.txt
           $tagLabel = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "dev" }
+          $cleanVer = $tagLabel.TrimStart('v')
+          if ($cleanVer -notmatch '^\d+\.\d+\.\d+$') { $cleanVer = "2.5.3" }
+          $setupBase = "MonitorBox-Lite-Setup-$tagLabel"
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "/DMyAppVersion=$cleanVer" "/DMyOutputName=$setupBase" installer\MonitorBoxLite.iss
+          if ($env:PFX_B64 -and $env:PFX_PASS -and $signtool -and (Test-Path "dist\$setupBase.exe")) {
+            & $signtool.FullName sign /f $pfxPath /p $env:PFX_PASS /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d "MonitorBox Lite Installer" "dist\$setupBase.exe"
+          }
           Compress-Archive -Path dist/monitorbox-agent-windows-amd64.exe,dist/config.example.json,dist/HUONG-DAN-SU-DUNG.txt,dist/MonitorBox-Lite-Cert.cer,dist/Cai-Chung-Chi-Tin-Cay.bat -DestinationPath "dist/MonitorBox-Lite-Windows-$tagLabel.zip" -Force
           (Get-FileHash dist/monitorbox-agent-windows-amd64.exe -Algorithm SHA256).Hash.ToLower() + "  monitorbox-agent-windows-amd64.exe" | Set-Content dist/SHA256SUMS-windows.txt
 
@@ -84,6 +99,7 @@ jobs:
         with:
           name: monitorbox-agent-windows-amd64
           path: |
+            agent-windows/dist/MonitorBox-Lite-Setup-*.exe
             agent-windows/dist/monitorbox-agent-windows-amd64.exe
             agent-windows/dist/MonitorBox-Lite-Windows-*.zip
             agent-windows/dist/config.example.json

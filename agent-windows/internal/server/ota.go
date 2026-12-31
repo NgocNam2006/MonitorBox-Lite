@@ -67,7 +67,7 @@ func (s *Server) handleLocalOTACheck(w http.ResponseWriter, _ *http.Request) {
 	var exeURL, apkURL string
 	for _, a := range rel.Assets {
 		low := strings.ToLower(a.Name)
-		if strings.HasSuffix(low, ".exe") {
+		if strings.HasSuffix(low, ".exe") && !strings.Contains(low, "setup") {
 			exeURL = a.BrowserDownloadURL
 		} else if strings.HasSuffix(low, ".apk") {
 			apkURL = a.BrowserDownloadURL
