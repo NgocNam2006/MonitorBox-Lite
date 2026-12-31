@@ -24,7 +24,7 @@ import (
 	"github.com/NgocNam2006/MonitorBox-Lite/agent-windows/internal/webhook"
 )
 
-var version = "v2.5.1"
+var version = "v2.5.2"
 
 func main() {
 	defaultCfg := config.DefaultIsolatedConfigPath()

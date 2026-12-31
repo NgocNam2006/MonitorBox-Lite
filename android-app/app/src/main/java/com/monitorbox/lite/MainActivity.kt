@@ -939,6 +939,8 @@ class MainActivity : ComponentActivity() {
                                 onPowerAction = { agentClient.runPowerAction(it) },
                                 onToggleFlashlight = { flashlightOn = !flashlightOn },
                                 flashlightOn = flashlightOn,
+                                market = market,
+                                onTriggerMacro = { agentClient.triggerMacro(it) },
                                 modifier = tileMod
                             )
                         }

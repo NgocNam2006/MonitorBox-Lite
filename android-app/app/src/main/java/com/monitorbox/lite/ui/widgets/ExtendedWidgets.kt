@@ -160,6 +160,8 @@ fun ExtendedWidgetRouter(
     onPowerAction: (String) -> Unit,
     onToggleFlashlight: () -> Unit,
     flashlightOn: Boolean,
+    market: com.monitorbox.lite.data.model.MarketSnapshot = com.monitorbox.lite.data.model.MarketSnapshot(),
+    onTriggerMacro: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val customCol = widget.optString("color", "")
@@ -411,6 +413,19 @@ fun ExtendedWidgetRouter(
                 Text(if (flashlightOn) "Đang bật · Chạm tắt" else "Chạm để bật sáng", color = if (flashlightOn) Color.DarkGray else TextMuted, fontSize = 11.sp)
             }
         }
+        else -> PhoneBoxWidgetRouter(
+            widget = widget,
+            isConnected = isConnected,
+            metrics = metrics,
+            weather = weather,
+            pcMedia = pcMedia,
+            phoneMedia = phoneMedia,
+            market = market,
+            cardColor = cardColor,
+            cornerRadius = cornerRadius,
+            onTriggerMacro = onTriggerMacro,
+            modifier = modifier
+        )
     }
 }
 
