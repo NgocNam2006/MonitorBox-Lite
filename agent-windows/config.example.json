@@ -1,0 +1,28 @@
+{
+  "listen": ":5353",
+  "api_token": "CHANGE_ME_OR_LEAVE_EMPTY_TO_AUTO_GENERATE",
+  "poll_interval_ms": 1500,
+  "customized": false,
+  "weather": {
+    "cityName": "Hà Nội",
+    "admin1": "",
+    "country": "Việt Nam",
+    "latitude": 21.0285,
+    "longitude": 105.8542
+  },
+  "ping": {
+    "host": "1.1.1.1",
+    "speedUnit": "Mbps"
+  },
+  "nowPlaying": {
+    "defaultSource": "auto",
+    "showVolume": true
+  },
+  "appearance": {
+    "theme": "oled",
+    "accentColor": "#2dd4bf",
+    "cornerRadius": 20,
+    "widgetSpacing": 10,
+    "bgOpacity": 100
+  }
+}
