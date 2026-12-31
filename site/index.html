@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MonitorBox Lite — Màn hình phụ HDMI 144 FPS &amp; Control Deck cho Windows + Android</title>
+  <meta name="description" content="Biến điện thoại Android thành màn hình phụ HDMI không dây 60–144 FPS kiêm bảng giám sát phần cứng &amp; 131 Widget 100% Việt hóa cho Windows qua Wi-Fi và Tailscale.">
+  <meta name="theme-color" content="#070b14">
+  <link rel="icon" href="favicon.ico" type="image/x-icon">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <!-- NAVIGATION -->
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <img src="favicon.ico" alt="MonitorBox Lite" class="brand-icon" width="32" height="32">
+        <span class="brand-name">MonitorBox <span>Lite</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Điều hướng chính">
+        <a href="#features">Tính năng</a>
+        <a href="#widgets">131 Widget</a>
+        <a href="#setup">Cài đặt nhanh</a>
+        <a href="https://github.com/NgocNam2006/MonitorBox-Lite" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <a href="#download" class="btn btn-primary btn-sm">Tải ngay</a>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="badge-row">
+            <span class="version-pill" id="latestVersionPill">✨ Phiên bản mới nhất: v2.5.2</span>
+            <span class="meta-pill">Windows (Go ~3.4 MB) · Android (Compose)</span>
+          </div>
+          <h1>Biến điện thoại Android thành <span class="grad-text">màn hình phụ HDMI 144 FPS</span> &amp; Control Deck kính mờ</h1>
+          <p class="hero-desc">
+            Giám sát CPU, GPU, nhiệt độ, pin tai nghe/chuột/bàn phím, điều khiển nhạc PC &amp; điện thoại, kéo tab sang màn phụ không dây qua <strong>Wi-Fi LAN</strong> hoặc <strong>Tailscale</strong> — siêu nhẹ, cô lập dữ liệu từng máy và <strong>100% Việt hóa</strong>.
+          </p>
+          <div class="hero-actions" id="download">
+            <a id="dlWinBtn" href="https://github.com/NgocNam2006/MonitorBox-Lite/releases/download/v2.5.2/MonitorBox-Lite-Windows-v2.5.2.zip" class="btn btn-primary btn-lg">
+              <span>🪟</span>
+              <div>
+                <strong>Tải cho Windows</strong>
+                <small id="dlWinMeta">ZIP ~3.4 MB · Go Agent</small>
+              </div>
+            </a>
+            <a id="dlApkBtn" href="https://github.com/NgocNam2006/MonitorBox-Lite/releases/download/v2.5.2/MonitorBox-Lite-v2.5.2.apk" class="btn btn-glass btn-lg">
+              <span>📱</span>
+              <div>
+                <strong>Tải cho Android</strong>
+                <small id="dlApkMeta">APK ~11.2 MB · Đã ký Keystore</small>
+              </div>
+            </a>
+          </div>
+          <div class="hero-links">
+            <a id="releaseNotesLink" href="https://github.com/NgocNam2006/MonitorBox-Lite/releases/latest" target="_blank" rel="noopener">📄 Xem ghi chú phát hành (Releases)</a>
+            <span>·</span>
+            <a href="https://github.com/NgocNam2006/MonitorBox-Lite" target="_blank" rel="noopener">⭐ Mã nguồn mở trên GitHub</a>
+          </div>
+        </div>
+
+        <!-- INTERACTIVE LANDSCAPE PHONE PREVIEW -->
+        <div class="hero-visual">
+          <div class="preview-tabs" role="tablist">
+            <button class="preview-tab active" data-mode="dashboard" role="tab">📊 Dashboard 12×6</button>
+            <button class="preview-tab" data-mode="hdmi" role="tab">🖥️ Màn phụ HDMI 144 FPS</button>
+            <button class="preview-tab" data-mode="extra" role="tab">🐾 Desk Pet &amp; AI</button>
+          </div>
+          <div class="phone-frame">
+            <div class="phone-camera"></div>
+            <div class="phone-screen" id="phoneScreen">
+              <!-- Mode 1: Dashboard -->
+              <div class="screen-mode active" data-screen="dashboard">
+                <div class="status-pill-mini"><span class="dot-live"></span> ASUS TUF A15 · Wi-Fi 5GHz · 82% ⚡</div>
+                <div class="mock-grid">
+                  <div class="mock-card span-c5 span-r2 card-clock">
+                    <div class="mock-time" id="mockClock">21:30<span>45</span></div>
+                    <div class="mock-date" id="mockDate">Thứ Năm, 31 tháng 12</div>
+                    <div class="mock-weather">☀️ 24°C · Quy Nhơn · KTTV Quốc gia</div>
+                  </div>
+                  <div class="mock-card span-c4 card-mem">
+                    <div class="card-k">BỘ NHỚ · RAM &amp; VRAM</div>
+                    <div class="bar-row"><span>RAM</span><b>8.4 / 16 GB</b></div>
+                    <div class="bar"><i style="width:52%;background:#a78bfa"></i></div>
+                    <div class="bar-row"><span>VRAM · RTX 3050</span><b>1.8 / 4 GB</b></div>
+                    <div class="bar"><i style="width:45%;background:#84cc16"></i></div>
+                  </div>
+                  <div class="mock-card span-c3 span-r2 card-media">
+                    <div class="card-k" style="color:#f472b6">TRÌNH PHÁT NHẠC · PC</div>
+                    <div class="media-title">Lo-Fi Coding Beats</div>
+                    <div class="media-artist">Spotify · Windows SMTC</div>
+                    <div class="media-bar"><i style="width:64%"></i></div>
+                    <div class="media-btns">
+                      <span>-10s</span><span>⏮</span><span class="play-btn">▶</span><span>⏭</span><span>+10s</span>
+                    </div>
+                  </div>
+                  <div class="mock-card span-c2 card-cpu">
+                    <div class="card-k" style="color:#2dd4bf">CPU · <span id="mockCpuTemp">54°C</span></div>
+                    <div class="big-val" id="mockCpu">24%</div>
+                    <div class="sub-val">Ryzen 7 · 1.2/3.9 GHz</div>
+                  </div>
+                  <div class="mock-card span-c2 card-gpu">
+                    <div class="card-k" style="color:#a3e635">GPU · <span id="mockGpuTemp">47°C</span></div>
+                    <div class="big-val" id="mockGpu">31%</div>
+                    <div class="sub-val">RTX 3050 · 0.9/2.1 GHz</div>
+                  </div>
+                </div>
+                <div class="spectrum-bg" id="spectrumBg" aria-hidden="true"></div>
+              </div>
+
+              <!-- Mode 2: HDMI Extended Display -->
+              <div class="screen-mode" data-screen="hdmi">
+                <div class="hdmi-stage">
+                  <div class="hdmi-badge">🖥️ Màn phụ HDMI không dây · <b id="hdmiFps">144 FPS</b> · 4ms</div>
+                  <div class="hdmi-window">
+                    <div class="hdmi-win-bar">
+                      <span class="wdot r"></span><span class="wdot y"></span><span class="wdot g"></span>
+                      <span class="win-title">Visual Studio Code — Kéo thả mượt giữa Laptop ↔ Điện thoại</span>
+                    </div>
+                    <div class="hdmi-win-body">
+                      <code>// Kéo cửa sổ &amp; tab trình duyệt sang màn hình điện thoại</code>
+                      <code>// Chạm = Click trái · Giữ = Click phải · Kéo = Kéo cửa sổ</code>
+                      <div class="hdmi-chips">
+                        <span>60 FPS</span><span>90 FPS</span><span>120 FPS</span><span class="on">144 FPS</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Mode 3: Desk Pet & PhoneBox Widgets -->
+              <div class="screen-mode" data-screen="extra">
+                <div class="mock-grid extra-grid">
+                  <div class="mock-card span-c4" id="petCard" style="cursor:pointer" title="Chạm để vuốt ve mèo!">
+                    <div class="card-k" style="color:#c084fc">🐾 THÚ CƯNG ẢO (DESK PET)</div>
+                    <div class="pet-face" id="petFace">(=^･ｪ･^=)</div>
+                    <div class="sub-val" id="petMood">PC mát mẻ · Chạm để vuốt ve</div>
+                  </div>
+                  <div class="mock-card span-c4" id="onAirCard" style="cursor:pointer">
+                    <div class="card-k" style="color:#f87171">🔴 ĐÈN BÁO ON AIR</div>
+                    <div class="big-val" id="onAirText" style="color:#f87171">● ON AIR</div>
+                    <div class="sub-val">Chạm để bật / tắt đèn báo họp</div>
+                  </div>
+                  <div class="mock-card span-c4">
+                    <div class="card-k" style="color:#fbbf24">🪙 CRYPTO &amp; TỶ GIÁ</div>
+                    <div class="big-val" style="font-size:18px">BTC $94,250</div>
+                    <div class="sub-val">1 USD = 25,450 đ · Trực tiếp</div>
+                  </div>
+                  <div class="mock-card span-c6">
+                    <div class="card-k" style="color:#38bdf8">🗣️ ĐỒNG HỒ CHỮ TIẾNG VIỆT</div>
+                    <div class="big-val" id="wordClockText" style="font-size:19px">9 giờ 30 phút</div>
+                    <div class="sub-val">Bây giờ là buổi tối · Chăm sóc pin 82%</div>
+                  </div>
+                  <div class="mock-card span-c6">
+                    <div class="card-k" style="color:#2dd4bf">🤖 HẠN MỨC AI (QUOTAS)</div>
+                    <div class="bar-row"><span>Claude · Codex · Gemini</span><b>78% còn lại</b></div>
+                    <div class="bar"><i style="width:78%;background:#2dd4bf"></i></div>
+                    <div class="sub-val">Đồng bộ OBS · Discord · Steam · Home Assistant</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="preview-hint">👆 Bấm chuyển tab phía trên hoặc chạm vào <b>Thú cưng ảo / ON AIR</b> để tương tác thử trực tiếp</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATS STRIP -->
+    <section class="stats-strip">
+      <div class="container stats-grid">
+        <div class="stat-item"><strong>131+</strong><span>Widget 100% Việt hóa</span></div>
+        <div class="stat-item"><strong>144 FPS</strong><span>Màn hình phụ không dây</span></div>
+        <div class="stat-item"><strong>~3.4 MB</strong><span>Windows Agent (Go) siêu nhẹ</span></div>
+        <div class="stat-item"><strong>1 Click</strong><span>Quét Wi-Fi &amp; Mở Firewall</span></div>
+      </div>
+    </section>
+
+    <!-- FEATURES BENTO -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">TẠI SAO CHỌN MONITORBOX LITE?</span>
+          <h2>Gọn nhẹ, mượt mà và tối ưu riêng cho người dùng Windows + Android</h2>
+        </div>
+        <div class="bento-grid">
+          <article class="bento-card bento-wide">
+            <div class="bento-icon">🖥️</div>
+            <h3>Màn hình phụ HDMI không dây 60 – 144 FPS</h3>
+            <p>Kéo thả cửa sổ, tab trình duyệt, Discord hay Spotify sang màn hình điện thoại như cắm dây HDMI rời. Hỗ trợ cảm ứng ngược trực tiếp lên Windows (click trái/phải, cuộn, kéo thả) trên cùng kết nối Wi-Fi hoặc Tailscale.</p>
+          </article>
+          <article class="bento-card">
+            <div class="bento-icon">🔒</div>
+            <h3>Cô lập dữ liệu từng máy (`MachineID`)</h3>
+            <p>Mỗi máy Windows sinh mã định danh riêng từ <code>MachineGuid</code>, lưu cấu hình tại <code>%APPDATA%\MonitorBoxLite</code> và khóa xác thực <code>machineId</code>. Máy này chỉnh tuyệt đối không ảnh hưởng máy khác.</p>
+          </article>
+          <article class="bento-card">
+            <div class="bento-icon">🔋</div>
+            <h3>Đọc pin đa thiết bị không dây</h3>
+            <p>Hiển thị cùng lúc % pin Laptop, Tai nghe Bluetooth, Chuột/Bàn phím 2.4GHz USB HID (Logitech, Razer, AULA…) và Tay cầm Xbox/XInput kèm cảnh báo pin yếu.</p>
+          </article>
+          <article class="bento-card">
+            <div class="bento-icon">🎵</div>
+            <h3>Nhạc hợp nhất PC &amp; ĐT + Phổ âm thanh</h3>
+            <p>Điều khiển nhạc Spotify/YouTube/trình duyệt trên cả Windows SMTC lẫn Android, tự đổi màu nền theo ảnh bìa, tua ±10s/±30s, trộn âm lượng từng App và thanh nhảy phổ âm thanh 60 cột.</p>
+          </article>
+          <article class="bento-card">
+            <div class="bento-icon">🏝️</div>
+            <h3>Thời tiết KTTV Quốc gia Việt Nam</h3>
+            <p>Tích hợp đầy đủ tỉnh thành Việt Nam cùng <strong>Quần đảo Hoàng Sa (Đà Nẵng)</strong> &amp; <strong>Trường Sa (Khánh Hòa)</strong>, dự báo 5 ngày, chỉ số tia UV, radar mưa và Âm lịch Việt Nam.</p>
+          </article>
+          <article class="bento-card bento-wide">
+            <div class="bento-icon">🚀</div>
+            <h3>Cập nhật OTA trực tiếp trong app (Kèm bộ đọc Markdown)</h3>
+            <p>Kiểm tra bản phát hành mới từ GitHub, xem ghi chú thay đổi ngay trong hộp thoại kính mờ, tải trực tiếp <code>.exe</code> / <code>.apk</code> không cần mở trình duyệt và tự cài đặt liền mạch.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- WIDGET EXPLORER -->
+    <section class="section" id="widgets">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">KHO 131 WIDGET VIỆT HÓA</span>
+          <h2>Tùy biến tự do trên lưới kéo thả 12×6</h2>
+          <p>Gồm trọn bộ 76 widget MonitorBox Lite kết hợp cùng 55 widget nổi bật từ PhoneBox, đổi màu tự do cho từng thẻ.</p>
+        </div>
+        <div class="filter-bar" id="widgetFilters">
+          <button class="filter-pill active" data-cat="all">Tất cả</button>
+          <button class="filter-pill" data-cat="hardware">Phần cứng &amp; Hệ thống</button>
+          <button class="filter-pill" data-cat="time">Thời gian &amp; KTTV</button>
+          <button class="filter-pill" data-cat="media">Nhạc &amp; Giải trí</button>
+          <button class="filter-pill" data-cat="ai">AI &amp; Năng suất</button>
+          <button class="filter-pill" data-cat="deck">Điều khiển &amp; IoT</button>
+        </div>
+        <div class="widget-showcase" id="widgetShowcase"></div>
+      </div>
+    </section>
+
+    <!-- QUICK SETUP -->
+    <section class="section" id="setup">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">BẮT ĐẦU TRONG 60 GIÂY</span>
+          <h2>3 bước kết nối siêu nhanh</h2>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <span class="step-num">01</span>
+            <h3>Chạy Agent trên Windows</h3>
+            <p>Tải file <code>MonitorBox-Lite-Windows.zip</code>, giải nén và mở <code>monitorbox-agent-windows-amd64.exe</code>. Trình duyệt tự mở trang cài đặt tại <code>http://127.0.0.1:5353</code>.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">02</span>
+            <h3>Mở Firewall 1 click &amp; Ghép nối</h3>
+            <p>Bấm thanh màu vàng <strong>Mở Firewall tự động</strong> (lần đầu). Trên Android, chạm chọn PC tự quét thấy trong cùng Wi-Fi hoặc bấm <strong>Quét mã QR</strong> để kết nối qua Tailscale.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">03</span>
+            <h3>Kéo thả Widget hoặc bật HDMI</h3>
+            <p>Sắp xếp widget yêu thích, chọn 1 trong 5 Theme kính mờ, thêm ảnh/GIF nền hoặc bật chế độ <strong>Màn phụ HDMI 60–144 FPS</strong> rồi bấm <strong>Lưu</strong>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM CTA -->
+    <section class="cta-section">
+      <div class="container cta-box">
+        <h2>Sẵn sàng nâng cấp góc làm việc của bạn?</h2>
+        <p>Hoàn toàn miễn phí, mã nguồn mở, không quảng cáo và chạy hoàn toàn cục bộ giữa PC và điện thoại của bạn.</p>
+        <div class="cta-actions">
+          <a href="#download" class="btn btn-primary btn-lg">⬇️ Tải MonitorBox Lite miễn phí</a>
+          <a href="https://github.com/NgocNam2006/MonitorBox-Lite" target="_blank" rel="noopener" class="btn btn-glass btn-lg">⭐ Xem trên GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="favicon.ico" alt="" width="24" height="24">
+        <span><strong>MonitorBox Lite</strong> · Phát triển bởi <a href="https://github.com/NgocNam2006" target="_blank" rel="noopener">NgocNam2006</a></span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/NgocNam2006/MonitorBox-Lite/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/NgocNam2006/MonitorBox-Lite/blob/main/HUONG-DAN-SU-DUNG.txt" target="_blank" rel="noopener">Hướng dẫn sử dụng</a>
+        <a href="https://github.com/NgocNam2006/MonitorBox-Lite/blob/main/docs/PROTOCOL.md" target="_blank" rel="noopener">Giao thức API</a>
+        <a href="https://github.com/NgocNam2006/MonitorBox-Lite/issues" target="_blank" rel="noopener">Báo lỗi</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
